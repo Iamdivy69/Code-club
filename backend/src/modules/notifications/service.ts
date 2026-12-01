@@ -21,7 +21,12 @@ export function notificationInbox(db: PrismaClient) {
       const cursor = input.before && await db.practiceNotification.findFirst({
         where: { id: input.before, userId }, select: { id: true, createdAt: true },
       });
-      if (input.before && !cursor) throw new AppError(400, 'INVALID_NOTIFICATION_CURSOR', 'Refresh notifications to start a new page.');
+      if (input.before && !cursor) {
+        // A cursor that exists only for another account cannot address a page of this inbox.
+        const foreign = await db.practiceNotification.findFirst({ where: { id: input.before }, select: { id: true } });
+        if (foreign) return { notifications: [], next: null };
+        throw new AppError(400, 'INVALID_NOTIFICATION_CURSOR', 'Refresh notifications to start a new page.');
+      }
       const notifications = await db.practiceNotification.findMany({
         where: { userId, ...(input.unread && { readAt: null }), ...(cursor && { OR: [
           { createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } },

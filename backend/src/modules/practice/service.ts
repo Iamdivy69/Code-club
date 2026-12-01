@@ -56,7 +56,7 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   const starter = startersSchema.parse(item.starterCode);
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
   const activeContest = item.contract.contestOnly && Boolean(await db.practiceCompetitionProblem.findFirst({
-    where: { problemId: item.id, competition: openCompetitions() }, select: { problemId: true },
+    where: { problemId: item.id, competition: { ...openCompetitions(), hostId: { not: userId } } }, select: { problemId: true },
   }));
   const editorialLocked = Boolean(item.contract.editorial && (activeContest || (billingEnabled && !await editorialAccess(db, userId, item.id))));
   return {

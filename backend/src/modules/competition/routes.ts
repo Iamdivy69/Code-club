@@ -65,7 +65,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     const { id } = await authenticate(request);
     const data = input.parse(request.body);
     const host = await db.user.findUniqueOrThrow({ where: { id }, select: { role: true, emailVerified: true } });
-    if (host.role === 'STUDENT' && data.kind === 'BATTLE' && !('durationMinutes' in data)) {
+    if (host.role === 'STUDENT' && data.kind === 'BATTLE' && !('durationMinutes' in data) && !data.isPrivate) {
       throw new AppError(400, 'BATTLE_LIMIT', 'Student battles must use a battle room with a bounded match length.');
     }
     const studentLobby = 'durationMinutes' in data && host.role === 'STUDENT';
