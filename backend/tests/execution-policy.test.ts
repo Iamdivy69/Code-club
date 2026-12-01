@@ -34,6 +34,15 @@ describe('execution policy', () => {
     expect(() => policy.require({ ...imported, contentDigest: other }, 'python')).toThrow(expect.objectContaining({ code: 'CATALOGUE_EXECUTION_PENDING' }));
   });
 
+  it('lists every starter for a read-only import and only released languages otherwise', () => {
+    const available = ['python', 'java', 'cpp'];
+    const released = executionPolicy(new Map([['contains-duplicate', { contentDigest: digest, languages: new Set(['python']) }]]));
+    expect(executionPolicy().listed(imported, available)).toEqual(available);
+    expect(executionPolicy().listed(undefined, available)).toEqual(available);
+    expect(released.listed(imported, available)).toEqual(['python']);
+    expect(released.listed({ ...imported, contentDigest: other }, available)).toEqual(available);
+  });
+
   it('loads a valid file and rejects a missing or invalid one', () => {
     const dir = mkdtempSync(join(tmpdir(), 'codeclub-released-'));
     try {

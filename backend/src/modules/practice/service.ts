@@ -78,10 +78,9 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
     async list(userId: string) {
       return (await listProblems(db, userId)).map(({ practiceProgress, practiceStudyItems, progress, starterCode, practiceContract, ...problem }) => {
         const available = Object.keys(startersSchema.parse(importedDisplay.safeParse(practiceContract?.catalogue?.display).data?.starters ?? starterCode));
-        const released = policy.languages(practiceContract?.catalogue);
         return {
           ...problem, ...(policy.pending(practiceContract?.catalogue) && { executionPending: true }),
-          languages: released ? available.filter((language) => released.includes(language)) : available,
+          languages: policy.listed(practiceContract?.catalogue, available),
           status: status(practiceProgress[0]?.status, progress[0]?.status), saved: practiceStudyItems[0]?.saved ?? false,
         };
       });

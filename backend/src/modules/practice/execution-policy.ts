@@ -48,6 +48,11 @@ export function executionPolicy(released: ReleasedCatalogue = new Map()) {
     pending: (catalogue: CatalogueRef) => Boolean(catalogue) && !entry(catalogue),
     /** languages allowed for an imported problem; undefined means "not imported, all languages" */
     languages: (catalogue: CatalogueRef) => catalogue ? [...(entry(catalogue)?.languages ?? [])] : undefined,
+    /** languages to show in listings: unreleased or original problems keep all starters */
+    listed(catalogue: CatalogueRef, available: string[]) {
+      const item = entry(catalogue);
+      return item ? available.filter((language) => item.languages.has(language)) : available;
+    },
     require(catalogue: CatalogueRef, language: string) {
       if (!catalogue) return;
       const item = entry(catalogue);
