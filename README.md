@@ -26,6 +26,16 @@ Set `JUDGE0_API_URL` in the root `.env` to enable Run, Submit, and the compiler.
 
 Use `docker compose logs api migrate web` to inspect startup. Stop the stack with `docker compose down`.
 
+## Create the first admin
+
+Production never runs the demo seed. After the first deploy, run `docker compose exec api npm run admin:create` with `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` (14+ characters) in the api environment.
+
+```powershell
+docker compose exec -e ADMIN_EMAIL=you@example.com -e ADMIN_NAME="Pilot Admin" -e ADMIN_PASSWORD=<secret> api npm run admin:create
+```
+
+It prints `created` the first time and `exists` afterwards; it never rewrites an existing password.
+
 ## Run locally with Node.js
 
 1. Use Node 22.12+ LTS and run `npm ci`.

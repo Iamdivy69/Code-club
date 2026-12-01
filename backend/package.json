@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "catalogue:import": "tsx src/catalogue-cli.ts",
+    "admin:create": "node dist/create-admin.js",
     "weekly-review": "node dist/weekly-review.js",
     "typecheck:tools": "tsc -p tsconfig.tools.json"
   },
