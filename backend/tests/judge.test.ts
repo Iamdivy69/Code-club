@@ -63,6 +63,16 @@ describe('Judge0 contract', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(judge0('http://127.0.0.1:2358/submissions')('source')).rejects.toMatchObject({ statusCode: 503 });
   });
+
+  it('rejects as unavailable when the judge does not answer before the configured timeout', async () => {
+    const fetchMock = vi.fn((_url: URL, options?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(options.signal?.reason));
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(judge0('http://127.0.0.1:2358/submissions', undefined, { timeoutMs: 5_000 })('source'))
+      .rejects.toMatchObject({ code: 'JUDGE_UNAVAILABLE' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  }, 15_000);
 });
 
 it('maps all six production language IDs and builds function drivers with typed arguments', async () => {

@@ -40,7 +40,7 @@ function decoded(data: z.infer<typeof responseSchema>): Execution {
   };
 }
 
-export function judge0(endpoint?: string, key?: string, options: { schedule?: Schedule; rapidApiKey?: string } = {}): Execute {
+export function judge0(endpoint?: string, key?: string, options: { schedule?: Schedule; rapidApiKey?: string; timeoutMs?: number } = {}): Execute {
   if (!endpoint) return async () => { throw unavailable(); };
   const url = new URL(endpoint);
   url.pathname = url.pathname.replace(/\/+$/, '') || '/submissions';
@@ -54,7 +54,7 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
   const schedule = options.schedule ?? boundedExecutionQueue();
 
   return (source, language = 'javascript', stdin = '') => schedule(async (lease) => {
-    const signal = AbortSignal.any([lease, AbortSignal.timeout(20_000)]);
+    const signal = AbortSignal.any([lease, AbortSignal.timeout(options.timeoutMs ?? 20_000)]);
     const body = JSON.stringify({
       source_code: Buffer.from(source, 'utf8').toString('base64'),
       language_id: languages[language].judgeId,
