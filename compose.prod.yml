@@ -33,7 +33,7 @@ services:
       - ./deploy/released-catalogue.json:/run/codeclub/released-catalogue.json:ro
     logging: *logging
   reminders:
-    environment: { DATABASE_URL: *db-url }
+    environment: { DATABASE_URL: *db-url, NODE_ENV: production }
     logging: *logging
   weekly-review:
     environment: { DATABASE_URL: *db-url }

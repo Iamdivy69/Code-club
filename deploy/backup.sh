@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 cd /opt/codeclub
 : "${BACKUP_REMOTE:?rclone remote path, e.g. b2:codeclub-backups}"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
