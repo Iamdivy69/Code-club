@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /opt/codeclub
+: "${BACKUP_REMOTE:?rclone remote path, e.g. b2:codeclub-backups}"
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+DIR=/var/backups/codeclub
+mkdir -p "$DIR"
+FILE="$DIR/codeclub-$STAMP.dump"
+docker compose -f compose.yml -f compose.prod.yml exec -T postgres pg_dump -U practice -d practice -Fc > "$FILE"
+test "$(stat -c %s "$FILE")" -gt 10000
+rclone copy "$FILE" "$BACKUP_REMOTE/"
+find "$DIR" -name 'codeclub-*.dump' -mtime +7 -delete
+if [ -n "${BACKUP_PING_URL:-}" ]; then curl -fsS -m 10 "$BACKUP_PING_URL" >/dev/null || true; fi
+echo "backup ok $FILE"
