@@ -25,8 +25,8 @@ const emailInput = z.strictObject({ email: emailAddress });
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const bodyField = (request: FastifyRequest, field: string) =>
   String((request.body as Record<string, unknown> | undefined)?.[field] ?? '').trim().toLowerCase().slice(0, 254);
-const byEmail = (request: FastifyRequest) => 'email:' + request.ip + ':' + bodyField(request, 'email');
-const byToken = (request: FastifyRequest) => 'token:' + bodyField(request, 'token').slice(0, 64);
+const byEmail = (request: FastifyRequest) => 'email:' + request.ip + ':' + digest(bodyField(request, 'email'));
+const byToken = (request: FastifyRequest) => 'token:' + digest(bodyField(request, 'token'));
 const requestLinkLimit = { config: { rateLimit: { max: 5, timeWindow: '15 minutes', keyGenerator: byEmail } } };
 const consumeLinkLimit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes', keyGenerator: byToken } } };
 
@@ -156,6 +156,14 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
         throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
       }
     };
+    // Per-address mail ceiling, so one inbox cannot be flooded from many campus IPs.
+    const mailAddressHits = fixedWindow(limiterRedis, 5, 15 * 60_000);
+    const limitMailAddress = async (request: FastifyRequest) => {
+      if (config.NODE_ENV === 'test') return;
+      if (!(await mailAddressHits('mail:' + digest(bodyField(request, 'email'))))) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
+      }
+    };
     routes.get('/api/practice/health', async () => {
       await db.$queryRaw`SELECT 1`;
       return {
@@ -168,34 +176,34 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       sendVerification: mail ? (email) => sendLink('verification', email) : undefined,
       refreshCookie: cookieName, setSessionCookie,
     });
-    if (signupEnabled) routes.post('/api/auth/signup', requestLinkLimit, async (request, reply) => {
+    if (signupEnabled) routes.post('/api/auth/signup', { ...requestLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
       const input = signupInput.parse(request.body);
       await createStandaloneAccount(db, input);
       reply.header('Cache-Control', 'no-store').code(201).send({ created: true, verificationRequired: Boolean(mail) });
       await sendLink('verification', input.email);
     });
-    routes.post('/api/auth/resend-verification', requestLinkLimit, async (request, reply) => {
+    routes.post('/api/auth/resend-verification', { ...requestLinkLimit, preHandler: [limitAuthIp, limitMailAddress] }, async (request, reply) => {
       const { email } = emailInput.parse(request.body);
       reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
       await sendLink('verification', email);
     });
-    routes.post('/api/auth/forgot-password', requestLinkLimit, async (request, reply) => {
+    routes.post('/api/auth/forgot-password', { ...requestLinkLimit, preHandler: [limitAuthIp, limitMailAddress] }, async (request, reply) => {
       const { email } = emailInput.parse(request.body);
       reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
       await sendLink('reset', email);
     });
-    routes.post('/api/auth/verify-email', consumeLinkLimit, async (request, reply) => {
+    routes.post('/api/auth/verify-email', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       await recovery.verifyEmail(verifyEmailInput.parse(request.body).token);
       return { verified: true };
     });
-    routes.post('/api/auth/reset-password', consumeLinkLimit, async (request, reply) => {
+    routes.post('/api/auth/reset-password', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       const { token, newPassword } = resetPasswordInput.parse(request.body);
       await recovery.resetPassword(token, newPassword);
       return reply.clearCookie(cookieName, cookieOptions).send({ reset: true });
     });
-    routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } } }, async (request, reply) => {
+    routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } }, preHandler: limitAuthIp }, async (request, reply) => {
       const input = loginInput.parse(request.body);
       const { user, accessToken, refreshToken } = await auth.login(input.email, input.password, request);
       setSessionCookie(reply, refreshToken);

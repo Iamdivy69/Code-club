@@ -65,6 +65,36 @@ describe.skipIf(!connection)('rate limits', () => {
     expect((await refresh(shared)).statusCode).toBe(429);
   });
 
+  it('keeps the per-email login cap after hashing the key', async () => {
+    const remoteAddress = '127.0.0.65';
+    const email = 'limit-' + randomUUID() + '@x.test';
+    const login = () => app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress, payload: { email, password } });
+    for (let attempt = 1; attempt <= 8; attempt++) {
+      expect((await login()).statusCode, 'attempt ' + attempt).toBe(401);
+    }
+    expect((await login()).statusCode).toBe(429);
+  });
+
+  it('caps mail to one address across different campus IPs', async () => {
+    const email = 'mail-cap-' + randomUUID() + '@practice.test';
+    const send = (index: number) => app.inject({ method: 'POST', url: '/api/auth/resend-verification',
+      remoteAddress: '127.1.0.' + index, payload: { email } });
+    for (let index = 1; index <= 5; index++) {
+      expect((await send(index)).statusCode, 'address ' + index).toBe(202);
+    }
+    expect((await send(6)).statusCode).toBe(429);
+  });
+
+  it('caps authentication traffic per IP across different addresses', async () => {
+    const remoteAddress = '127.1.1.1';
+    const send = (index: number) => app.inject({ method: 'POST', url: '/api/auth/resend-verification',
+      remoteAddress, payload: { email: 'bulk-' + index + '@practice.test' } });
+    for (let index = 1; index <= 300; index++) {
+      expect((await send(index)).statusCode, 'request ' + index).toBe(202);
+    }
+    expect((await send(301)).statusCode).toBe(429);
+  }, 120_000);
+
   it('counts judge runs per signed-in user, so two learners behind one IP do not share the cap', async () => {
     const remoteAddress = '127.0.0.62';
     for (const label of ['one', 'two']) {
@@ -95,19 +125,21 @@ describe.skipIf(!connection)('rate limits', () => {
     const client = new Redis(redisUrl!, { lazyConnect: true, maxRetriesPerRequest: 1 });
     try {
       await client.connect();
-      const keys = (address: string) => client.keys('codeclub:rl:*' + address + '*');
+      const written = () => client.keys('codeclub:rl:*127.0.0.63*');
       const attempt = (address = email) => redisApp.inject({ method: 'POST', url: '/api/auth/login', remoteAddress,
         payload: { email: address, password } });
       // The limiter client refuses commands until it is connected; keep sending until a counter lands in Redis.
       await attempt(warmEmail);
       await vi.waitFor(async () => {
-        if (!(await keys(warmEmail)).length) await attempt(warmEmail);
-        expect((await keys(warmEmail)).length).toBeGreaterThan(0);
+        if (!(await written()).length) await attempt(warmEmail);
+        expect((await written()).length).toBeGreaterThan(0);
       }, { timeout: 10_000, interval: 100 });
       for (let index = 0; index < 8; index++) expect((await attempt()).statusCode).toBe(401);
       expect((await attempt()).statusCode).toBe(429);
-      expect((await keys(email)).length).toBeGreaterThan(0);
-      await client.del(...(await keys(email)), ...(await keys(warmEmail)));
+      const keys = await written();
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.every((key) => !key.includes('@'))).toBe(true);
+      await client.del(...keys);
     } finally {
       await redisApp.close();
       client.disconnect();
