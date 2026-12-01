@@ -12,6 +12,8 @@ import { GoogleResult, SignInMethods } from './google-account';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
 import { NotificationLink } from '../features/platform/Notifications';
 import { VerifyCertificate } from '../features/platform/Certifications';
+import { Privacy } from '../features/legal/Privacy';
+import { Terms } from '../features/legal/Terms';
 
 const Solver = lazy(() => import('../features/practice/Solver'));
 
@@ -23,6 +25,15 @@ function ThemeButton() {
   const { theme, toggle } = useTheme();
   const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
   return <button className="icon-button" onClick={toggle} title={label} aria-label={label}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>;
+}
+
+function LegalLinks() {
+  const feedback = import.meta.env.VITE_FEEDBACK_URL;
+  return <nav className="public-footer" aria-label="Legal and feedback">
+    <Link to="/privacy">Privacy</Link>
+    <Link to="/terms">Terms</Link>
+    {feedback ? <a href={feedback} target="_blank" rel="noreferrer">Send feedback</a> : null}
+  </nav>;
 }
 
 function SignedIn({ children }: { children: ReactNode }) {
@@ -65,6 +76,7 @@ function Shell({ children }: { children: ReactNode }) {
         <PublicAnnouncement />
         {message && <div className="shell-message" role="alert">{message}</div>}
         {children}
+        <LegalLinks />
       </div>
     </div>
   );
@@ -74,6 +86,7 @@ function AccountLayout({ children }: { children: ReactNode }) {
   return <div className="login-page">
     <header className="login-header"><Brand /><ThemeButton /></header>
     <main className="login-main"><div className="login-card">{children}</div></main>
+    <LegalLinks />
   </div>;
 }
 
@@ -146,6 +159,8 @@ export function App() {
     <Route path="/resend-verification" element={<AccountLayout><AccountLinkForm key="resend" mode="resend-verification" /></AccountLayout>} />
     <Route path="/forgot-password" element={<AccountLayout><AccountLinkForm key="forgot" mode="forgot-password" /></AccountLayout>} />
     <Route path="/reset-password" element={<AccountLayout><AccountLinkForm key="reset" mode="reset-password" /></AccountLayout>} />
+    <Route path="/privacy" element={<AccountLayout><Privacy /></AccountLayout>} />
+    <Route path="/terms" element={<AccountLayout><Terms /></AccountLayout>} />
     <Route path="/practice/*" element={<WorkspaceRoutes privatePage={(page) => <SignedIn><Shell>{page}</Shell></SignedIn>} />} />
     <Route path="/dashboard" element={<Navigate replace to="/practice/dashboard" />} />
     <Route path="/certifications" element={<Navigate replace to="/practice/certifications" />} />

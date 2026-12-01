@@ -101,9 +101,12 @@ h2 { font-size: 1.15rem; font-weight: 750; }
 
 .login-page { min-height: 100dvh; display: flex; flex-direction: column; }
 .login-header { display: flex; justify-content: space-between; align-items: center; padding: 17px 24px; }
-.login-main { flex: 1; display: grid; place-items: center; padding: 20px 18px 90px; }
+.login-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px 18px 90px; }
 .login-card { width: min(100%, 450px); background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 14px; padding: clamp(23px, 6vw, 34px); }
 .login-card h1 { font-size: 2.15rem; margin-top: 16px; margin-bottom: 9px; }
+.public-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 20px; padding: 18px 20px 26px; font-size: .82rem; font-weight: 600; }
+.public-footer a { color: var(--text-muted); }
+.public-footer a:hover { color: var(--accent-text); text-decoration: underline; }
 .login-form { display: grid; gap: 15px; margin-top: 23px; }
 .login-form label { display: grid; gap: 7px; font-size: .9rem; font-weight: 700; }
 .login-form .button { margin-top: 3px; }
