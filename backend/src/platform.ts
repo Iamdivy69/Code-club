@@ -17,7 +17,7 @@ import { practiceAuditRoutes } from './modules/admin/audit.js';
 import { practiceAccountRoutes } from './modules/admin/accounts.js';
 import { practiceAnalyticsRoutes } from './modules/admin/analytics.js';
 
-export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecret?: string; billingEnabled?: boolean }> = async (app, { db, execute, authenticate: identify, proofSecret, billingEnabled }) => {
+export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecret?: string; billingEnabled?: boolean }> = async (app, { db, execute, authenticate: identify, proofSecret, billingEnabled, executionPolicy }) => {
   async function authenticate(request: FastifyRequest) {
     const user = await identify(request);
     if (await db.practiceAccountRestriction.findUnique({ where: { userId: user.id }, select: { userId: true } })) {
@@ -39,7 +39,7 @@ export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecre
   await app.register(operationalRoutes, { db, authenticate });
   await app.register(progressResetRoutes, { db, authenticate });
   app.get('/availability' , async () => ({ enabled: true }));
-  await app.register(practiceRoutes, { db, execute, authenticate, billingEnabled });
+  await app.register(practiceRoutes, { db, execute, authenticate, billingEnabled, executionPolicy });
   await app.register(solverHintRoutes, { db, authenticate, billingEnabled });
   await app.register(mockInterviewRoutes, { prefix: '/interviews', db, authenticate, billingEnabled });
   await app.register(studyRoutes, { prefix: '/study', db, authenticate, proofSecret, billingEnabled });

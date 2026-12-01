@@ -26,6 +26,7 @@ const runtime = z.object({
   ...billingSettings,
   REDIS_URL: z.preprocess((value) => value || undefined, z.url().refine((url) => /^rediss?:\/\//i.test(url)).optional()),
   JUDGE0_QUEUE_MODE: z.preprocess((value) => value || undefined, z.enum(['local', 'redis']).optional()),
+  PRACTICE_RELEASED_CATALOGUE_FILE: z.preprocess((value) => value || undefined, z.string().optional()),
 }).superRefine((value, ctx) => {
   const keys = value.JWT_PRIVATE_KEY && value.JWT_PUBLIC_KEY;
   if (!keys && (!value.JWT_SECRET || value.NODE_ENV === 'production')) {

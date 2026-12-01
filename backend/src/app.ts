@@ -17,6 +17,7 @@ import { accountRecovery, resetPasswordInput, verifyEmailInput } from './auth/re
 import { smtpDelivery, type MailDelivery } from './modules/notifications/smtp.js';
 import { googleProvider, type GoogleProvider } from './auth/google-provider.js';
 import { registerGoogleSignIn } from './auth/google-sign-in.js';
+import { executionPolicy, loadReleasedCatalogue } from './modules/practice/execution-policy.js';
 
 const loginInput = z.object({ email: emailAddress, password: z.string().min(1).max(72) });
 const emailInput = z.strictObject({ email: emailAddress });
@@ -53,6 +54,9 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   const google = overrideGoogle ?? googleProvider(config);
   const auth = makeSessions(db, config, Boolean(mail));
   const recovery = accountRecovery(db, mail);
+  // Loaded once: a configured allowlist that cannot be read or validated must stop startup.
+  const policy = executionPolicy(config.PRACTICE_RELEASED_CATALOGUE_FILE
+    ? loadReleasedCatalogue(config.PRACTICE_RELEASED_CATALOGUE_FILE) : undefined);
   async function sendLink(kind: Parameters<typeof recovery.sendLink>[0], email: string) {
     try { await recovery.sendLink(kind, email); }
     catch { app.log.warn({ kind }, 'Account email could not be delivered'); }
@@ -161,7 +165,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       return reply.clearCookie(cookieName, cookieOptions).code(204).send();
     });
     routes.register(practicePlatform, { prefix: '/api/practice', db, execute: executor.execute, authenticate: auth.authenticate,
-      billingEnabled: config.PRACTICE_BILLING_ENABLED,
+      billingEnabled: config.PRACTICE_BILLING_ENABLED, executionPolicy: policy,
       proofSecret: config.PRACTICE_PROFILE_SIGN_SECRET ?? config.JWT_PRIVATE_KEY ?? config.JWT_SECRET,
     });
   });

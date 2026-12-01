@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { practiceService, runInput, slugInput, submitInput } from './service.js';
 import type { Execute } from './judge.js';
 import { languageKey, languages } from './languages.js';
+import type { ExecutionPolicy } from './execution-policy.js';
 import { executionVerdict, verdictLabel } from './evaluation.js';
 import type { CompilerResult } from './contracts.js';
 
@@ -19,11 +20,12 @@ export type PracticeOptions = {
   db: PrismaClient;
   execute: Execute;
   authenticate: (request: FastifyRequest) => Promise<{ id: string }>;
+  executionPolicy?: ExecutionPolicy;
 };
 
 export const practiceRoutes: FastifyPluginAsync<PracticeOptions & { billingEnabled?: boolean }> = async (app, options) => {
   app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'private, no-store'); });
-  const practice = practiceService(options.db, options.execute, options.billingEnabled);
+  const practice = practiceService(options.db, options.execute, options.billingEnabled, options.executionPolicy);
   app.get('/problems', async (request) => {
     const { id } = await options.authenticate(request);
     return { problems: await practice.list(id) };

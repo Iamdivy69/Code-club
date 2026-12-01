@@ -1,7 +1,60 @@
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
 import { AppError } from '../../errors.js';
-/** Imported catalogue entries remain read/edit-only until digest-bound runtime release verification is commissioned. */
-export const catalogueExecutionPending = (catalogue: unknown) => Boolean(catalogue);
-export function requireProblemExecution(catalogue: unknown) {
-  if (catalogueExecutionPending(catalogue)) throw new AppError(409, 'CATALOGUE_EXECUTION_PENDING',
-    'This problem is available for reading and editing. Code execution is not available yet.');
+import { languageKey } from './languages.js';
+
+export type ReleasedCatalogue = Map<string, { contentDigest: string; languages: Set<string> }>;
+type CatalogueRef = { sourceSlug: string; contentDigest: string } | null | undefined;
+
+const releasedFile = z.object({
+  version: z.literal(1),
+  entries: z.record(z.string().min(1).max(200), z.object({
+    contentDigest: z.string().regex(/^[0-9a-f]{64}$/),
+    languages: z.array(languageKey).min(1),
+  })),
+});
+
+/** Loads the digest-bound release allowlist once at startup. A configured file must be valid. */
+export function loadReleasedCatalogue(file: string): ReleasedCatalogue {
+  let raw: string;
+  try {
+    raw = readFileSync(file, 'utf8');
+  } catch {
+    throw new Error('PRACTICE_RELEASED_CATALOGUE_FILE could not be read: ' + file);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('PRACTICE_RELEASED_CATALOGUE_FILE is not valid JSON: ' + file);
+  }
+  const result = releasedFile.safeParse(parsed);
+  if (!result.success) {
+    throw new Error('PRACTICE_RELEASED_CATALOGUE_FILE is invalid (' + result.error.issues[0]?.message + '): ' + file);
+  }
+  return new Map(Object.entries(result.data.entries).map(([slug, entry]) => [
+    slug, { contentDigest: entry.contentDigest, languages: new Set<string>(entry.languages) },
+  ]));
 }
+
+export function executionPolicy(released: ReleasedCatalogue = new Map()) {
+  const entry = (catalogue: CatalogueRef) => {
+    if (!catalogue) return undefined;
+    const item = released.get(catalogue.sourceSlug);
+    return item && item.contentDigest === catalogue.contentDigest ? item : undefined;
+  };
+  return {
+    /** true when this imported problem cannot run at all */
+    pending: (catalogue: CatalogueRef) => Boolean(catalogue) && !entry(catalogue),
+    /** languages allowed for an imported problem; undefined means "not imported, all languages" */
+    languages: (catalogue: CatalogueRef) => catalogue ? [...(entry(catalogue)?.languages ?? [])] : undefined,
+    require(catalogue: CatalogueRef, language: string) {
+      if (!catalogue) return;
+      const item = entry(catalogue);
+      if (!item || !item.languages.has(language)) throw new AppError(409, 'CATALOGUE_EXECUTION_PENDING',
+        'This problem is available for reading and editing. Code execution is not available yet.');
+    },
+  };
+}
+
+export type ExecutionPolicy = ReturnType<typeof executionPolicy>;

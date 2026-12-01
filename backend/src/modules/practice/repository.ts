@@ -18,7 +18,7 @@ export function listProblems(db: PrismaClient, userId: string) {
     where: publishedPractice,
     orderBy: [{ difficulty: 'asc' }, { title: 'asc' }],
     take: 500,
-    select: { ...problemFields, starterCode: true, practiceContract: { select: { catalogue: { select: { display: true } } } }, practiceStudyItems: { where: { userId }, select: { saved: true } }, progress: { where: { studentId: userId }, select: { status: true } }, practiceProgress: { where: { userId }, select: { status: true } } },
+    select: { ...problemFields, starterCode: true, practiceContract: { select: { catalogue: { select: { display: true, sourceSlug: true, contentDigest: true } } } }, practiceStudyItems: { where: { userId }, select: { saved: true } }, progress: { where: { studentId: userId }, select: { status: true } }, practiceProgress: { where: { userId }, select: { status: true } } },
   });
 }
 
@@ -31,7 +31,7 @@ export async function getProblem(db: Prisma.TransactionClient, slug: string, use
       practiceProgress: { where: { userId }, select: { status: true } },
       progress: { where: { studentId: userId }, select: { status: true } },
       practiceContract: { include: {
-        catalogue: { select: { display: true, visualizerPath: true } },
+        catalogue: { select: { display: true, visualizerPath: true, sourceSlug: true, contentDigest: true } },
         cases: {
           where: withHidden ? undefined : { hidden: false },
           orderBy: [{ hidden: 'asc' }, { position: 'asc' }],

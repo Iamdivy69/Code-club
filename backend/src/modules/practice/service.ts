@@ -1,4 +1,4 @@
-import { catalogueExecutionPending, requireProblemExecution } from './execution-policy.js';
+import { executionPolicy, type ExecutionPolicy } from './execution-policy.js';
 import { importedDisplay } from './problem-spec.js';
 import { createHash } from 'node:crypto';
 import type { PracticeReflectionRating, Prisma, PrismaClient, ProgressStatus } from '@prisma/client';
@@ -51,7 +51,7 @@ function available(value: unknown, language: PracticeLanguage) {
 }
 
 export async function practiceProblemDetail(db: Prisma.TransactionClient, userId: string, slug: string,
-  scope: 'practice' | 'solver' = 'solver', billingEnabled = false): Promise<ProblemDetail> {
+  scope: 'practice' | 'solver' = 'solver', billingEnabled = false, policy: ExecutionPolicy = executionPolicy()): Promise<ProblemDetail> {
   const item = await getProblem(db, slug, userId, false, scope);
   const starter = startersSchema.parse(item.starterCode);
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
@@ -64,7 +64,7 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
     status: status(exclusiveStatus, item.practiceProgress[0]?.status, item.progress[0]?.status), starterCode: starter,
     ...(item.contract.contestOnly && { contestOnly: true as const }),
     languages: Object.values(languages).filter(({ key }) => starter[key]).map(({ key, label, editor, indentSize }) => ({ key, label, editor, indentSize })),
-    ...(catalogueExecutionPending(item.contract.catalogue) && { executionPending: true }),
+    ...(policy.pending(item.contract.catalogue) && { executionPending: true }),
     saved: item.practiceStudyItems[0]?.saved ?? false, note: item.practiceStudyItems[0]?.note ?? '', editorial: editorialLocked ? null : item.contract.editorial,
     ...(editorialLocked && { editorialLocked: true }),
     ...(item.contract.catalogue?.visualizerPath && { visualizerPath: item.contract.catalogue.visualizerPath }),
@@ -73,17 +73,23 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   };
 }
 
-export function practiceService(db: PrismaClient, execute: Execute, billingEnabled = false) {
+export function practiceService(db: PrismaClient, execute: Execute, billingEnabled = false, policy: ExecutionPolicy = executionPolicy()) {
   return {
     async list(userId: string) {
-      return (await listProblems(db, userId)).map(({ practiceProgress, practiceStudyItems, progress, starterCode, practiceContract, ...problem }) => ({
-        ...problem, ...(catalogueExecutionPending(practiceContract?.catalogue) && { executionPending: true }), languages: Object.keys(startersSchema.parse(importedDisplay.safeParse(practiceContract?.catalogue?.display).data?.starters ?? starterCode)), status: status(practiceProgress[0]?.status, progress[0]?.status), saved: practiceStudyItems[0]?.saved ?? false,
-      }));
+      return (await listProblems(db, userId)).map(({ practiceProgress, practiceStudyItems, progress, starterCode, practiceContract, ...problem }) => {
+        const available = Object.keys(startersSchema.parse(importedDisplay.safeParse(practiceContract?.catalogue?.display).data?.starters ?? starterCode));
+        const released = policy.languages(practiceContract?.catalogue);
+        return {
+          ...problem, ...(policy.pending(practiceContract?.catalogue) && { executionPending: true }),
+          languages: released ? available.filter((language) => released.includes(language)) : available,
+          status: status(practiceProgress[0]?.status, progress[0]?.status), saved: practiceStudyItems[0]?.saved ?? false,
+        };
+      });
     },
-    detail: (userId: string, slug: string) => practiceProblemDetail(db, userId, slug, 'solver', billingEnabled),
+    detail: (userId: string, slug: string) => practiceProblemDetail(db, userId, slug, 'solver', billingEnabled, policy),
     async run(userId: string, input: z.infer<typeof runInput>): Promise<RunResult> {
       const { contract, starterCode } = await getProblem(db, input.problemSlug, userId, false, 'solver');
-      requireProblemExecution(contract.catalogue);
+      policy.require(contract.catalogue, input.language);
       available(starterCode, input.language);
       const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
         position, hidden: false, inputJson: JSON.stringify(args), expectedOutputJson: JSON.stringify(expectedOutput),
@@ -127,7 +133,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
       }
 
       const { id, contract, starterCode, progress: previous } = await getProblem(db, input.problemSlug, userId, true, 'solver');
-      requireProblemExecution(contract.catalogue);
+      policy.require(contract.catalogue, input.language);
       available(starterCode, input.language);
       if (input.competitionId) await requireCompetitionAttempt(db, input.competitionId, userId, id, contract.contentVersion);
       if (input.assessmentId && contract.contestOnly) throw new AppError(404, 'NOT_FOUND', 'Assessment problem not found.');
