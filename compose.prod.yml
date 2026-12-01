@@ -1,0 +1,60 @@
+name: codeclub-prod
+
+x-db-url: &db-url postgresql://practice:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/practice?schema=public
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '5' }
+
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    logging: *logging
+  redis:
+    ports: !reset []
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes: ['practice_redis:/data']
+    logging: *logging
+  migrate:
+    environment:
+      DATABASE_URL: *db-url
+      NODE_ENV: production
+      PRACTICE_SEED_PASSWORD: ''       # never seed demo data in production
+    logging: *logging
+  api:
+    ports: !reset []
+    environment:
+      DATABASE_URL: *db-url
+      NODE_ENV: production
+      PRACTICE_TRUST_PROXY_HOPS: '2'
+      PRACTICE_RELEASED_CATALOGUE_FILE: /run/codeclub/released-catalogue.json
+    volumes:
+      - ./deploy/released-catalogue.json:/run/codeclub/released-catalogue.json:ro
+    logging: *logging
+  reminders:
+    environment: { DATABASE_URL: *db-url }
+    logging: *logging
+  weekly-review:
+    environment: { DATABASE_URL: *db-url }
+  web:
+    ports: !reset []
+    logging: *logging
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      CODECLUB_DOMAIN: ${CODECLUB_DOMAIN:?set CODECLUB_DOMAIN}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  practice_redis:
+  caddy_data:
+  caddy_config:
