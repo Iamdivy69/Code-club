@@ -51,8 +51,8 @@ const runtime = z.object({
   if (needsRedis && !value.REDIS_URL) {
     ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'Configure shared Redis execution capacity.' });
   }
-  if (value.JUDGE0_API_URL && !validJudgeEndpoint(value.JUDGE0_API_URL, value.NODE_ENV)) {
-    ctx.addIssue({ code: 'custom', path: ['JUDGE0_API_URL'], message: 'Use HTTPS or a local HTTP Judge0 endpoint.' });
+  if (value.JUDGE0_API_URL && !validJudgeEndpoint(value.JUDGE0_API_URL, value.NODE_ENV, value.JUDGE0_ALLOW_PRIVATE_HTTP === 'true')) {
+    ctx.addIssue({ code: 'custom', path: ['JUDGE0_API_URL'], message: 'Use HTTPS, a local HTTP endpoint, or a private-network HTTP endpoint with JUDGE0_ALLOW_PRIVATE_HTTP=true.' });
   }
 });
 export type Config = z.infer<typeof runtime>;

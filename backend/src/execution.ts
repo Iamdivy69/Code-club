@@ -8,15 +8,18 @@ export const judgeSettings = {
   JUDGE0_API_URL: z.preprocess((value) => value || undefined, z.url().optional()),
   JUDGE0_API_KEY: z.preprocess((value) => value || undefined, z.string().optional()),
   JUDGE0_RAPIDAPI_KEY: z.preprocess((value) => value || undefined, z.string().optional()),
+  JUDGE0_ALLOW_PRIVATE_HTTP: z.preprocess((value) => value || undefined, z.enum(['true', 'false']).optional()),
   JUDGE0_MAX_CONCURRENCY: z.preprocess((value) => value || undefined, z.coerce.number().int().min(1).max(64).optional()),
   JUDGE0_SEMAPHORE_KEY: z.preprocess((value) => value || undefined, z.string().max(120).regex(/^[A-Za-z0-9:_.-]+$/).optional()),
 };
 
-export function validJudgeEndpoint(value: string, environment: string) {
+const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+export function validJudgeEndpoint(value: string, environment: string, allowPrivateHttp = false) {
   const url = new URL(value);
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
     (environment === 'development' && url.hostname === 'host.docker.internal');
-  return (local || url.protocol === 'https:') && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
+  const privateNetwork = allowPrivateHttp && privateIpv4.test(url.hostname);
+  return (local || privateNetwork || url.protocol === 'https:') && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
 }
 
 type ExecutionConfig = z.infer<z.ZodObject<typeof judgeSettings>> & {
