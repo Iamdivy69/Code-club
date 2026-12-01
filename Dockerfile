@@ -19,6 +19,8 @@ EXPOSE 5010
 CMD ["node", "dist/index.js"]
 
 FROM workspaces AS frontend-build
+ARG VITE_FEEDBACK_URL=""
+ENV VITE_FEEDBACK_URL=$VITE_FEEDBACK_URL
 COPY frontend ./frontend
 COPY shared ./shared
 RUN npm run build -w @codeclub/frontend

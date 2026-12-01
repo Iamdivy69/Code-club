@@ -39,6 +39,9 @@ services:
     environment: { DATABASE_URL: *db-url }
   web:
     ports: !reset []
+    build:
+      args:
+        VITE_FEEDBACK_URL: ${VITE_FEEDBACK_URL:-}
     logging: *logging
   caddy:
     image: caddy:2-alpine
