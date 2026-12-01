@@ -1,0 +1,106 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { readManifest, scanCatalogue } from '../backend/src/modules/practice/catalogue-source.js';
+import { loadCatalogueSolutions, verifyCatalogue } from '../backend/src/modules/practice/catalogue-verification.js';
+import { judge0 } from '../backend/src/modules/practice/judge.js';
+import { boundedExecutionQueue } from '../backend/src/modules/practice/execution-queue.js';
+
+// Release-grade evidence: the prepared solutions run against a controlled private Judge0.
+// Only a summary (no case data) is written inside the repository.
+const root = resolve(import.meta.dirname, '..');
+const storage = join(root, '.local/catalogue/candidate');
+const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+const usage = 'usage: catalogue-release-batch.mts --judge <url> [--token-env RELEASE_JUDGE0_TOKEN] [--only slug,slug] [--out path]';
+
+function argument(name: string, fallback?: string) {
+  const args = process.argv.slice(2);
+  for (let index = 0; index < args.length; index++) {
+    const current = args[index]!;
+    if (current === name) {
+      const value = args[index + 1];
+      if (!value || value.startsWith('--')) throw new Error(name + ' requires a value. ' + usage);
+      return value;
+    }
+    if (current.startsWith(name + '=')) return current.slice(name.length + 1);
+  }
+  if (fallback !== undefined) return fallback;
+  throw new Error('Missing ' + name + '. ' + usage);
+}
+
+function refused(url: URL) {
+  const allowedHosts = (process.env.RELEASE_JUDGE0_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean);
+  if (url.hostname === 'ce.judge0.com') return 'ce.judge0.com is a public service and is never allowed.';
+  if (url.hostname.includes('rapidapi')) return 'RapidAPI endpoints are a public service and are never allowed.';
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  if (!loopback && !privateIpv4.test(url.hostname) && !allowedHosts.includes(url.hostname)) {
+    return 'The judge host must be loopback, a private IPv4 address, or listed in RELEASE_JUDGE0_ALLOWED_HOSTS.';
+  }
+  return undefined;
+}
+
+const judgeUrl = argument('--judge');
+const tokenEnv = argument('--token-env', 'RELEASE_JUDGE0_TOKEN');
+const out = resolve(root, argument('--out', '.local/catalogue/release-runtime-report.json'));
+const only = argument('--only', '').split(',').map((slug) => slug.trim()).filter(Boolean);
+const summary = join(root, 'integration/catalogue/release-runtime-summary.json');
+
+let target: URL;
+try {
+  target = new URL(judgeUrl);
+} catch {
+  throw new Error('--judge must be an absolute URL. ' + usage);
+}
+const refusal = refused(target);
+if (refusal) {
+  console.error('Refused: ' + refusal + ' Got ' + target.host + '.');
+  process.exit(3);
+}
+
+const selectedBy = (slug: string) => !only.length || only.includes(slug);
+const review = await readManifest(join(storage, 'reviewed.json'));
+const scan = await scanCatalogue(join(storage, 'problems'), review);
+const fixtures = await loadCatalogueSolutions(join(storage, 'solutions.json'));
+const selected = new Set(Object.entries(fixtures.manifest.entries)
+  .filter(([slug, record]) => selectedBy(slug) && Object.keys(record.languages).length > 0)
+  .map(([slug]) => slug));
+const releaseReview = { ...review, entries: Object.fromEntries(Object.entries(review.entries).filter(([slug]) => selected.has(slug))) };
+for (const [slug, candidate] of scan.candidates) {
+  if (!selected.has(slug)) { scan.candidates.delete(slug); continue; }
+  candidate.spec.starters = Object.fromEntries(Object.entries(candidate.spec.starters)
+    .filter(([language]) => Boolean(fixtures.manifest.entries[slug]!.languages[language as keyof typeof fixtures.manifest.entries[string]['languages']])));
+}
+fixtures.manifest.entries = Object.fromEntries(Object.entries(fixtures.manifest.entries).filter(([slug]) => selected.has(slug)));
+
+const execute = judge0(judgeUrl, process.env[tokenEnv], { schedule: boundedExecutionQueue(undefined, 4), timeoutMs: 60_000 });
+const generatedAt = new Date().toISOString();
+const result = await verifyCatalogue(scan, releaseReview, fixtures.manifest, fixtures.readSolution, execute);
+const checkedPairs = result.reports.reduce((sum, row) => sum + (row.languages ? row.languages.length : 0), 0);
+const report = {
+  evidenceKind: 'controlled-judge0', releaseGrade: true, judgeHost: target.host, generatedAt,
+  candidate: review.version,
+  languages: [...new Set(result.reports.flatMap((row) => row.languages ? row.languages.map((entry) => entry.language) : []))],
+  skippedLanguages: ['javascript', 'typescript', 'python', 'java', 'cpp', 'c']
+    .filter((language) => !result.reports.some((row) => row.languages && row.languages.some((entry) => entry.language === language))),
+  ...result,
+};
+await mkdir(dirname(out), { recursive: true });
+await writeFile(out, JSON.stringify(report, null, 2) + '\n');
+// The committed summary carries no case inputs, outputs, or source.
+const compact = {
+  evidenceKind: 'controlled-judge0', releaseGrade: true, judgeHost: target.host, generatedAt,
+  candidate: review.version, passed: result.passed, checkedPairs,
+  entries: result.reports.map((row) => ({
+    slug: row.slug, status: row.status,
+    ...('contentDigest' in row && row.contentDigest ? { contentDigest: row.contentDigest } : {}),
+    languages: (row.languages ?? []).map((entry) => ({
+      language: entry.language, status: entry.status,
+      ...('acceptedCases' in entry && entry.acceptedCases !== undefined ? { acceptedCases: entry.acceptedCases } : {}),
+      ...('rejectedCases' in entry && entry.rejectedCases !== undefined ? { rejectedCases: entry.rejectedCases } : {}),
+      ...('totalCases' in entry && entry.totalCases !== undefined ? { totalCases: entry.totalCases } : {}),
+    })),
+  })),
+};
+await writeFile(summary, JSON.stringify(compact, null, 2) + '\n');
+console.log(JSON.stringify({ passed: result.passed, checkedPairs, judgeHost: target.host,
+  report: out.replace(root + '/', ''), summary: 'integration/catalogue/release-runtime-summary.json' }, null, 2));
+if (!result.passed) process.exitCode = 2;

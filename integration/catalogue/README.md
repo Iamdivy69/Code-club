@@ -40,6 +40,19 @@ The verifier uses the production driver and evaluator for each stored case. It r
 
 5. Run the existing database comparison with the same reviewed manifest. Review collisions, planned versions, and DSA UUIDs before apply. Keep verified imports as drafts until their mapping and browser checks pass. Compare again after apply and check for unexpected changes.
 
+## Release batch
+
+The release-grade check runs the prepared fixtures against the private Judge0 and refuses public services by hostname. It writes the full report to `.local/catalogue/release-runtime-report.json` (case details stay private) and a case-free summary to `release-runtime-summary.json`, which can be committed.
+
+```bash
+# From the repository root, with the private judge reachable from this machine.
+npx tsx scripts/catalogue-release-batch.mts --judge http://127.0.0.1:2358/submissions
+# Optional: a single problem, a named token variable, or a different report path.
+npx tsx scripts/catalogue-release-batch.mts --judge http://<private-ip>:2358/submissions --only contains-duplicate --token-env RELEASE_JUDGE0_TOKEN --out .local/catalogue/release-runtime-report.json
+```
+
+`--judge` is required. `--token-env` names the environment variable holding the Judge0 `X-Auth-Token` (default `RELEASE_JUDGE0_TOKEN`). The script exits 3 for `ce.judge0.com`, any RapidAPI host, or any host that is neither loopback, a private IPv4 address, nor listed in `RELEASE_JUDGE0_ALLOWED_HOSTS`. It exits 2 when any pair fails. [C04](../../PILOT-READINESS-PLAN.md) turns the summary into the digest-bound allowlist.
+
 ## Standalone preparation candidate
 
 The [current standalone preparation record](PREPARATION.md) reproduces all 250 approved digests, records Two Sum and Min Stack candidate fixture repairs, prepares 52 solution pairs, and links the 36-pair local runtime check and repeated 250-draft import rehearsal. The controlled Judge0 release gate and remaining 1,436 solution pairs are still open.
