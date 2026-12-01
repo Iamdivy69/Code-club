@@ -1,0 +1,102 @@
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcrypt';
+import { Redis } from 'ioredis';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createDatabase } from '../src/database.js';
+import { seedPractice } from '../prisma/fixtures.js';
+import type { Execute } from '../src/modules/practice/judge.js';
+
+const connection = process.env.PRACTICE_TEST_DATABASE_URL;
+const redisUrl = process.env.PRACTICE_TEST_REDIS_URL;
+const password = 'rate-limit-fixture-only';
+const executor: Execute = async () => ({ status: 3, stdout: '0', stderr: '', compileOutput: '', time: 0.01, memory: 900 });
+
+describe.skipIf(!connection)('rate limits', () => {
+  let db: ReturnType<typeof createDatabase>;
+  let app: ReturnType<typeof createApp>;
+  let passwordHash: string;
+  const created: string[] = [];
+
+  beforeAll(async () => {
+    const url = new URL(connection!);
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.pathname !== '/practice_test') {
+      throw new Error('Use a disposable loopback database named practice_test.');
+    }
+    db = createDatabase(connection!);
+    await seedPractice(db, password);
+    // The fixture keeps an existing demo password, so hash this file's password independently.
+    passwordHash = await bcrypt.hash(password, 12);
+    app = createApp(db, {
+      NODE_ENV: 'production', PORT: 5010, DATABASE_URL: connection!,
+      JWT_SECRET: 'rate-limit-test-signing-key-with-sufficient-length',
+    }, executor);
+  }, 15000);
+
+  afterAll(async () => {
+    if (created.length) await db?.user.deleteMany({ where: { id: { in: created } } });
+    await app?.close();
+    await db?.$disconnect();
+  });
+
+  it('counts failed logins per email, so one address cannot lock out another from the same IP', async () => {
+    const remoteAddress = '127.0.0.61';
+    const login = (email: string) => app.inject({
+      method: 'POST', url: '/api/auth/login', remoteAddress, payload: { email, password },
+    });
+    for (let attempt = 1; attempt <= 8; attempt++) {
+      expect((await login('a@x.test')).statusCode, 'attempt ' + attempt).toBe(401);
+    }
+    expect((await login('a@x.test')).statusCode).toBe(429);
+    expect((await login('b@x.test')).statusCode).toBe(401);
+  });
+
+  it('counts judge runs per signed-in user, so two learners behind one IP do not share the cap', async () => {
+    const remoteAddress = '127.0.0.62';
+    for (const label of ['one', 'two']) {
+      const email = 'rate-limit-' + label + '-' + randomUUID() + '@practice.test';
+      const user = await db.user.create({ data: {
+        email, name: 'Rate Limit ' + label, role: 'STUDENT', passwordHash, emailVerified: true,
+      } });
+      created.push(user.id);
+      const session = await app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress, payload: { email, password } });
+      expect(session.statusCode).toBe(200);
+      const headers = { authorization: 'Bearer ' + session.json().accessToken };
+      for (let attempt = 1; attempt <= 10; attempt++) {
+        const response = await app.inject({ method: 'POST', url: '/api/practice/judge/run', remoteAddress, headers,
+          payload: { problemSlug: 'count-above', language: 'javascript', code: 'return-zero' } });
+        expect(response.statusCode, label + ' attempt ' + attempt).toBe(200);
+      }
+    }
+  });
+
+  it.skipIf(!redisUrl)('stores limiter counters in Redis when REDIS_URL is configured', async () => {
+    const email = 'rate-limit-redis-' + randomUUID() + '@practice.test';
+    const warmEmail = 'rate-limit-warm-' + randomUUID() + '@practice.test';
+    const remoteAddress = '127.0.0.63';
+    const redisApp = createApp(db, {
+      NODE_ENV: 'production', PORT: 5010, DATABASE_URL: connection!, REDIS_URL: redisUrl,
+      JWT_SECRET: 'rate-limit-test-signing-key-with-sufficient-length',
+    }, executor);
+    const client = new Redis(redisUrl!, { lazyConnect: true, maxRetriesPerRequest: 1 });
+    try {
+      await client.connect();
+      const keys = (address: string) => client.keys('codeclub:rl:*' + address + '*');
+      const attempt = (address = email) => redisApp.inject({ method: 'POST', url: '/api/auth/login', remoteAddress,
+        payload: { email: address, password } });
+      // The limiter client refuses commands until it is connected; keep sending until a counter lands in Redis.
+      await attempt(warmEmail);
+      await vi.waitFor(async () => {
+        if (!(await keys(warmEmail)).length) await attempt(warmEmail);
+        expect((await keys(warmEmail)).length).toBeGreaterThan(0);
+      }, { timeout: 10_000, interval: 100 });
+      for (let index = 0; index < 8; index++) expect((await attempt()).statusCode).toBe(401);
+      expect((await attempt()).statusCode).toBe(429);
+      expect((await keys(email)).length).toBeGreaterThan(0);
+      await client.del(...(await keys(email)), ...(await keys(warmEmail)));
+    } finally {
+      await redisApp.close();
+      client.disconnect();
+    }
+  }, 20_000);
+});

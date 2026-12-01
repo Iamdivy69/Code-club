@@ -2,6 +2,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { Redis } from 'ioredis';
 import type { PrismaClient } from '@prisma/client';
 import { z, ZodError } from 'zod';
 import type { Config } from './config.js';
@@ -19,8 +20,12 @@ import { registerGoogleSignIn } from './auth/google-sign-in.js';
 
 const loginInput = z.object({ email: emailAddress, password: z.string().min(1).max(72) });
 const emailInput = z.strictObject({ email: emailAddress });
-const requestLinkLimit = { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } };
-const consumeLinkLimit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes' } } };
+const bodyField = (request: FastifyRequest, field: string) =>
+  String((request.body as Record<string, unknown> | undefined)?.[field] ?? '').trim().toLowerCase().slice(0, 254);
+const byEmail = (request: FastifyRequest) => 'email:' + request.ip + ':' + bodyField(request, 'email');
+const byToken = (request: FastifyRequest) => 'token:' + bodyField(request, 'token').slice(0, 64);
+const requestLinkLimit = { config: { rateLimit: { max: 5, timeWindow: '15 minutes', keyGenerator: byEmail } } };
+const consumeLinkLimit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes', keyGenerator: byToken } } };
 
 export function createApp(db: PrismaClient, config: Config, overrideExecute?: Execute, overrideMail?: MailDelivery,
   overrideGoogle?: GoogleProvider) {
@@ -61,7 +66,27 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   }
   app.register(cookie);
   app.register(helmet);
-  app.register(rateLimit, { global: false });
+  const limiterRedis = config.REDIS_URL
+    ? new Redis(config.REDIS_URL, { connectTimeout: 2_000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
+    : undefined;
+  if (limiterRedis) {
+    limiterRedis.on('error', () => undefined);
+    app.addHook('onClose', async () => { limiterRedis.disconnect(); });
+  }
+  app.register(rateLimit, {
+    global: false,
+    hook: 'preHandler',            // body is parsed, so per-email keys work
+    redis: limiterRedis,
+    skipOnError: true,             // if Redis is down, allow the request instead of failing it
+    nameSpace: 'codeclub:rl:',
+    keyGenerator: (request) => {
+      const userId = auth.accessUserId(request);
+      return userId ? 'user:' + userId : 'ip:' + request.ip;
+    },
+    // The integration suite issues far more requests per minute than a person can.
+    // The dedicated rate-limit test runs with NODE_ENV=production to exercise the limiter.
+    allowList: () => config.NODE_ENV === 'test',
+  });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Check the submitted fields.' });
@@ -77,64 +102,68 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     return reply.code(500).send({ error: 'INTERNAL_ERROR', message: 'The request failed. Please try again.' });
   });
 
-  app.get('/api/practice/health', async () => {
-    await db.$queryRaw`SELECT 1`;
-    return {
-      database: 'ready',
-      ...executor.status(),
-    };
-  });
-  app.get('/api/auth/options', async () => ({ signupEnabled, accountEmailEnabled: Boolean(mail), googleEnabled: Boolean(google) }));
-  if (google) registerGoogleSignIn(app, { db, provider: google, auth, allowSignup,
-    sendVerification: mail ? (email) => sendLink('verification', email) : undefined,
-    refreshCookie: cookieName, setSessionCookie,
-  });
-  if (signupEnabled) app.post('/api/auth/signup', requestLinkLimit, async (request, reply) => {
-    const input = signupInput.parse(request.body);
-    await createStandaloneAccount(db, input);
-    reply.header('Cache-Control', 'no-store').code(201).send({ created: true, verificationRequired: Boolean(mail) });
-    await sendLink('verification', input.email);
-  });
-  app.post('/api/auth/resend-verification', requestLinkLimit, async (request, reply) => {
-    const { email } = emailInput.parse(request.body);
-    reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
-    await sendLink('verification', email);
-  });
-  app.post('/api/auth/forgot-password', requestLinkLimit, async (request, reply) => {
-    const { email } = emailInput.parse(request.body);
-    reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
-    await sendLink('reset', email);
-  });
-  app.post('/api/auth/verify-email', consumeLinkLimit, async (request, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    await recovery.verifyEmail(verifyEmailInput.parse(request.body).token);
-    return { verified: true };
-  });
-  app.post('/api/auth/reset-password', consumeLinkLimit, async (request, reply) => {
-    reply.header('Cache-Control', 'no-store');
-    const { token, newPassword } = resetPasswordInput.parse(request.body);
-    await recovery.resetPassword(token, newPassword);
-    return reply.clearCookie(cookieName, cookieOptions).send({ reset: true });
-  });
-  app.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes' } } }, async (request, reply) => {
-    const input = loginInput.parse(request.body);
-    const { user, accessToken, refreshToken } = await auth.login(input.email, input.password, request);
-    setSessionCookie(reply, refreshToken);
-    return { user, accessToken };
-  });
-  app.get('/api/auth/me', async (request) => ({ user: await auth.authenticate(request) }));
-  app.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const { user, accessToken, refreshToken } = await auth.refresh(request.cookies[cookieName]);
-    setSessionCookie(reply, refreshToken);
-    return { user, accessToken };
-  });
-  app.post('/api/auth/logout', async (request, reply) => {
-    await auth.revoke(request.cookies[cookieName]);
-    return reply.clearCookie(cookieName, cookieOptions).code(204).send();
-  });
-  app.register(practicePlatform, { prefix: '/api/practice', db, execute: executor.execute, authenticate: auth.authenticate,
-    billingEnabled: config.PRACTICE_BILLING_ENABLED,
-    proofSecret: config.PRACTICE_PROFILE_SIGN_SECRET ?? config.JWT_PRIVATE_KEY ?? config.JWT_SECRET,
+  // Routes live in their own plugin so @fastify/rate-limit (registered above) sees them:
+  // an onRoute hook only applies to routes registered after the plugin has loaded.
+  app.register(async (routes) => {
+    routes.get('/api/practice/health', async () => {
+      await db.$queryRaw`SELECT 1`;
+      return {
+        database: 'ready',
+        ...executor.status(),
+      };
+    });
+    routes.get('/api/auth/options', async () => ({ signupEnabled, accountEmailEnabled: Boolean(mail), googleEnabled: Boolean(google) }));
+    if (google) registerGoogleSignIn(routes, { db, provider: google, auth, allowSignup,
+      sendVerification: mail ? (email) => sendLink('verification', email) : undefined,
+      refreshCookie: cookieName, setSessionCookie,
+    });
+    if (signupEnabled) routes.post('/api/auth/signup', requestLinkLimit, async (request, reply) => {
+      const input = signupInput.parse(request.body);
+      await createStandaloneAccount(db, input);
+      reply.header('Cache-Control', 'no-store').code(201).send({ created: true, verificationRequired: Boolean(mail) });
+      await sendLink('verification', input.email);
+    });
+    routes.post('/api/auth/resend-verification', requestLinkLimit, async (request, reply) => {
+      const { email } = emailInput.parse(request.body);
+      reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
+      await sendLink('verification', email);
+    });
+    routes.post('/api/auth/forgot-password', requestLinkLimit, async (request, reply) => {
+      const { email } = emailInput.parse(request.body);
+      reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
+      await sendLink('reset', email);
+    });
+    routes.post('/api/auth/verify-email', consumeLinkLimit, async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      await recovery.verifyEmail(verifyEmailInput.parse(request.body).token);
+      return { verified: true };
+    });
+    routes.post('/api/auth/reset-password', consumeLinkLimit, async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { token, newPassword } = resetPasswordInput.parse(request.body);
+      await recovery.resetPassword(token, newPassword);
+      return reply.clearCookie(cookieName, cookieOptions).send({ reset: true });
+    });
+    routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } } }, async (request, reply) => {
+      const input = loginInput.parse(request.body);
+      const { user, accessToken, refreshToken } = await auth.login(input.email, input.password, request);
+      setSessionCookie(reply, refreshToken);
+      return { user, accessToken };
+    });
+    routes.get('/api/auth/me', async (request) => ({ user: await auth.authenticate(request) }));
+    routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+      const { user, accessToken, refreshToken } = await auth.refresh(request.cookies[cookieName]);
+      setSessionCookie(reply, refreshToken);
+      return { user, accessToken };
+    });
+    routes.post('/api/auth/logout', async (request, reply) => {
+      await auth.revoke(request.cookies[cookieName]);
+      return reply.clearCookie(cookieName, cookieOptions).code(204).send();
+    });
+    routes.register(practicePlatform, { prefix: '/api/practice', db, execute: executor.execute, authenticate: auth.authenticate,
+      billingEnabled: config.PRACTICE_BILLING_ENABLED,
+      proofSecret: config.PRACTICE_PROFILE_SIGN_SECRET ?? config.JWT_PRIVATE_KEY ?? config.JWT_SECRET,
+    });
   });
   return app;
 }

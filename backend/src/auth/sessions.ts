@@ -98,6 +98,9 @@ export function makeSessions(db: PrismaClient, config: Config, verificationRequi
   }
 
   return {
+    accessUserId(request: FastifyRequest): string | undefined {
+      try { return accessClaims(request).userId; } catch { return undefined; }
+    },
     async authenticate(request: FastifyRequest) {
       const { userId, sessionId } = accessClaims(request);
       const session = sessionId ? await db.session.findUnique({
