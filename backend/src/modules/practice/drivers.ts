@@ -234,13 +234,26 @@ function nativeEmit(language: NativeLanguage, type: ValueType, expression: strin
 }
 
 const javaOutput = `
+  static Object[] boxed(Object v) {
+    if (v instanceof Object[]) return (Object[]) v;
+    if (v instanceof int[]) { int[] a = (int[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof long[]) { long[] a = (long[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof double[]) { double[] a = (double[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof float[]) { float[] a = (float[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof char[]) { char[] a = (char[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof boolean[]) { boolean[] a = (boolean[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof byte[]) { byte[] a = (byte[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    if (v instanceof short[]) { short[] a = (short[]) v; Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i]; return b; }
+    return null;
+  }
   static void emit(Object v) {
     if (v == null) { System.out.print("null"); return; }
-    if (v.getClass().isArray()) {
+    Object[] array = boxed(v);
+    if (array != null) {
       System.out.print("[");
-      for (int i = 0; i < java.lang.reflect.Array.getLength(v); i++) {
+      for (int i = 0; i < array.length; i++) {
         if (i > 0) System.out.print(",");
-        emit(java.lang.reflect.Array.get(v, i));
+        emit(array[i]);
       }
       System.out.print("]");
     } else if (v instanceof Iterable<?>) {

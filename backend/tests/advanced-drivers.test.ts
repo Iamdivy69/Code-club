@@ -57,6 +57,17 @@ describe('advanced execution contracts', () => {
     expect(run(suite, { root: [4, null, 7, -3] }, code)).toEqual([4, null, 7, -3]);
     expect(run(suite, { root: [] }, code)).toEqual([]);
   });
+
+  it('emits Java array values without java.lang.reflect so any judge can compile it', () => {
+    const suite: Suite = {
+      functionName: 'doubleAll', parameterOrder: ['values'], comparisonMode: 'EXACT',
+      nativeSignature: { args: ['int[]'], returns: 'int[]' },
+    };
+    const code = 'class Solution {\n  public int[] doubleAll(int[] values) {\n    int[] out = new int[values.length];\n    for (int i = 0; i < values.length; i++) out[i] = values[i] * 2;\n    return out;\n  }\n}';
+    const javaSource = buildDriver('java', suite, JSON.stringify({ values: [1, 2] }), code);
+    expect(javaSource).not.toContain('java.lang.reflect');
+    expect(javaSource).toContain('static Object[] boxed(Object v)');
+  });
 });
 
 
