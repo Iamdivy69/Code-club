@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
@@ -21,12 +22,46 @@ import { executionPolicy, loadReleasedCatalogue } from './modules/practice/execu
 
 const loginInput = z.object({ email: emailAddress, password: z.string().min(1).max(72) });
 const emailInput = z.strictObject({ email: emailAddress });
+const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const bodyField = (request: FastifyRequest, field: string) =>
   String((request.body as Record<string, unknown> | undefined)?.[field] ?? '').trim().toLowerCase().slice(0, 254);
 const byEmail = (request: FastifyRequest) => 'email:' + request.ip + ':' + bodyField(request, 'email');
 const byToken = (request: FastifyRequest) => 'token:' + bodyField(request, 'token').slice(0, 64);
 const requestLinkLimit = { config: { rateLimit: { max: 5, timeWindow: '15 minutes', keyGenerator: byEmail } } };
 const consumeLinkLimit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes', keyGenerator: byToken } } };
+
+const ceilingScript = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return current
+`;
+
+/**
+ * A fixed-window counter that does not go through @fastify/rate-limit. That plugin marks a
+ * request once and skips every further limiter, so adding a second limiter to a route that
+ * already has a config limit would silently disable the config limit.
+ */
+function fixedWindow(redis: Redis | undefined, limit: number, windowMs: number) {
+  const local = new Map<string, { count: number; expires: number }>();
+  return async (key: string) => {
+    if (redis) {
+      try {
+        return Number(await redis.eval(ceilingScript, 1, 'codeclub:rl-extra:' + key, windowMs)) <= limit;
+      } catch {
+        return true;
+      }
+    }
+    const now = Date.now();
+    if (local.size > 10_000) for (const [entry, row] of local) if (row.expires <= now) local.delete(entry);
+    const row = local.get(key);
+    if (!row || row.expires <= now) {
+      local.set(key, { count: 1, expires: now + windowMs });
+      return true;
+    }
+    row.count += 1;
+    return row.count <= limit;
+  };
+}
 
 export function createApp(db: PrismaClient, config: Config, overrideExecute?: Execute, overrideMail?: MailDelivery,
   overrideGoogle?: GoogleProvider) {
@@ -62,6 +97,10 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     catch { app.log.warn({ kind }, 'Account email could not be delivered'); }
   }
   const cookieName = 'refreshToken';
+  const byRefreshCookie = (request: FastifyRequest) => {
+    const value = request.cookies?.[cookieName];
+    return value ? 'refresh:' + digest(value) : 'refresh-ip:' + request.ip;
+  };
   const cookieOptions = {
     path: '/', httpOnly: true, secure: config.NODE_ENV === 'production', sameSite: 'lax',
   } as const;
@@ -109,6 +148,14 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   // Routes live in their own plugin so @fastify/rate-limit (registered above) sees them:
   // an onRoute hook only applies to routes registered after the plugin has loaded.
   app.register(async (routes) => {
+    // Per-IP ceiling for account traffic. Kept outside the plugin's one-limit-per-request flag.
+    const authIpHits = fixedWindow(limiterRedis, 300, 15 * 60_000);
+    const limitAuthIp = async (request: FastifyRequest) => {
+      if (config.NODE_ENV === 'test') return;
+      if (!(await authIpHits('auth-ip:' + request.ip))) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
+      }
+    };
     routes.get('/api/practice/health', async () => {
       await db.$queryRaw`SELECT 1`;
       return {
@@ -155,7 +202,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       return { user, accessToken };
     });
     routes.get('/api/auth/me', async (request) => ({ user: await auth.authenticate(request) }));
-    routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+    routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: byRefreshCookie } }, preHandler: limitAuthIp }, async (request, reply) => {
       const { user, accessToken, refreshToken } = await auth.refresh(request.cookies[cookieName]);
       setSessionCookie(reply, refreshToken);
       return { user, accessToken };

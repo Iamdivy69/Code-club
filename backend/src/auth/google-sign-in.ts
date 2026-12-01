@@ -21,7 +21,7 @@ const claims = z.object({
   sub: z.string().min(1).max(255), nonce: key, email: emailAddress, email_verified: z.literal(true),
   name: z.string().optional(), hd: z.string().optional(),
 });
-const limit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes' } } };
+const limit = { config: { rateLimit: { max: 300, timeWindow: '15 minutes', keyGenerator: (request: FastifyRequest) => 'ip:' + request.ip } } };
 
 function destination(next = '') {
   if (next.length <= 500 && /^\/(practice(?:\/|[?#]|$)|solve\/)/.test(next) &&

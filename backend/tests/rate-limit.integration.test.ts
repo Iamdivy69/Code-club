@@ -51,6 +51,20 @@ describe.skipIf(!connection)('rate limits', () => {
     expect((await login('b@x.test')).statusCode).toBe(401);
   });
 
+  it('keys refresh limits by the refresh cookie, so one campus IP does not sign everyone out', async () => {
+    const remoteAddress = '127.0.0.64';
+    const refresh = (cookie: string) => app.inject({ method: 'POST', url: '/api/auth/refresh', remoteAddress,
+      cookies: { refreshToken: cookie } });
+    for (let index = 0; index < 40; index++) {
+      expect((await refresh(randomUUID() + randomUUID())).statusCode, 'different cookie ' + index).not.toBe(429);
+    }
+    const shared = randomUUID() + randomUUID();
+    for (let attempt = 1; attempt <= 30; attempt++) {
+      expect((await refresh(shared)).statusCode, 'attempt ' + attempt).not.toBe(429);
+    }
+    expect((await refresh(shared)).statusCode).toBe(429);
+  });
+
   it('counts judge runs per signed-in user, so two learners behind one IP do not share the cap', async () => {
     const remoteAddress = '127.0.0.62';
     for (const label of ['one', 'two']) {
