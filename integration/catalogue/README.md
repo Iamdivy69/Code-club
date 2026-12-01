@@ -51,7 +51,7 @@ npx tsx scripts/catalogue-release-batch.mts --judge http://127.0.0.1:2358/submis
 npx tsx scripts/catalogue-release-batch.mts --judge http://<private-ip>:2358/submissions --only contains-duplicate --token-env RELEASE_JUDGE0_TOKEN --out .local/catalogue/release-runtime-report.json
 ```
 
-`--judge` is required. `--token-env` names the environment variable holding the Judge0 `X-Auth-Token` (default `RELEASE_JUDGE0_TOKEN`). The script exits 3 for `ce.judge0.com`, any RapidAPI host, or any host that is neither loopback, a private IPv4 address, nor listed in `RELEASE_JUDGE0_ALLOWED_HOSTS`. It exits 2 when any pair fails. [C04](../../PILOT-READINESS-PLAN.md) turns the summary into the digest-bound allowlist.
+`--judge` is required. `--token-env` names the environment variable holding the Judge0 `X-Auth-Token` (default `RELEASE_JUDGE0_TOKEN`). The script exits 3 for `ce.judge0.com`, any RapidAPI host, or any host that is neither loopback, a private IPv4 address, nor listed in `RELEASE_JUDGE0_ALLOWED_HOSTS`. It exits 2 when any pair fails. It merges into the committed summary instead of overwriting it: a run replaces only the entries for the slugs it checked, keeps every other entry, sorts by slug, recomputes `passed` and `checkedPairs`, and appends to a `runs` list (the last 200). Each run's full report goes to a timestamped file under `.local/catalogue/` unless `--out` is given. [C04](../../PILOT-READINESS-PLAN.md) turns the summary into the digest-bound allowlist.
 
 ## Standalone preparation candidate
 

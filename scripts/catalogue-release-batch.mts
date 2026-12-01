@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { readManifest, scanCatalogue } from '../backend/src/modules/practice/catalogue-source.js';
 import { loadCatalogueSolutions, verifyCatalogue } from '../backend/src/modules/practice/catalogue-verification.js';
@@ -40,9 +40,34 @@ function refused(url: URL) {
 
 const judgeUrl = argument('--judge');
 const tokenEnv = argument('--token-env', 'RELEASE_JUDGE0_TOKEN');
-const out = resolve(root, argument('--out', '.local/catalogue/release-runtime-report.json'));
+const generatedAt = new Date().toISOString();
+const stamp = generatedAt.replaceAll(':', '-');
+const out = resolve(root, argument('--out', '.local/catalogue/release-runtime-report-' + stamp + '.json'));
 const only = argument('--only', '').split(',').map((slug) => slug.trim()).filter(Boolean);
-const summary = join(root, 'integration/catalogue/release-runtime-summary.json');
+const summaryPath = join(root, 'integration/catalogue/release-runtime-summary.json');
+
+type SummaryEntry = {
+  slug: string; status: string; contentDigest?: string;
+  languages?: Array<{ language: string; status: string; acceptedCases?: number; rejectedCases?: number; totalCases?: number }>;
+};
+type SummaryRun = { generatedAt: string; judgeHost: string; slugs: string[] };
+
+async function previousSummary(): Promise<{ entries: SummaryEntry[]; runs: SummaryRun[] }> {
+  try {
+    const parsed = JSON.parse(await readFile(summaryPath, 'utf8')) as { entries?: unknown; runs?: unknown };
+    const entries = Array.isArray(parsed.entries)
+      ? parsed.entries.filter((entry): entry is SummaryEntry =>
+        Boolean(entry) && typeof entry === 'object' && typeof (entry as { slug?: unknown }).slug === 'string')
+      : [];
+    const runs = Array.isArray(parsed.runs)
+      ? parsed.runs.filter((run): run is SummaryRun =>
+        Boolean(run) && typeof run === 'object' && typeof (run as { generatedAt?: unknown }).generatedAt === 'string')
+      : [];
+    return { entries, runs };
+  } catch {
+    return { entries: [], runs: [] };
+  }
+}
 
 let target: URL;
 try {
@@ -72,7 +97,6 @@ for (const [slug, candidate] of scan.candidates) {
 fixtures.manifest.entries = Object.fromEntries(Object.entries(fixtures.manifest.entries).filter(([slug]) => selected.has(slug)));
 
 const execute = judge0(judgeUrl, process.env[tokenEnv], { schedule: boundedExecutionQueue(undefined, 4), timeoutMs: 60_000 });
-const generatedAt = new Date().toISOString();
 const result = await verifyCatalogue(scan, releaseReview, fixtures.manifest, fixtures.readSolution, execute);
 const checkedPairs = result.reports.reduce((sum, row) => sum + (row.languages ? row.languages.length : 0), 0);
 const report = {
@@ -100,7 +124,22 @@ const compact = {
     })),
   })),
 };
-await writeFile(summary, JSON.stringify(compact, null, 2) + '\n');
+// Merge into the committed summary: this run replaces only its own slugs and keeps the rest.
+const previous = await previousSummary();
+const runSlugs = new Set(compact.entries.map((entry) => entry.slug));
+const entries = [...previous.entries.filter((entry) => !runSlugs.has(entry.slug)), ...compact.entries]
+  .sort((left, right) => left.slug.localeCompare(right.slug));
+const runs = [...previous.runs, { generatedAt, judgeHost: target.host, slugs: [...runSlugs].sort() }].slice(-200);
+const merged = {
+  ...compact,
+  updatedAt: generatedAt,
+  passed: entries.length > 0 && entries.every((entry) => entry.status === 'passed'),
+  checkedPairs: entries.reduce((total, entry) => total + (entry.languages?.length ?? 0), 0),
+  runs,
+  entries,
+};
+await writeFile(summaryPath, JSON.stringify(merged, null, 2) + '\n');
 console.log(JSON.stringify({ passed: result.passed, checkedPairs, judgeHost: target.host,
-  report: out.replace(root + '/', ''), summary: 'integration/catalogue/release-runtime-summary.json' }, null, 2));
+  report: out.replace(root + '/', ''), summary: 'integration/catalogue/release-runtime-summary.json',
+  mergedEntries: entries.length }, null, 2));
 if (!result.passed) process.exitCode = 2;
