@@ -9,7 +9,7 @@ export const judgeSettings = {
   JUDGE0_API_KEY: z.preprocess((value) => value || undefined, z.string().optional()),
   JUDGE0_RAPIDAPI_KEY: z.preprocess((value) => value || undefined, z.string().optional()),
   JUDGE0_ALLOW_PRIVATE_HTTP: z.preprocess((value) => value || undefined, z.enum(['true', 'false']).optional()),
-  JUDGE0_TIMEOUT_MS: z.preprocess((value) => value || undefined, z.coerce.number().int().min(5_000).max(120_000).optional()),
+  JUDGE0_TIMEOUT_MS: z.preprocess((value) => value || undefined, z.coerce.number().int().min(5_000).max(90_000).optional()),
   JUDGE0_MAX_CONCURRENCY: z.preprocess((value) => value || undefined, z.coerce.number().int().min(1).max(64).optional()),
   JUDGE0_SEMAPHORE_KEY: z.preprocess((value) => value || undefined, z.string().max(120).regex(/^[A-Za-z0-9:_.-]+$/).optional()),
 };
