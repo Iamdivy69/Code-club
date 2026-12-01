@@ -169,7 +169,7 @@ export const weeklyReviewRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execu
       select: { role: true, emailVerified: true, practiceWeeklyReview: { select: { enabled: true, lastSentAt: true } } },
     });
     return { eligible: user.role === 'STUDENT', emailVerified: user.emailVerified,
-      deliveryEnabled: process.env.PRACTICE_WEEKLY_REVIEW_ENABLED === 'true' && process.env.EMAIL_ENABLED !== 'false',
+      deliveryEnabled: process.env.PRACTICE_WEEKLY_REVIEW_ENABLED === 'true' && process.env.EMAIL_ENABLED === 'true',
       enabled: user.practiceWeeklyReview?.enabled ?? false, lastSentAt: user.practiceWeeklyReview?.lastSentAt?.toISOString() ?? null };
   }
 

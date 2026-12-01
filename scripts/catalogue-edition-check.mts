@@ -23,11 +23,13 @@ try{
   const contract=problem.practiceContract;
   if(!problem.isPublished||!contract?.enabled||contract.contestOnly)throw new Error('Edition requires published graded ordinary exercises.');
   const languages=[];
-    for(const [language,programs] of Object.entries(editionFixtures[problem.slug])){
+  const fixture = editionFixtures[problem.slug];
+  if (!fixture) throw new Error('Missing Edition fixtures for ' + problem.slug);
+    for(const [language,programs] of Object.entries(fixture)){
    const adapt=(program:string)=>language==='python'&&!(contract.nativeSignature as {pythonClass?:string}|null)?.pythonClass
      ?program.replace(/^class Solution:\n/,'').split('\n').map(line=>line.startsWith('    ')?line.slice(4):line).join('\n').replace(/\(self,/g,'(').replace(/self\./g,'')
      :program;
-   const [accepted,wrong]=programs.map(adapt);
+   const accepted=adapt(programs[0]),wrong=adapt(programs[1]);
    if(!(problem.starterCode as Record<string,string>)[language])continue;
    let acceptedCases=0,rejectedCases=0,invalidCases=0;
    for(const test of contract.cases){
@@ -42,7 +44,7 @@ try{
  }
  const passed=reports.every(r=>r.passed);
  const report={evidenceKind:'local-development-only',releaseGrade:false,source:'eight original existing Practice exercises; no upstream Edition mission content reused',
-  passed,checkedPairs:reports.reduce((sum,r)=>sum+r.languages.length,0),nativeImageDigest:runtime.imageDigest,nativeIsolation:{network:'none',rootFilesystem:'read-only',workspace:'ephemeral tmpfs'},
+  passed,checkedPairs:reports.reduce((sum,r)=>sum+r.languages.length,0),nativeImageDigest:runtime.imageDigest,languageIsolation:runtime.isolation,runtimeImageDigests:runtime.imageDigests,
   limitation:'Production drivers and evaluator on local runtimes. Six Judge0 runtime IDs still need deployment commissioning.',reports};
  await writeFile(join(root,'integration/catalogue/edition-language-report.json'),JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify({passed,checkedPairs:report.checkedPairs,releaseGrade:false,report:'integration/catalogue/edition-language-report.json'},null,2));

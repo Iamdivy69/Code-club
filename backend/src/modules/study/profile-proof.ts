@@ -4,16 +4,17 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import type { PracticeOptions } from '../practice/routes.js';
+import { publishedPractice } from '../practice/visibility.js';
 import { levelFor, points } from './progress-metrics.js';
 
 type Options = Omit<PracticeOptions, 'execute'> & { proofSecret?: string };
 type DifficultyCounts = Pick<PracticeProfileProof, 'easy' | 'medium' | 'hard'>;
 type Progress = { problem: { difficulty: keyof typeof points } };
 const solvedProgress = {
-  where: { status: 'SOLVED' },
+  where: { status: 'SOLVED', problem: publishedPractice },
   select: { problem: { select: { difficulty: true } } },
 } satisfies Prisma.User$practiceProgressArgs;
-const eligibleAccount = { isActive: true, deletedAt: null, approvalStatus: 'APPROVED' } as const;
+const eligibleAccount = { isActive: true, deletedAt: null, approvalStatus: 'APPROVED', practiceAccountRestriction: null } as const;
 
 function counts(progress: Progress[]): DifficultyCounts {
   const total = { easy: 0, medium: 0, hard: 0 };
@@ -76,13 +77,14 @@ export const profileProofRoutes: FastifyPluginAsync<Options> = async (app, { db,
   app.get('/profile/verify/:id', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    if (!proofSecret) throw new AppError(503, 'PROOF_UNAVAILABLE', 'Profile verification is unavailable.');
     const result = await db.$transaction(async (tx) => {
       const proof = await tx.practiceProfileProof.findFirst({
         where: { id, profile: { isPublic: true, user: eligibleAccount } },
         include: { profile: { select: { handle: true, user: { select: { practiceProgress: solvedProgress } } } } },
       });
       if (!proof || proof.profile.handle !== proof.handle) throw new AppError(404, 'NOT_FOUND', 'Profile verification link unavailable.');
-      if (!proofSecret || !valid(proof, proofSecret)) return { status: 'invalid' } as const;
+      if (!valid(proof, proofSecret)) return { status: 'invalid' } as const;
       return { status: matches(proof, counts(proof.profile.user.practiceProgress)) ? 'verified' : 'changed', snapshot: snapshot(proof) } as const;
     }, { isolationLevel: 'RepeatableRead' });
     return result;

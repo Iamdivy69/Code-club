@@ -38,7 +38,6 @@ export async function evaluateSource(execute: Execute, suite: Suite, test: TestC
   const execution = await execute(source, language);
   let verdict = executionVerdict(execution);
   if (verdict === 'ACCEPTED') {
-    if (execution.stderr) return { verdict: 'RUNTIME_ERROR', execution };
     const sample = weightedPlan(suite.designContract, test.inputJson, test.expectedOutputJson);
     if (sample) {
       const { passed, output } = checkWeightedOutput(execution.stdout, sample);

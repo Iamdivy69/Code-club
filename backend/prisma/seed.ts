@@ -16,11 +16,11 @@ if (!loopback && !compose) {
 const password = z.string().min(12).max(72).parse(process.env.PRACTICE_SEED_PASSWORD);
 const db = createDatabase(url);
 try {
-  await seedPractice(db, password);
+  const learner = await seedPractice(db, password);
   await seedLibrary(db);
   const staffPassword = process.env.PRACTICE_STAFF_PASSWORD;
   if (staffPassword) await seedStaff(db, z.string().min(12).max(72).parse(staffPassword));
-  console.log('Seeded practice sign-in for ' + email);
+  console.log(learner.seedPasswordMatches ? 'Practice sign-in ready for ' + email : 'Existing credentials retained for ' + email + '; PRACTICE_SEED_PASSWORD was not applied to this existing account.');
 } finally {
   await db.$disconnect();
 }

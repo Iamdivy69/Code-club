@@ -75,6 +75,7 @@ function AccountPage({ query, before, previous, next }: {
 
 export function AdminAccounts() {
   const [query, setQuery] = useState('');
+  const [searchRevision, setSearchRevision] = useState(0);
   const [cursors, setCursors] = useState<string[]>([]);
   const before = cursors[cursors.length - 1];
 
@@ -85,6 +86,7 @@ export function AdminAccounts() {
       if (typeof value === 'string' && value.trim()) filters.set(key, value.trim());
     }
     setQuery(filters.toString());
+    setSearchRevision(value => value + 1);
     setCursors([]);
   }
 
@@ -103,7 +105,7 @@ export function AdminAccounts() {
       </div>
       <button className="button" type="submit">Search accounts</button>
     </form>
-    <AccountPage key={query + ':' + before} query={query} before={before}
+    <AccountPage key={query + ':' + before + ':' + searchRevision} query={query} before={before}
       previous={cursors.length ? () => setCursors((rows) => rows.slice(0, -1)) : undefined}
       next={(cursor) => setCursors((rows) => [...rows, cursor])} />
   </section>;

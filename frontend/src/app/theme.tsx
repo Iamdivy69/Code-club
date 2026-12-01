@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 type Theme = 'light' | 'dark';
@@ -7,15 +7,17 @@ const Context = createContext<{ theme: Theme; toggle(): void }>({ theme: 'dark',
 function initialTheme(): Theme {
   try {
     const saved = JSON.parse(localStorage.getItem('DSA_THEME') ?? 'null');
-    return saved?.data === 'light' ? 'light' : 'dark';
-  } catch { return 'dark'; }
+    if (saved?.data === 'light' || saved?.data === 'dark') return saved.data;
+  } catch { /* Fall back to the preference applied before first paint. */ }
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#020617' : '#f8fafc');
     try { localStorage.setItem('DSA_THEME', JSON.stringify({ _version: 1, data: theme })); }
     catch { /* The theme stays selected for this page when storage is disabled. */ }
   }, [theme]);

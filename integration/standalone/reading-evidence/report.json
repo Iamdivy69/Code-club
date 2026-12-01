@@ -1,6 +1,6 @@
 {
   "kind": "CodeClub public offline reading browser verification",
-  "date": "2026-11-21T16:49:10.341Z",
+  "date": "2026-11-25T12:15:52.840Z",
   "scope": "Real Chromium and production reading route using an original in-memory content fixture; no demo database mutation.",
   "playwright": "1.65.1",
   "browser": "151.0.7922.34",
@@ -15,18 +15,21 @@
     "Mobile public reading fits a 390px viewport."
   ],
   "assets": {
-    "index.html": "00c39fb448624d49f47d27397a656edd8c42af90ad08a1cff5d92a00f1a4af27",
-    "reader.js": "b203d599c5a4cb0b475659c1948bb2a21fbac083668e408c9ad13409bde889b2",
-    "sw.js": "6b83317c63a68dcab3263340be80b83cf5043d3cb6aa3f2572b051fff7b51605",
-    "style.css": "ab16b7e26b3ef086422f792805e4fe805310af39b18bcada720906c78beae3ea"
+    "index.html": "d6ab86d97901bad61ed1ed792b9023301493afcddf1ab973aae1906b4143cd25",
+    "reader.js": "ef0c4e5bc19945b6bd0531694223b7924dfc882a0553cc1ed12df49ad92fbe6e",
+    "sw.js": "ee8505dadd23fc428dbead1d3d6e8af578deff6babc50e1d23c064cc04711a5d",
+    "style.css": "da13520916ee20a19d909fc379a49f61374fa3aad0e55de082be9580135dc2a0"
   },
   "apiRequests": [
+    "/api/practice/reading/reader-example",
     "/api/practice/reading-index",
     "/api/practice/reading/reader-example",
     "/api/auth/me",
     "/api/practice/reading-index",
     "/api/practice/reading/reader-example",
+    "/api/practice/reading/reader-example",
     "/api/practice/reading-index",
+    "/api/practice/reading/reader-example",
     "/api/practice/reading/reader-example",
     "/api/practice/reading-index",
     "/api/practice/reading/reader-example"

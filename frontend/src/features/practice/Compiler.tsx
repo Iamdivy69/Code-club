@@ -24,16 +24,19 @@ export default function Compiler() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CompilerResult | null>(null);
   const [error, setError] = useState('');
+  const [languageError, setLanguageError] = useState('');
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLanguageError('');
     api.get<{ languages: LanguageChoice[] }>('/practice/languages', { signal: controller.signal })
-      .then(({ data }) => setLanguages(data.languages))
+      .then(({ data }) => { if (!controller.signal.aborted) setLanguages(data.languages); })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorMessage(reason, 'Could not load compiler languages.'));
+        if (!controller.signal.aborted) setLanguageError(errorMessage(reason, 'Could not load compiler languages.'));
       });
     return () => controller.abort();
-  }, []);
+  }, [revision]);
 
   const choice = languages.find((item) => item.key === language);
   const code = drafts[language] ?? templates[language];
@@ -55,7 +58,7 @@ export default function Compiler() {
 
   return <main className="catalogue feature-page compiler-page">
     <header className="catalogue-header"><h1>Compiler</h1></header>
-    <form className="compiler-grid" onSubmit={run}>
+    <>{languageError && <div><p className="error" role="alert">{languageError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry languages</button></div>}<form className="compiler-grid" onSubmit={run}>
       <section className="editor-section compiler-editor" aria-label="Code editor">
         <div className="pane-toolbar">
           <span><Code2 size={17} aria-hidden="true" /><select className="editor-language" aria-label="Compiler language" disabled={busy || !languages.length} value={language} onChange={(event) => {
@@ -97,6 +100,6 @@ export default function Compiler() {
           {!busy && !result && !error && <p className="muted">Run code to see its output.</p>}
         </section>
       </div>
-    </form>
+    </form></>
   </main>;
 }

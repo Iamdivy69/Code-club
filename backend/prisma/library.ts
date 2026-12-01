@@ -1,3 +1,4 @@
+import { problemSpec, testCases, validateDrivers } from '../src/modules/practice/problem-spec.js';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { seedDesignLibrary } from './design-library.js';
 import type { PracticeLanguage } from '../src/modules/practice/contracts.js';
@@ -27,7 +28,7 @@ const library: ProblemSource[] = [
     cases: [[{ values: [2, 3, 3, 1, 2] }, 3], [{ values: [1, 1, 2] }, -1], [{ values: [] }, -1], [{ values: [8, 2, 1] }, 1]],
   },
   {
-    slug: 'longest-level-run', title: 'Longest Level Run', fn: 'longestRun', params: [['values', 'int[]']],
+    slug: 'longest-level-run', title: 'Longest Equal Run', fn: 'longestRun', params: [['values', 'int[]']],
     topic: 'Arrays', difficulty: 'MEDIUM', description: 'Return the largest number of adjacent elements that all have the same value. An empty array has a run length of zero.',
     constraints: '0 ≤ values.length ≤ 10,000', hint: 'Track a current run and the best run.',
     editorial: 'When an element equals its predecessor, extend the current run by one. Otherwise begin a run of length one. Keep the maximum as each run grows. This takes O(n) time and O(1) space.',
@@ -234,9 +235,13 @@ export async function seedLibrary(db: PrismaClient) {
     const parameterOrder = 'parameterOrder' in item ? item.parameterOrder : item.params.map(([name]) => name);
     const nativeSignature = 'signature' in item ? item.signature : { args: item.params.map(([, type]) => type), returns: item.returns ?? 'int' };
     const contract = { functionName: item.fn, parameterOrder, enabled: true, nativeSignature, editorial: item.editorial };
-    const cases = item.cases.map(([input, expected], index) => ({
-      position: index % 2, hidden: index >= 2, inputJson: JSON.stringify(input), expectedOutputJson: JSON.stringify(expected),
-    }));
+    const spec = problemSpec.parse({ ...item, functionName: item.fn, starters: starterCode, parameterOrder, nativeSignature,
+      constraints: item.constraints.split('\n'), hints: [item.hint],
+      visible: item.cases.slice(0, 2).map(([input, expected]) => ({ input, expected })),
+      hidden: item.cases.slice(2).map(([input, expected]) => ({ input, expected })),
+    });
+    validateDrivers(spec);
+    const cases = testCases(spec);
     const row = await db.problem.findUnique({ where: { slug: item.slug }, select: { id: true, practiceContract: { select: { functionName: true } }, createdByUserId: true } });
     if (row) {
       // Extend the original starter fixture when upgrading an existing standalone database.

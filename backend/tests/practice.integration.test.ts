@@ -2515,10 +2515,12 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       expect((await status(existing)).json().application).toMatchObject({ state: 'APPROVED', collegeName: 'Legacy college' });
 
       const refer = (start: number, end: number) => db.practiceReferral.createMany({
-        data: invitees.slice(start, end).map((user) => ({ referredId: user.id, referrerId: owner!.id })),
+        data: invitees.slice(start, end).map((user) => ({ referredId: user.id, referrerId: owner!.id, qualifiedAt: start === 0 ? null : new Date() })),
       });
       const claim = (milestone: string) => post('/claim', { milestone });
       await refer(0, 5);
+      expect((await claim('5_referrals')).statusCode).toBe(409);
+      await db.practiceReferral.updateMany({ where: { referrerId: owner!.id }, data: { qualifiedAt: new Date() } });
       const claims = await Promise.all([claim('5_referrals'), claim('5_referrals')]);
       expect(claims.map((response) => response.json())).toEqual(Array(2).fill({ milestone: '5_referrals', rewardDays: 14 }));
       expect((await claim('10_referrals')).statusCode).toBe(409);

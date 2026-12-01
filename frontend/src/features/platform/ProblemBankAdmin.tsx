@@ -16,9 +16,14 @@ const template = {
 export function ProblemBankAdmin() {
   const bank = useResource<{ problems: Array<{ title: string; slug: string; topic: string; isPublished: boolean; contestOnly: boolean }> }>(path);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState<string>();
   async function publish(slug: string, published: boolean) {
+    if (pending) return;
+    setPending(slug); setError(''); setMessage('');
     try { await api.put(path + '/' + encodeURIComponent(slug) + '/publish', { published }); bank.reload(); setMessage('Catalogue updated.'); }
-    catch (error) { setMessage(errorMessage(error, 'Could not update publishing state.')); }
+    catch (error) { setError(errorMessage(error, 'Could not update publishing state.')); }
+    finally { setPending(undefined); }
   }
 
   return <>
@@ -26,9 +31,11 @@ export function ProblemBankAdmin() {
       <h2><Code2 size={18} /> Problem catalogue</h2>
       {bank.data?.problems.map((row) => <div className="feature-row" key={row.slug}>
         <div><strong>{row.title}</strong><p className="muted">{row.topic} · {row.isPublished ? 'Published' : 'Draft'}{row.contestOnly ? ' · Contest only' : ''}</p></div>
-        <button className="button" onClick={() => void publish(row.slug, !row.isPublished)}>{row.isPublished ? 'Unpublish' : 'Publish'}</button>
+        <button className="button" disabled={!!pending} onClick={() => void publish(row.slug, !row.isPublished)}>{row.isPublished ? 'Unpublish' : 'Publish'}</button>
       </div>)}
-      {(message || bank.error) && <p className="muted" role="status">{message || bank.error}</p>}
+      {!bank.data && !bank.error && <p role="status">Loading problem catalogue...</p>}
+      {(error || bank.error) && <p className="error" role="alert">{error || bank.error}</p>}
+      {(message) && <p className="muted" role="status">{message || bank.error}</p>}
     </section>
     <ActionForm submit="Save as draft" onDone={bank.reload} action={async (form) => {
       let spec: unknown;

@@ -96,6 +96,10 @@ async function main() {
   if (!values.target) throw new Error('Usage: node integration/frontend/install.mjs --target <DSA frontend checkout> [--apply]');
   const info = await pinnedTarget(values.target, standalone, pinned.frontend);
   const source = new Map();
+  for (const file of ['index.html', 'reader.js', 'sw.js', 'style.css']) {
+    const path = 'frontend/public/practice-reading/' + file;
+    source.set(path, await readFile(join(standalone, path), 'utf8'));
+  }
   for (const folder of ['frontend/src/features/practice', 'frontend/src/features/platform']) {
     await includeSource(source, join(standalone, folder), folder);
   }

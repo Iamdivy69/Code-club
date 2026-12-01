@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { recordPracticeAudit } from '../admin/audit.js';
 import { AppError } from '../../errors.js';
 import { studentAccess } from './cohort-roster.js';
 import { notify } from '../notifications/service.js';
@@ -170,8 +171,8 @@ export function placementTeam(db: PrismaClient) {
             break;
           }
         }
-        await tx.auditLog.create({ data: { userId: actor, eventType: 'practice_placement_team_' + action.type,
-          resourceType: 'university', resourceId: universityId, metadata: { teacherId: userId } } });
+        await recordPracticeAudit(tx, actor, `practice_placement_team_${action.type}`,
+          { id: universityId, type: 'university', label: userId, state: action.type });
         await notify(tx, [userId], { ...teamNotices[action.type], link: '/practice/placement?view=team' });
         return { userId };
       });

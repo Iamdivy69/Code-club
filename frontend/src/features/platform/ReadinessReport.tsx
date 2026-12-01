@@ -8,8 +8,11 @@ import { useResource } from './resource';
 const base = '/practice/placement/reports/overview';
 const day = 86_400_000;
 
+// Report periods follow the platform's Asia/Kolkata calendar day.
+const reportOffsetMs = 330 * 60_000;
+
 function periodPreset() {
-  const today = Date.now() + 330 * 60_000;
+  const today = Date.now() + reportOffsetMs;
   const iso = (date: number) => new Date(date).toISOString().slice(0, 10);
   return { from: iso(today - 29 * day), to: iso(today) };
 }

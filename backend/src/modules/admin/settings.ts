@@ -6,6 +6,7 @@ import type { PracticeOptions } from '../practice/routes.js';
 import { requirePracticeAdmin } from './access.js';
 import { recordPracticeAudit } from './audit.js';
 
+const settingsAuditTarget = '00000000-0000-4000-8000-000000000001';
 export const settingsDefaults = { id: 'global', version: 1, maintenance: false, recruiterRegistration: true, officerRegistration: true, announcement: '' };
 export async function operationalSettings(db: Prisma.TransactionClient) {
   return await db.practiceOperationalSettings.findUnique({ where: { id: 'global' } }) ?? settingsDefaults;
@@ -29,16 +30,20 @@ export const operationalRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     reply.header('Cache-Control', 'private, no-store');
     return operationalSettings(db);
   });
-  app.put('/admin/settings', async (request) => {
+  app.put('/admin/settings', async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     const { id } = await authenticate(request);
     const input = z.strictObject({ version: z.number().int().min(1), maintenance: z.boolean(), recruiterRegistration: z.boolean(), officerRegistration: z.boolean(), announcement: z.string().trim().max(1000) }).parse(request.body);
     return db.$transaction(async (tx) => {
       await requirePracticeAdmin(tx, id);
       await tx.practiceOperationalSettings.upsert({ where: { id: 'global' }, create: { id: 'global' }, update: {} });
+      const previous = await operationalSettings(tx);
       const { version, ...values } = input;
+      const fields = ['maintenance', 'recruiterRegistration', 'officerRegistration', 'announcement'] as const;
+      const changedFields = fields.filter(field => previous[field] !== values[field]);
       const changed = await tx.practiceOperationalSettings.updateMany({ where: { id: 'global', version }, data: { ...values, version: { increment: 1 } } });
       if (!changed.count) throw new AppError(409, 'SETTINGS_CHANGED', 'Settings changed. Reload before saving.');
-      await recordPracticeAudit(tx, id, 'practice_settings_updated', { id: '00000000-0000-4000-8000-000000000001', type: 'settings', state: values.maintenance ? 'maintenance' : 'available' });
+      await recordPracticeAudit(tx, id, 'practice_settings_updated', { id: settingsAuditTarget, type: 'settings', state: values.maintenance ? 'maintenance' : 'available', reason: changedFields.length ? 'Changed: ' + changedFields.join(', ') : 'No setting values changed' });
       return operationalSettings(tx);
     });
   });

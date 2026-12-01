@@ -6,6 +6,7 @@ x-backend-build: &backend-build
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16-alpine
     ports: ['127.0.0.1:${PRACTICE_POSTGRES_PORT:-15432}:5432']
     environment:
@@ -20,6 +21,7 @@ services:
     volumes:
       - practice_postgres:/var/lib/postgresql/data
   redis:
+    restart: unless-stopped
     image: redis:7-alpine
     ports: ['127.0.0.1:${PRACTICE_REDIS_PORT:-16379}:6379']
     healthcheck:
@@ -32,7 +34,7 @@ services:
     build: *backend-build
     environment:
       DATABASE_URL: &database-url postgresql://practice:local_practice@postgres:5432/practice?schema=public
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       PRACTICE_COMPOSE_SEED: '1'
       PRACTICE_SEED_PASSWORD: ${PRACTICE_SEED_PASSWORD:-}
       PRACTICE_STAFF_PASSWORD: ${PRACTICE_STAFF_PASSWORD:-}
@@ -47,12 +49,16 @@ services:
         condition: service_healthy
 
   api:
+    restart: unless-stopped
     build: *backend-build
     init: true
     ports: ['127.0.0.1:${PRACTICE_API_PORT:-5010}:5010']
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       PRACTICE_API_HOST: 0.0.0.0
+      PRACTICE_TRUST_PROXY_HOPS: ${PRACTICE_TRUST_PROXY_HOPS:-1}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       DATABASE_URL: *database-url
       JWT_SECRET: ${JWT_SECRET:-}
       PRACTICE_BILLING_ENABLED: ${PRACTICE_BILLING_ENABLED:-false}
@@ -130,6 +136,7 @@ services:
         condition: service_completed_successfully
 
   web:
+    restart: unless-stopped
     build:
       context: .
       target: web

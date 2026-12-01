@@ -2,9 +2,10 @@ import bcrypt from 'bcrypt';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
+import { isUniqueViolation } from '../unique-violation.js';
 import { recordSignupReferral, referralHandle } from '../modules/community/referrals.js';
 import { emailAddress, newPassword } from './account-state.js';
-import { independentPracticeBatch, independentPracticeId, independentPracticeName } from '../modules/placement/institution-identity.js';
+import { independentPracticeBatch, independentPracticeId, independentPracticeName, independentRegisterPrefix } from '../modules/placement/institution-identity.js';
 
 export const signupInput = z.object({
   name: z.string().trim().min(2).max(100),
@@ -25,7 +26,7 @@ export async function createStandaloneLearner(tx: Prisma.TransactionClient, inpu
     data: { name: input.name, email: input.email, passwordHash: input.passwordHash, role: 'STUDENT',
       ...(input.verified && { emailVerified: true, emailVerifiedAt: new Date() }),
       student: { create: { universityId: university.id, degree: independentPracticeName, batch: independentPracticeBatch,
-        registerNumber: 'P-' + globalThis.crypto.randomUUID() } },
+        registerNumber: independentRegisterPrefix + globalThis.crypto.randomUUID() } },
     }, select: { id: true },
   });
   if (input.referral) await recordSignupReferral(tx, user.id, input.referral);
@@ -37,7 +38,7 @@ export async function createStandaloneAccount(db: PrismaClient, input: z.infer<t
   try {
     await db.$transaction((tx) => createStandaloneLearner(tx, { ...input, passwordHash }));
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isUniqueViolation(error, 'email')) {
       throw new AppError(409, 'ACCOUNT_EXISTS', 'This email already has an account.');
     }
     throw error;

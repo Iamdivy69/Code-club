@@ -52,7 +52,7 @@ function Statement({ problem }: { problem: ProblemDetail }) {
     <ul className="constraints">{problem.constraints.map((line) => <li key={line}>{line}</li>)}</ul>
     {problem.editorialLocked && <p className="muted">Solve this problem to unlock its editorial, or use an active Practice membership.</p>}
     {problem.editorial && <details className="hint"><summary>Editorial</summary><p>{problem.editorial}</p></details>}
-    {problem.hints.map((hint, i) => <details className="hint" key={hint}><summary>Hint {i + 1}</summary><p>{hint}</p></details>)}
+    {problem.hints.map((hint, i) => <details className="hint" key={i}><summary>Hint {i + 1}</summary><p>{hint}</p></details>)}
   </div>;
 }
 
@@ -209,7 +209,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
   }
 
   const statement = <div className="statement-pane"><Statement problem={problem} />
-    {!assessmentId && <SolverHints key={problem.slug} slug={problem.slug} />}
+    {!assessmentId && !problem.contestOnly && <SolverHints key={problem.slug} slug={problem.slug} />}
     {!assessmentId && !competitionId && !problem.contestOnly && <div className="solver-mock-entry">
       <Link className="button" to={'/practice/interviews/start/' + encodeURIComponent(problem.slug)}>Mock interview</Link>
     </div>}

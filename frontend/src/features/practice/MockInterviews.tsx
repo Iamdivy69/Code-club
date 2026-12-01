@@ -228,11 +228,11 @@ function InterviewRoom({ session, reload }: { session: MockInterview; reload(): 
 
 function SavedInterview({ id }: { id: string }) {
   const { data, error, reload } = useResource<MockInterview>(base + '/' + encodeURIComponent(id));
-  if (!data || error) return <main className="catalogue feature-page">
+  if (!data) return <main className="catalogue feature-page">
     {error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading interview…</p>}
     <Link className="inline-link" to={base}>Interview history</Link>
   </main>;
-  return <InterviewRoom key={data.id} session={data} reload={reload} />;
+  return <>{error && <p className="error" role="alert">{error} <button className="button" onClick={reload}>Retry update</button></p>}<InterviewRoom key={data.id} session={data} reload={reload} /></>;
 }
 
 function StartRoute() {
@@ -249,6 +249,8 @@ export default function MockInterviews() {
   return <Routes>
     <Route index element={<InterviewHistory />} />
     <Route path="start/:slug" element={<StartRoute />} />
+    <Route path="start" element={<main className="screen-status"><p>Select a problem to start an interview.</p><Link to="/practice">Practice problems</Link></main>} />
     <Route path=":id" element={<SavedRoute />} />
+    <Route path="*" element={<main className="screen-status"><p>Interview page not found.</p><Link to={base}>Interview history</Link></main>} />
   </Routes>;
 }

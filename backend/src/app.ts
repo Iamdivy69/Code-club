@@ -14,7 +14,7 @@ import { createStandaloneAccount, signupInput } from './auth/signup.js';
 import { emailAddress } from './auth/account-state.js';
 import { accountRecovery, resetPasswordInput, verifyEmailInput } from './auth/recovery.js';
 import { smtpDelivery, type MailDelivery } from './modules/notifications/smtp.js';
-import { googleCallback, googleProvider, type GoogleProvider } from './auth/google-provider.js';
+import { googleProvider, type GoogleProvider } from './auth/google-provider.js';
 import { registerGoogleSignIn } from './auth/google-sign-in.js';
 
 const loginInput = z.object({ email: emailAddress, password: z.string().min(1).max(72) });
@@ -30,17 +30,18 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
         req(request: FastifyRequest) {
           const version = request.headers['accept-version'];
           return { method: request.method,
-            url: request.url.split('?', 1)[0] === googleCallback ? googleCallback : request.url,
+            url: request.url.split('?', 1)[0],
             version: typeof version === 'string' ? version : undefined, host: request.host,
             remoteAddress: request.ip, remotePort: request.socket?.remotePort };
         },
       },
     },
     bodyLimit: 300_000,
+    trustProxy: config.PRACTICE_TRUST_PROXY_HOPS ? (_address, hop) => hop < config.PRACTICE_TRUST_PROXY_HOPS! : false,
   });
   const executor = attachPracticeExecutor(app, config, overrideExecute);
   const mailEnabled = config.PRACTICE_ACCOUNT_EMAIL_ENABLED === 'true';
-  if (mailEnabled && process.env.EMAIL_ENABLED !== 'true' && !overrideMail) throw new Error('Enable SMTP email for standalone account links.');
+  if (mailEnabled && (config.EMAIL_ENABLED ?? process.env.EMAIL_ENABLED) !== 'true' && !overrideMail) throw new Error('Enable SMTP email for standalone account links.');
   const mail = overrideMail ?? (mailEnabled ? smtpDelivery(process.env, config.NODE_ENV === 'production') : undefined);
   const allowSignup = config.NODE_ENV !== 'production' || config.PRACTICE_PUBLIC_SIGNUP_ENABLED === 'true';
   const signupEnabled = allowSignup && (config.NODE_ENV !== 'production' || Boolean(mail));

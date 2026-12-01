@@ -1,3 +1,4 @@
+import { requirePracticeAdmin } from '../admin/access.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
@@ -13,12 +14,12 @@ const kind = z.enum(['FEATURE', 'CONTRIBUTION', 'AMBASSADOR']);
 const publication = { id: true, kind: true, state: true, title: true, body: true, createdAt: true } as const;
 const opportunity = { id: true, title: true, summary: true, company: true, category: true, remote: true, closesAt: true, applyUrl: true } as const;
 const reward = { id: true, title: true, details: true, cost: true, stock: true } as const;
-const adminOnly = () => new AppError(403, 'FORBIDDEN', 'Practice administration is required.');
 const missing = (label: string) => new AppError(404, 'NOT_FOUND', label + ' not found.');
 
 export const communityRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'> & { billingEnabled?: boolean }> = async (app, { authenticate, db, billingEnabled }) => {
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'private, no-store'); });
   async function admin(userId: string) {
-    if (!(await db.user.findFirst({ where: { id: userId, role: 'SUPER_ADMIN' }, select: { id: true } }))) throw adminOnly();
+    await requirePracticeAdmin(db, userId);
   }
   await app.register(moderationRoutes, { db, authenticate });
   await app.register(opportunityImportRoutes, { db, authenticate });

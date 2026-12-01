@@ -40,19 +40,19 @@ async function getAllowance(db: Prisma.TransactionClient, userId: string, billin
 const limitReached = () => new AppError(402, 'AI_HINT_DAILY_LIMIT', 'You’ve used your three AI hints for today.');
 const pendingHint = () => new AppError(409, 'AI_HINT_GENERATING', 'This hint is being prepared. Try again shortly.');
 
-async function deliver(db: PrismaClient, userId: string, billingEnabled: boolean) {
-  if (!billingEnabled) return { remaining: null, resetAt: null };
+async function reserve(db: PrismaClient, userId: string, billingEnabled: boolean) {
+  if (!billingEnabled) return { remaining: null, resetAt: null, day: null };
   return db.$transaction(async (tx) => {
     await lockMembership(tx, userId);
     const now = new Date();
     const allowance = await getAllowance(tx, userId, true, now);
-    if (allowance.remaining === null) return allowance;
+    if (allowance.remaining === null) return { ...allowance, day: null };
     if (allowance.remaining < 1) throw limitReached();
     const day = localDay(now);
     await tx.practiceHintAllowance.upsert({
       where: { userId_day: { userId, day } }, create: { userId, day, used: 1 }, update: { used: { increment: 1 } },
     });
-    return { ...allowance, remaining: allowance.remaining - 1 };
+    return { ...allowance, remaining: allowance.remaining - 1, day };
   });
 }
 
@@ -104,7 +104,7 @@ export const solverHintRoutes: FastifyPluginAsync<Options> = async (app, { db, a
   app.get('/problems/:slug/hints', async (request, reply): Promise<SolverHintStatus> => {
     const { id } = await authenticate(request);
     const { slug } = target.parse(request.params);
-    await getProblem(db, slug, id, false, 'solver');
+    await getProblem(db, slug, id, false, 'practice');
     reply.header('Cache-Control', 'private, no-store');
     return { enabled: Boolean(coachingConnection()), ...await getAllowance(db, id, billingEnabled, new Date()) };
   });
@@ -113,13 +113,22 @@ export const solverHintRoutes: FastifyPluginAsync<Options> = async (app, { db, a
     const { id } = await authenticate(request);
     const { slug } = target.parse(request.params);
     const { level } = z.object({ level: levelSchema.default(1) }).parse(request.body ?? {});
-    const item = await getProblem(db, slug, id, false, 'solver');
+    const item = await getProblem(db, slug, id, false, 'practice');
     const connection = coachingConnection();
     if (!connection) throw new AppError(503, 'AI_HINT_UNAVAILABLE', 'Solver hints need a configured coaching provider.');
-    const allowance = await getAllowance(db, id, billingEnabled, new Date());
-    if (allowance.remaining === 0) throw limitReached();
+    const { day, ...allowance } = await reserve(db, id, billingEnabled);
     reply.header('Cache-Control', 'private, no-store');
-    const result = await solverHint(db, item, level, connection);
-    return { ...result, level, enabled: true, ...await deliver(db, id, billingEnabled) };
+    try {
+      const result = await solverHint(db, item, level, connection);
+      return { ...result, level, enabled: true, ...allowance };
+    } catch (error) {
+      if (day) await db.$transaction(async (tx) => {
+        await lockMembership(tx, id);
+        await tx.practiceHintAllowance.updateMany({
+          where: { userId: id, day, used: { gt: 0 } }, data: { used: { decrement: 1 } },
+        });
+      });
+      throw error;
+    }
   });
 };

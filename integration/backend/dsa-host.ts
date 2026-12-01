@@ -3,6 +3,7 @@ import { z, ZodError } from 'zod';
 import { prisma } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { requireAuth } from '../../middleware/auth.middleware.js';
+import { AppError as HostAppError } from '../../utils/errors.js';
 import { AppError } from './errors.js';
 import { attachPracticeExecutor, judgeSettings, validJudgeEndpoint } from './execution.js';
 import { practicePlatform } from './platform.js';
@@ -22,6 +23,7 @@ const configSchema = z.object({
 export const dsaPractice: FastifyPluginAsync = async (app) => {
   if (!practiceEnabled()) {
     app.get('/availability', async () => ({ enabled: false }));
+    app.get('/health', async () => ({ database: 'not-checked', judge0: 'disabled', coordination: 'disabled' }));
     return;
   }
 
@@ -31,14 +33,19 @@ export const dsaPractice: FastifyPluginAsync = async (app) => {
     REDIS_URL: env.REDIS_URL,
     JUDGE0_QUEUE_MODE: 'redis',
   });
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError) {
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError || (error instanceof HostAppError && error.isOperational)) {
       return reply.code(error.statusCode).send({ error: error.code, message: error.message });
     }
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Check the submitted fields.' });
     }
-    throw error;
+    const status = typeof (error as { statusCode?: unknown }).statusCode === 'number'
+      ? (error as { statusCode: number }).statusCode : 500;
+    if (status === 429) return reply.code(429).send({ error: 'RATE_LIMITED', message: 'Too many requests. Try again shortly.' });
+    if (status === 400 || status === 413 || status === 415) return reply.code(status).send({ error: 'BAD_REQUEST', message: 'The request could not be read.' });
+    request.log.error({ kind: error instanceof Error ? error.name : 'UnknownError' }, 'Practice request failed');
+    return reply.code(500).send({ error: 'INTERNAL_ERROR', message: 'The request failed. Please try again.' });
   });
 
   app.get('/health', async () => {

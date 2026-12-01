@@ -32,10 +32,13 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
   request.refreshed = true;
   try {
     await refreshSession();
-  } catch {
-    saveToken(null);
-    window.dispatchEvent(new Event('practice-session-expired'));
-    throw new Error('Your session expired. Sign in to continue.');
+  } catch (refreshError) {
+    if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
+      saveToken(null);
+      window.dispatchEvent(new Event('practice-session-expired'));
+      throw new Error('Your session expired. Sign in to continue.');
+    }
+    throw refreshError;
   }
   return api.request(request);
 });

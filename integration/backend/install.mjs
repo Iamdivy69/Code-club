@@ -80,7 +80,7 @@ async function main() {
 
   const files = new Map();
   await includeSource(files, join(standalone, 'backend/src/modules'), featureRoot + '/modules');
-  for (const file of ['platform.ts', 'execution.ts', 'errors.ts', 'database.ts', 'placement-reminders.ts', 'weekly-review.ts']) {
+  for (const file of ['platform.ts', 'execution.ts', 'errors.ts', 'diagnostics.ts', 'database.ts', 'placement-reminders.ts', 'weekly-review.ts']) {
     files.set(featureRoot + '/' + file, await readFile(join(standalone, 'backend/src', file), 'utf8'));
   }
   for (const file of ['dsa-host.ts', 'rollout.ts']) {
@@ -113,7 +113,13 @@ async function main() {
       expected = normalize(extensionSchema);
       if (digest(value) !== hash && value !== expected) throw new Error('Unexpected host schema drift.');
       if (value !== expected) {
-        const lines = value.trimEnd().split('\n');
+        // Forward migration 202611250002 reviews only these legacy declaration changes.
+        const reviewedLegacy = value.replace(/model (User|Problem|Session|EmailVerificationToken|PasswordResetToken) \{[\s\S]*?^\}/gm, model => {
+          const name = /^model (\w+)/.exec(model)[1];
+          const field = { User: 'email', Problem: 'slug', Session: 'refreshTokenHash', EmailVerificationToken: 'token', PasswordResetToken: 'token' }[name];
+          return model.replace(new RegExp('^  @@index\\(\\[' + field + '\\]\\)\\r?\\n', 'm'), '');
+        }).replace(/(model BulkImport \{[\s\S]*?admin\s+User\s+@relation\(fields: \[createdBy\], references: \[id\], onDelete: )SetNull(\))/, '$1Restrict$2');
+        const lines = reviewedLegacy.trimEnd().split('\n');
         let index = 0;
         for (const line of expected.split('\n')) if (line === lines[index]) index++;
         if (index !== lines.length) throw new Error('The Practice schema alters existing host declarations.');

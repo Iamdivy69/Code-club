@@ -26,13 +26,13 @@ async function account(db: Prisma.TransactionClient, id: string) {
     select: { id: true, role: true, email: true, emailVerified: true,
       student: { select: { universityId: true, degree: true, batch: true, registerNumber: true, university: { select: universityLabel },
         _count: { select: { enrollments: true } } } },
-      teacher: { select: { university: { select: universityLabel } } },
+      teacher: { select: { university: { select: { ...universityLabel, emailDomains: true, isActive: true } }, practicePlacementMember: { select: { universityId: true } } } },
     },
   });
   if (!user) throw forbidden();
   const domain = user.emailVerified ? institutionDomain(user.email) : null;
   const currentUniversity = user.role === 'STUDENT' ? user.student?.university : user.teacher?.university;
-  const independent = user.role === 'STUDENT' && user.student?.university.id === independentPracticeId && user.student._count.enrollments === 0;
+  const independent = user.role === 'STUDENT' && standaloneLearner(user.student, independentPracticeId);
   return { user, domain, currentUniversity: currentUniversity ?? null, independent };
 }
 
@@ -83,7 +83,9 @@ export function institutionOnboarding(db: PrismaClient) {
       ]);
       return { domain: who.domain, emailVerified: who.user.emailVerified, currentUniversity: who.currentUniversity,
         recognized, canJoin: Boolean(recognized && who.independent),
-        canRequestOfficer: Boolean(recognized && who.user.role === 'STUDENT' && standaloneLearner(who.user.student, recognized.id)), history };
+        canRequestOfficer: Boolean(who.domain && (who.user.role === 'STUDENT'
+          ? recognized && standaloneLearner(who.user.student, recognized.id)
+          : who.user.teacher?.university.isActive && who.user.teacher.university.emailDomains.some(domain => domain.trim().toLowerCase() === who.domain) && !who.user.teacher.practicePlacementMember)), history };
     },
 
     async submit(actor: string, input: { name: string; evidence: string }) {

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { PracticeReflectionRating, Prisma, PrismaClient, ProgressStatus } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
+import { openCompetitions } from '../competition/lifecycle.js';
 import { editorialAccess } from '../billing/policy.js';
 import type { PracticeLanguage, ProblemDetail, RunResult, SubmitResult } from './contracts.js';
 import { evaluate, evaluateSource, publicDiagnostic, type CaseEvaluation, type TestCase } from './evaluation.js';
@@ -54,7 +55,10 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   const item = await getProblem(db, slug, userId, false, scope);
   const starter = startersSchema.parse(item.starterCode);
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
-  const editorialLocked = Boolean(item.contract.editorial && billingEnabled && !await editorialAccess(db, userId, item.id));
+  const activeContest = item.contract.contestOnly && Boolean(await db.practiceCompetitionProblem.findFirst({
+    where: { problemId: item.id, competition: openCompetitions() }, select: { problemId: true },
+  }));
+  const editorialLocked = Boolean(item.contract.editorial && (activeContest || (billingEnabled && !await editorialAccess(db, userId, item.id))));
   return {
     id: item.id, slug: item.slug, title: item.title, topic: item.topic, difficulty: item.difficulty,
     status: status(exclusiveStatus, item.practiceProgress[0]?.status, item.progress[0]?.status), starterCode: starter,
@@ -84,7 +88,8 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
       const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
         position, hidden: false, inputJson: JSON.stringify(args), expectedOutputJson: JSON.stringify(expectedOutput),
       })) ?? contract.cases;
-      if (cases.length === 0 || cases.length > 10) {
+      if (cases.length > 10) throw new AppError(503, 'SUITE_INVALID', 'This problem has more than ten visible tests and needs an authoring correction.');
+      if (cases.length === 0) {
         throw new AppError(503, 'SUITE_UNAVAILABLE', 'Visible tests are temporarily unavailable for this problem.');
       }
       const prepared = cases.map((test) => {

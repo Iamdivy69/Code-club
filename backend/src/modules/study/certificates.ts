@@ -58,6 +58,7 @@ export const certificateRoutes: FastifyPluginAsync<Options> = async (app, { db, 
     });
   }
 
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'private, no-store'); });
   app.get('/certificate-tracks', async (request) => {
     const { id } = await authenticate(request);
     const [solved, issued] = await Promise.all([

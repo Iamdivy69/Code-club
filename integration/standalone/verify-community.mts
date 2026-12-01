@@ -8,42 +8,51 @@ import { createServer as createViteServer } from 'vite';
 import { createDatabase } from '../../backend/src/database.js';
 import { createApp } from '../../backend/src/app.js';
 
-const connection = new URL(process.env.PRACTICE_TEST_DATABASE_URL ?? '');
-assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(connection.hostname) && connection.pathname === '/practice_test');
-const runtime = process.env.PLAYWRIGHT_MODULE;
-assert.ok(runtime, 'Set PLAYWRIGHT_MODULE to playwright/index.mjs.');
-const { chromium } = await import(pathToFileURL(resolve(runtime)).href);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = join(root, 'integration/standalone/community-evidence');
 await mkdir(output, { recursive: true });
-const db = createDatabase(connection.href);
+let db: ReturnType<typeof createDatabase> | undefined;
+const people = [] as Array<{ id: string; email: string }>;
+const suffix = randomUUID().slice(0, 8);
+const opportunityTitle = 'Browser fellowship ' + suffix;
+let api: ReturnType<typeof createApp> | undefined;
+let vite: Awaited<ReturnType<typeof createViteServer>> | undefined;
+// Playwright is loaded from PLAYWRIGHT_MODULE at runtime; its types are not a project dependency.
+let browser: any, learnerContext: any, adminContext: any, learner: any, admin: any;
+await writeFile(join(output, 'report.json'), JSON.stringify({ verdict: 'RUNNING', date: new Date().toISOString() }));
+try {
+const databaseUrl = process.env.PRACTICE_TEST_DATABASE_URL;
+assert.ok(databaseUrl, 'Set PRACTICE_TEST_DATABASE_URL to the disposable local practice_test database.');
+const connection = new URL(databaseUrl);
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(connection.hostname) && connection.pathname === '/practice_test', 'Refusing to mutate a database other than local practice_test.');
+const runtime = process.env.PLAYWRIGHT_MODULE;
+assert.ok(runtime, 'Set PLAYWRIGHT_MODULE to playwright/index.mjs.');
+const { chromium } = await import(pathToFileURL(resolve(runtime)).href);
+db = createDatabase(connection.href);
 const password = 'community-browser-fixture-' + randomUUID();
 const passwordHash = await bcrypt.hash(password, 10);
-const suffix = randomUUID().slice(0, 8);
-const people = [] as Array<{ id: string; email: string }>;
 for (const role of ['STUDENT', 'SUPER_ADMIN'] as const) people.push(await db.user.create({ data: { name: 'Community browser ' + role, email: 'community-browser-' + suffix + '-' + role.toLowerCase() + '@practice.test',
   passwordHash, role, emailVerified: true, approvalStatus: 'APPROVED' }, select: { id: true, email: true } }));
-const api = createApp(db, { NODE_ENV: 'test', DATABASE_URL: connection.href, PORT: 5010, JWT_SECRET: 'community-browser-fixture-signing-key-at-least-32-characters' },
+api = createApp(db, { NODE_ENV: 'test', DATABASE_URL: connection.href, PORT: 5010, JWT_SECRET: 'community-browser-fixture-signing-key-at-least-32-characters' },
   async () => { throw new Error('Execution is outside this browser scenario.'); });
 await api.listen({ host: '127.0.0.1', port: 0 });
 const address = api.server.address();
 assert.ok(address && typeof address !== 'string');
 const apiOrigin = 'http://127.0.0.1:' + address.port;
 process.chdir(join(root, 'frontend'));
-const vite = await createViteServer({ root: join(root, 'frontend'), configFile: join(root, 'frontend/vite.config.ts'),
+vite = await createViteServer({ root: join(root, 'frontend'), configFile: join(root, 'frontend/vite.config.ts'),
   server: { host: '127.0.0.1', port: 34134, strictPort: true, proxy: { '/api': apiOrigin } } });
 await vite.listen();
 const origin = 'http://127.0.0.1:34134';
-const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {}) });
-const learnerContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-const adminContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-const learner = await learnerContext.newPage();
-const admin = await adminContext.newPage();
+browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {}) });
+learnerContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+adminContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+learner = await learnerContext.newPage();
+admin = await adminContext.newPage();
 const checks: string[] = [];
 learner.setDefaultTimeout(15000); admin.setDefaultTimeout(15000);
 const title = 'Browser proposed count ' + suffix;
 const featureTitle = 'Browser report feature ' + suffix;
-const opportunityTitle = 'Browser fellowship ' + suffix;
 async function login(page: any, person: { email: string }) {
   await page.goto(origin + '/practice/community');
   await page.getByLabel('Email', { exact: true }).fill(person.email);
@@ -58,7 +67,6 @@ async function reviewRow(name: string) {
   await row.waitFor();
   return row;
 }
-try {
   await login(learner, people[0]!);
   const form = learner.locator('form').filter({ has: learner.getByRole('heading', { name: 'Send a submission', exact: true }) });
   await form.locator('select').nth(0).selectOption('CONTRIBUTION');
@@ -69,7 +77,11 @@ try {
   await form.getByLabel('Examples (JSON)', { exact: true }).fill('[{"input":"values = [2,3]","output":"2"}]');
   await form.getByLabel('Problem statement', { exact: true }).fill('Count every reading supplied in the input array.');
   await form.getByLabel('Proposed grading cases (JSON)', { exact: true }).fill('[{"input":{"values":[900021]},"expectedOutput":1}]');
+  {
+  const submitted = learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url()));
   await form.getByRole('button', { name: 'Send for review', exact: true }).click();
+  const response = await submitted; assert.equal(response.status(), 201, await response.text());
+  }
   await form.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
   const proposal = await db.practicePublication.findFirstOrThrow({ where: { authorId: people[0]!.id, title }, select: { id: true, payload: true, state: true } });
   assert.equal(proposal.state, 'PENDING');
@@ -87,7 +99,11 @@ try {
   await form.locator('select').nth(0).selectOption('FEATURE');
   await form.getByLabel('Title', { exact: true }).fill(featureTitle);
   await form.getByLabel('Details', { exact: true }).fill('An original feature used for the moderator browser scenario.');
+  {
+  const submitted = learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url()));
   await form.getByRole('button', { name: 'Send for review', exact: true }).click();
+  const response = await submitted; assert.equal(response.status(), 201, await response.text());
+  }
   await form.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
   row = await reviewRow(featureTitle);
   await row.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -103,7 +119,9 @@ try {
   admin.once('dialog', (dialog: any) => dialog.accept('Verified the issue and removed the feature request.'));
   await row.getByRole('button', { name: 'Remove reported item', exact: true }).click();
   await row.waitFor({ state: 'detached' });
-  await learner.reload();
+  const reloadedBoard = learner.waitForResponse((response: any) => response.url().endsWith('/api/practice/community/board') && response.status() === 200);
+  await learner.reload(); await reloadedBoard;
+  await board.getByText('Loading requests…').waitFor({ state: 'detached' });
   assert.equal(await board.getByText(featureTitle, { exact: true }).count(), 0);
   const target = await db.practicePublication.findFirstOrThrow({ where: { authorId: people[0]!.id, title: featureTitle } });
   assert.equal(target.state, 'WITHDRAWN');
@@ -137,15 +155,24 @@ try {
     scope: 'Production React UI and Fastify routes against disposable practice_test users; original fixtures only. No demo data mutation.',
     browser: browser.version(), checks, verdict: 'PASS' }, null, 2) + '\n');
   console.log(JSON.stringify({ passed: checks.length, report: join(output, 'report.json'), verdict: 'PASS' }));
-} catch (error) {
-  await learner.screenshot({ path: join(output, 'failure-learner.png'), fullPage: true });
-  await admin.screenshot({ path: join(output, 'failure-admin.png'), fullPage: true });
-  console.error('Learner state:', (await learner.locator('main').innerText()).slice(0, 2500));
+ } catch (error) {
+  await Promise.allSettled([
+    learner && !learner.isClosed() ? learner.screenshot({ path: join(output, 'failure-learner.png'), fullPage: true }) : Promise.resolve(),
+    admin && !admin.isClosed() ? admin.screenshot({ path: join(output, 'failure-admin.png'), fullPage: true }) : Promise.resolve(),
+    writeFile(join(output, 'report.json'), JSON.stringify({ verdict: 'FAIL', date: new Date().toISOString(), error: String(error) }, null, 2)),
+  ]);
   throw error;
 } finally {
-  await learnerContext.close(); await adminContext.close(); await browser.close(); await vite.close(); await api.close();
-  await db.practiceOpportunity.deleteMany({ where: { title: opportunityTitle } });
-  await db.auditLog.deleteMany({ where: { userId: { in: people.map(person => person.id) } } });
-  await db.user.deleteMany({ where: { id: { in: people.map(person => person.id) } } });
-  await db.$disconnect();
+  const cleanup = await Promise.allSettled([
+    learnerContext?.close(), adminContext?.close(), browser?.close(), vite?.close(), api?.close(),
+    (async () => {
+      try {
+        await db?.practiceOpportunity.deleteMany({ where: { title: opportunityTitle } });
+        await db?.auditLog.deleteMany({ where: { userId: { in: people.map(person => person.id) } } });
+        await db?.user.deleteMany({ where: { id: { in: people.map(person => person.id) } } });
+      } finally { await db?.$disconnect(); }
+    })(),
+  ]);
+  const failed = cleanup.filter(item => item.status === 'rejected');
+  if (failed.length) console.error('Community cleanup errors:', failed);
 }

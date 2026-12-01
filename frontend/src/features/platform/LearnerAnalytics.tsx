@@ -10,13 +10,14 @@ const daysLabel = (count: number) => number.format(count) + (count === 1 ? ' day
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function SolveVelocity({ weeks }: { weeks: Analytics['weeks'] }) {
+  if (!weeks.length) return <section className="feature-card"><h2>Weekly solves</h2><p className="muted">No weekly solve data is available yet.</p></section>;
   const peak = Math.max(1, ...weeks.map((week) => week.solved));
   const label = (week: Analytics['weeks'][number]) => day.format(new Date(week.start)) + ' – ' + day.format(new Date(week.end));
   return <section className="feature-card">
     <h2>Weekly solves</h2>
     <p className="muted">{number.format(weeks.reduce((sum, week) => sum + week.solved, 0))} first solves in the past 8 weeks (IST)</p>
     <figure className="analytics-figure" aria-hidden="true">
-      <div className="analytics-bars" style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' }}>
+      <div className="analytics-bars" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
         {weeks.map((week) => <div key={week.start} title={label(week) + ' · ' + week.solved + ' solved'}>
           <span style={{ height: week.solved / peak * 100 + '%' }} />
         </div>)}

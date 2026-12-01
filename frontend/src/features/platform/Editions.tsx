@@ -8,7 +8,7 @@ type Chapter = { id: string; title: string; description: string; status: 'availa
 export default function Editions() {
   const { data, error, reload } = useResource<{ chapters: Chapter[] }>('/practice/study/editions');
   return <main className="catalogue feature-page">
-    <header className="catalogue-header"><div><h1>CodeClub Editions</h1><p className="muted">Eight missions, two chapters. Each Accepted solution opens the next mission.</p></div>
+    <header className="catalogue-header"><div><h1>CodeClub Editions</h1><p className="muted">Short guided chapters. Each Accepted solution opens the next mission.</p></div>
       <button className="button" onClick={reload}>Refresh progress</button></header>
     <p className="muted">Missions use your existing Practice submissions. Complete each chapter to open the next one.</p>
     {error ? <p className="error" role="alert">{error}</p> : !data ? <p role="status">Loading Editions…</p> : data.chapters.map((chapter, index) =>

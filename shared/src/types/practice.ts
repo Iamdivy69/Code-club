@@ -140,14 +140,14 @@ export type PracticeAnalytics = {
   problems: { published: number; neverSolved: number; mostSolved: AnalyticsProblem[]; leastSolved: AnalyticsProblem[] };
   languages: Array<{ language: string; submissions: number; accepted: number }>;
 };
-type AnalyticsProblem = { slug: string; title: string; difficulty: Difficulty; acceptedCount: number };
+export type AnalyticsProblem = { slug: string; title: string; difficulty: Difficulty; acceptedCount: number };
 export type PracticeAnalyticsTrend = {
   bucket: 'daily' | 'weekly' | 'monthly';
   periods: Array<{ start: string; end: string; label: string; registrations: number; submissions: number; accepted: number }>;
 };
 
 export type PracticeAccount = {
-  id: string; name: string; email: string; role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN';
+  id: string; name: string; email: string; role: SessionUser['role'];
   isActive: boolean; approvalStatus: 'APPROVED' | 'PENDING' | 'REJECTED';
   createdAt: string; suspendedAt: string | null;
 };
@@ -205,10 +205,10 @@ export type CertificationTrack = {
   id: string; title: string; topic: string; required: number; solved: number; certificateId: string | null;
 };
 export const weightedExpectation = { distribution: 'weighted-indices' } as const;
-export type PracticeCase = { index: number; input: string; expected: string; comparison?: 'weighted-indices' };
+export type PracticeCase = { index: number; input: string; expected: string; comparison?: typeof weightedExpectation.distribution };
 export type PracticeCaseResult = PracticeCase & { actual: string; passed: boolean; error: string | null; time: number | null; memory: number | null };
-export type ProblemSummary = { id: string; slug: string; title: string; topic: string; difficulty: Difficulty; saved: boolean; executionPending?: boolean; status: 'NOT_STARTED' | 'ATTEMPTED' | 'SOLVED' };
-export type ProblemDetail = ProblemSummary & {
+export type ProblemSummary = { id: string; slug: string; title: string; topic: string; difficulty: Difficulty; saved: boolean; languages?: PracticeLanguage[]; executionPending?: boolean; status: 'NOT_STARTED' | 'ATTEMPTED' | 'SOLVED' };
+export type ProblemDetail = Omit<ProblemSummary, 'languages'> & {
   description: string;
   contestOnly?: true;
   constraints: string[];

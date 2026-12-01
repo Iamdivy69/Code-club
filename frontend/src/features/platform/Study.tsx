@@ -132,8 +132,8 @@ function Playlists() {
     </section>
     <form className="feature-card feature-form" onSubmit={mutate}><h2><ListPlus size={18} /> {edit ? 'Edit playlist' : 'Create playlist'}</h2>
       <label>Name<input value={name} maxLength={100} required onChange={(event) => setName(event.target.value)} /></label>
-      <fieldset className="problem-picker"><legend>Problems</legend>
-        {catalogue.data?.problems.map((item) => <label className="check-label" key={item.slug}><input type="checkbox" checked={slugs.includes(item.slug)}
+      <fieldset className="problem-picker"><legend>Problems ({slugs.length}/30)</legend>
+        {catalogue.data?.problems.map((item) => <label className="check-label" key={item.slug}><input type="checkbox" disabled={!slugs.includes(item.slug) && slugs.length >= 30} checked={slugs.includes(item.slug)}
           onChange={(event) => setSlugs((items) => event.target.checked ? [...items, item.slug] : items.filter((slug) => slug !== item.slug))} />{item.title}</label>)}
       </fieldset>
       <button className="button primary" disabled={busy}>{edit ? 'Save playlist' : 'Create playlist'}</button>
@@ -142,9 +142,10 @@ function Playlists() {
   </div>;
 }
 
-function PublicSettings({ initial }: { initial: Overview['profile'] }) {
+function PublicSettings({ initial, onSaved }: { initial: Overview['profile']; onSaved(): void }) {
   const [profile, setProfile] = useState(initial ?? { handle: '', bio: '', isPublic: false, hiringOpen: false, sharePlacement: false,
     availableForWork: false, preferredRole: null, expectedGraduation: null });
+  const [failure, setFailure] = useState('');
   const [published, setPublished] = useState(initial?.isPublic ? initial.handle : null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -152,15 +153,15 @@ function PublicSettings({ initial }: { initial: Overview['profile'] }) {
     event.preventDefault(); setNotice(''); setBusy(true);
     try {
       const { data } = await api.put<NonNullable<Overview['profile']>>('/practice/study/profile', profile);
-      setProfile(data); setPublished(data.isPublic ? data.handle : null); setNotice('Profile saved.');
-    } catch (reason) { setNotice(errorMessage(reason, 'Could not save the profile.')); }
+      setProfile(data); setPublished(data.isPublic ? data.handle : null); setNotice('Profile saved.'); onSaved();
+    } catch (reason) { setFailure(errorMessage(reason, 'Could not save the profile.')); }
     finally { setBusy(false); }
   }
   return <form className="feature-card feature-form profile-form" onSubmit={save}>
     <h2>Share your progress</h2>
     <label>Public handle<input required pattern="[a-z][a-z0-9-]{2,31}" value={profile.handle} placeholder="your-handle" onChange={(event) => setProfile({ ...profile, handle: event.target.value })} /></label>
     <label>Bio<textarea maxLength={500} rows={4} value={profile.bio} onChange={(event) => setProfile({ ...profile, bio: event.target.value })} /></label>
-    <label className="check-label"><input type="checkbox" checked={profile.isPublic} onChange={(event) => setProfile({ ...profile, isPublic: event.target.checked })} /> Make my practice profile public</label>
+    <label className="check-label"><input type="checkbox" checked={profile.isPublic} onChange={(event) => setProfile({ ...profile, isPublic: event.target.checked, hiringOpen: event.target.checked && profile.hiringOpen })} /> Make my practice profile public</label>
     <p className="muted">Public profiles appear on leaderboards with their practice stats and verified college.</p>
     <label className="check-label"><input type="checkbox" checked={profile.hiringOpen} disabled={!profile.isPublic} onChange={(event) => setProfile({ ...profile, hiringOpen: event.target.checked })} /> Appear in recruiter search</label>
     <fieldset className="hiring-preferences">
@@ -179,6 +180,7 @@ function PublicSettings({ initial }: { initial: Overview['profile'] }) {
     <p className="muted">Your university’s placement team can see your name, solves, streak, and assignment completion in its reports.</p>
     {published && <Link className="inline-link" to={'/practice/p/' + published}>View public profile <ArrowUpRight size={16} /></Link>}
     <button className="button primary" disabled={busy}>Save profile</button>
+    {failure && <p className="error" role="alert">{failure}</p>}
     {notice && <p role="status">{notice}</p>}
     <ProfileReport />
     {published && <ProfileProofActions key={published} busy={busy || !profile.isPublic || profile.handle !== published} />}
@@ -186,7 +188,7 @@ function PublicSettings({ initial }: { initial: Overview['profile'] }) {
 }
 
 export default function Study() {
-  const { data, error } = useResource<Overview>('/practice/study/overview');
+  const { data, error, reload } = useResource<Overview>('/practice/study/overview');
   const [params, setParams] = useSearchParams();
   const active = params.get('tab') ?? 'overview';
   return <main className="catalogue feature-page">
@@ -200,7 +202,7 @@ export default function Study() {
     <nav className="feature-tabs" aria-label="Study views">{[['overview', 'Overview'], ['analytics', 'Analytics'], ['playlists', 'Playlists'], ['leaderboard', 'Leaderboard'], ['profile', 'Profile']].map(([key, title]) =>
       <button key={key} aria-pressed={active === key} onClick={() => setParams(key === 'overview' ? {} : { tab: key! })}>{title}</button>)}</nav>
     {active === 'playlists' ? <Playlists /> : active === 'leaderboard' ? <Leaderboard /> : active === 'analytics' ? <LearnerAnalytics /> : error ? <p className="error" role="alert">{error}</p> : !data ? <p className="muted" role="status">Loading your practice…</p> : active === 'profile'
-      ? <><PublicSettings initial={data.profile} /><LeetCodeSettings /><WeeklyReviewSettings /></>
+      ? <><PublicSettings initial={data.profile} onSaved={reload} /><LeetCodeSettings /><WeeklyReviewSettings /></>
       : <>
         <div className="stat-grid">
           {[[Target, 'Problems solved', data.solved], [Activity, 'Submissions', data.attempts], [Award, 'XP earned', data.xp], [Flame, 'Current streak', data.streak.current + ' days']].map(([Icon, label, value]) => {

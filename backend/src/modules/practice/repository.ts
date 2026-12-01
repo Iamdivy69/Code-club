@@ -1,6 +1,7 @@
 import { lockPracticeProgress } from '../admin/progress-reset.js';
 import { Prisma, type PrismaClient, type PracticeSubmission } from '@prisma/client';
 import { AppError } from '../../errors.js';
+import { isUniqueViolation } from '../../unique-violation.js';
 import type { Submission } from './contracts.js';
 import { verdictLabel } from './evaluation.js';
 import { languageKey } from './languages.js';
@@ -110,15 +111,17 @@ export async function saveSubmission(db: PrismaClient, data: Prisma.PracticeSubm
               data: { bestTimeMs: record.runtimeMs },
             });
             const links = await tx.roadmapProblem.findMany({ where: { problemId }, select: { id: true }, orderBy: { id: 'asc' } });
-            for (const { id } of links) {
-              await tx.roadmapProgress.upsert({
-                where: { studentId_roadmapProblemId: { studentId: userId, roadmapProblemId: id } },
-                create: { studentId: userId, roadmapProblemId: id, status: 'SOLVED', solvedAt: createdAt },
-                update: { status: 'SOLVED' },
+            const roadmapProblemIds = links.map(({ id }) => id);
+            if (roadmapProblemIds.length) {
+              await tx.roadmapProgress.createMany({
+                data: roadmapProblemIds.map((roadmapProblemId) => ({ studentId: userId, roadmapProblemId, status: 'SOLVED' as const, solvedAt: createdAt })),
+                skipDuplicates: true,
               });
               await tx.roadmapProgress.updateMany({
-                where: { studentId: userId, roadmapProblemId: id, solvedAt: null },
-                data: { solvedAt: createdAt },
+                where: { studentId: userId, roadmapProblemId: { in: roadmapProblemIds } }, data: { status: 'SOLVED' },
+              });
+              await tx.roadmapProgress.updateMany({
+                where: { studentId: userId, roadmapProblemId: { in: roadmapProblemIds }, solvedAt: null }, data: { solvedAt: createdAt },
               });
             }
           }
@@ -142,7 +145,7 @@ export async function saveSubmission(db: PrismaClient, data: Prisma.PracticeSubm
       return record;
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isUniqueViolation(error, 'user_id', 'request_key')) {
       const record = await existingSubmission(db, data.userId, data.requestKey, data.requestDigest);
       if (record) return record;
     }

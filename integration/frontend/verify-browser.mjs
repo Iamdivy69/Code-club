@@ -15,8 +15,10 @@ const [frontendRoot, backendRoot, fixtureFile, artifactDir] = process.argv.slice
 if (!frontendRoot || !backendRoot || !fixtureFile || !artifactDir) {
   throw new Error('Usage: node integration/frontend/verify-browser.mjs <frontend root> <backend root> <fixture record> <artifact directory>');
 }
-const database = new URL(process.env.DATABASE_URL ?? '');
-const redis = new URL(process.env.REDIS_URL ?? '');
+assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to the disposable practice_merge_* database.');
+assert.ok(process.env.REDIS_URL, 'Set REDIS_URL to the local rehearsal Redis.');
+const database = new URL(process.env.DATABASE_URL);
+const redis = new URL(process.env.REDIS_URL);
 assert.ok(['127.0.0.1', 'localhost'].includes(database.hostname) && /^\/practice_merge_[a-z0-9]+$/.test(database.pathname));
 assert.ok(['127.0.0.1', 'localhost'].includes(redis.hostname));
 const password = process.env.PRACTICE_REHEARSAL_PASSWORD;
@@ -42,7 +44,8 @@ const runner = createServer(async (req, res) => {
     const payload = JSON.parse(Buffer.concat(input).toString());
     if (req.url === '/coaching') {
       assert.equal(payload.model, 'merge-coaching-fixture');
-      if (payload.max_completion_tokens === 400) {
+      const featureInput = JSON.parse(payload.messages[1].content);
+      if (typeof featureInput.answer === 'string') {
         const submission = JSON.parse(payload.messages[1].content);
         assert.equal(submission.answer, 'I will count matches in one pass.');
         assert.equal(submission.currentCode, undefined);
@@ -51,7 +54,7 @@ const runner = createServer(async (req, res) => {
         res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ question: 'What is the space complexity?' }) } }] }));
         return;
       }
-      if (payload.max_completion_tokens === 500) {
+      if (typeof featureInput.description === 'string') {
         assert.ok(JSON.parse(payload.messages[1].content).description.length > 0);
         hintCalls++;
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -75,7 +78,8 @@ const runner = createServer(async (req, res) => {
     calls++;
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ status: { id: 3 }, stdout: Buffer.from(output).toString('base64'), time: '0.012', memory: 1024 }));
-  } catch {
+  } catch (error) {
+    console.error('Rehearsal provider stub rejected request:', error);
     res.statusCode = 422;
     res.end();
   }
@@ -141,6 +145,7 @@ async function startApi(enabled) {
       PRACTICE_COACHING_AI_URL: 'http://127.0.0.1:' + runner.address().port + '/coaching',
       PRACTICE_COACHING_AI_KEY: 'disposable-merge-coaching-key', PRACTICE_COACHING_AI_MODEL: 'merge-coaching-fixture',
       FRONTEND_URL: site,
+      PRACTICE_BILLING_ENABLED: 'true',
       REWARD_AMOUNT_REFERRAL_QUALIFIED_REFERRER: '40',
       REWARD_AMOUNT_REFERRAL_QUALIFIED_REFERRED: '20',
     },
@@ -199,8 +204,10 @@ try {
   assert.equal(await page.locator('[data-dsa-sidebar]').count(), 1);
   await page.screenshot({ path: resolve(artifactDir, 'embedded-practice-desktop.png') });
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Switch to Light Mode' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await problemLink.click();
   await heading(problemName).waitFor();
   assert.match(page.url(), /\/practice\/solve\/count-above$/);

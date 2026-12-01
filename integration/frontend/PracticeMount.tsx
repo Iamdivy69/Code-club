@@ -4,8 +4,8 @@ import { isAxiosError } from 'axios';
 import { Link, Navigate, NavLink, useLocation, useParams } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import { Menu } from '@components/Menu';
-import { useAuth } from '@features/auth/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
+import { useSession } from './session';
+import { useTheme } from './theme';
 import { api, errorMessage } from './api';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
 import { NotificationLink } from '../features/platform/Notifications';
@@ -23,16 +23,25 @@ const links = [
   ['/practice/compiler', 'Compiler'],
 ] as const;
 
+let availability: Promise<boolean> | undefined;
 function useAvailability() {
   const [enabled, setEnabled] = useState<boolean>();
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    api.get<{ enabled: boolean }>('/practice/availability', { signal: controller.signal, timeout: 3000 })
-      .then(({ data }) => { if (!controller.signal.aborted) setEnabled(data.enabled === true); })
-      .catch(() => { if (!controller.signal.aborted) setEnabled(false); });
-    return () => controller.abort();
-  }, []);
-  return enabled;
+    let active = true;
+    setError('');
+    availability ??= api.get<{ enabled: boolean }>('/practice/availability', { timeout: 10000 })
+      .then(({ data }) => data.enabled === true)
+      .catch(reason => { availability = undefined; throw reason; });
+    availability.then(value => { if (active) setEnabled(value); })
+      .catch(reason => { if (active) setError(errorMessage(reason, 'Could not check Practice availability.')); });
+    return () => { active = false; };
+  }, [revision]);
+  return { enabled, error, retry: () => setRevision(value => value + 1) };
+}
+function AvailabilityError({ error, retry }: { error: string; retry(): void }) {
+  return <main className="screen-status"><p className="error" role="alert">{error}</p><button className="button" onClick={retry}>Retry Practice</button></main>;
 }
 
 function Loading() {
@@ -40,7 +49,7 @@ function Loading() {
 }
 
 function Shell({ children, tools = true }: { children: ReactElement; tools?: boolean }) {
-  const { user } = useAuth();
+  const { user } = useSession();
   const { theme, toggleTheme } = useTheme();
   const legacyAvailable = user?.role === 'STUDENT' || user?.role === 'TEACHER';
   return <div className="dsa-practice-host">
@@ -70,8 +79,9 @@ type MountProps = {
 };
 
 export function PracticeMount({ protect, legacy, notFound }: MountProps) {
-  const enabled = useAvailability();
+  const { enabled, error, retry } = useAvailability();
   const location = useLocation();
+  if (error) return <AvailabilityError error={error} retry={retry} />;
   if (enabled === undefined) return <Loading />;
   if (!enabled) return /^\/practice(?:\/legacy)?\/?$/.test(location.pathname) ? legacy : notFound;
   const tools = !location.pathname.startsWith('/practice/solve/');
@@ -84,15 +94,17 @@ export function PracticeMount({ protect, legacy, notFound }: MountProps) {
 }
 
 export function PracticeCatalogueAlias({ legacy }: { legacy: ReactElement }) {
-  const enabled = useAvailability();
+  const { enabled, error, retry } = useAvailability();
   const { search, hash } = useLocation();
+  if (error) return <AvailabilityError error={error} retry={retry} />;
   if (enabled === undefined) return <Loading />;
   return enabled ? <Navigate replace to={{ pathname: '/practice', search, hash }} /> : legacy;
 }
 
 export function PracticeSolverAlias({ protect, legacy }: Omit<MountProps, 'notFound'>) {
-  const enabled = useAvailability();
+  const { enabled, error, retry } = useAvailability();
   const { slug } = useParams();
+  if (error) return <AvailabilityError error={error} retry={retry} />;
   if (enabled === undefined) return <Loading />;
   if (!enabled || !slug) return legacy;
   return protect(<ResolveSolver key={slug} slug={slug} legacy={legacy} />);
@@ -101,9 +113,11 @@ export function PracticeSolverAlias({ protect, legacy }: Omit<MountProps, 'notFo
 function ResolveSolver({ slug, legacy }: { slug: string; legacy: ReactElement }) {
   const [resolution, setResolution] = useState<ProblemDetail | 'legacy'>();
   const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    api.get<{ problem: ProblemDetail }>('/practice/problems/' + encodeURIComponent(slug), { signal: controller.signal })
+    setError('');
+    api.get<{ problem: ProblemDetail }>('/practice/problems/' + encodeURIComponent(slug), { signal: controller.signal, timeout: 10000 })
       .then(({ data }) => { if (!controller.signal.aborted) setResolution(data.problem); })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
@@ -111,10 +125,10 @@ function ResolveSolver({ slug, legacy }: { slug: string; legacy: ReactElement })
         else setError(errorMessage(reason, 'Could not load the practice problem.'));
       });
     return () => controller.abort();
-  }, [slug]);
+  }, [slug, revision]);
   if (resolution === 'legacy') return legacy;
   if (error) return <Shell tools={false}><main className="screen-status">
-    <p role="alert">{error}</p><Link className="accent" to="/practice">Back to Practice Problems</Link>
+    <p role="alert">{error}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Try again</button><Link className="accent" to="/practice">Back to Practice Problems</Link>
   </main></Shell>;
   if (!resolution) return <Loading />;
   return <Shell tools={false}><Suspense fallback={<Loading />}><Solver initial={resolution} /></Suspense></Shell>;

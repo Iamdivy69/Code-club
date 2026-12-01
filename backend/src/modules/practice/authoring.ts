@@ -1,3 +1,4 @@
+import { requirePracticeAdmin } from '../admin/access.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -10,9 +11,7 @@ import { versionTransaction } from './version-transaction.js';
 
 export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate }) => {
   async function administrator(id: string) {
-    if (!(await db.user.findFirst({ where: { id, role: 'SUPER_ADMIN' }, select: { id: true } }))) {
-      throw new AppError(403, 'FORBIDDEN', 'Practice administration is required.');
-    }
+    await requirePracticeAdmin(db, id);
   }
   app.get('/', async (request) => {
     const { id } = await authenticate(request);
@@ -20,9 +19,9 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const problems = await db.problem.findMany({ where: { practiceContract: { isNot: null } },
       select: { title: true, slug: true, topic: true, difficulty: true, isPublished: true,
         practiceContract: { select: { contentVersion: true, enabled: true, contestOnly: true, catalogue: { select: { mappedLegacy: true } } } } },
-      orderBy: { title: 'asc' }, take: 500,
+      orderBy: { title: 'asc' }, take: 501,
     });
-    return { problems: problems.map(({ practiceContract, ...problem }) => ({
+    return { capped: problems.length > 500, problems: problems.slice(0, 500).map(({ practiceContract, ...problem }) => ({
       ...problem,
       isPublished: Boolean(practiceContract?.enabled && (problem.isPublished || practiceContract.contestOnly || practiceContract.catalogue?.mappedLegacy)),
       contestOnly: practiceContract?.contestOnly ?? false,
@@ -73,6 +72,14 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
           problemId: problem.id, competition: openCompetitions(),
         }, select: { problemId: true } });
         if (contest) throw new AppError(409, 'PROBLEM_IN_USE', 'This problem is used by an open competition.');
+        const now = Date.now();
+        const assessments = await tx.practiceAssessmentProblem.findMany({
+          where: { problemId: problem.id, assessment: { finishedAt: null } },
+          select: { assessment: { select: { startedAt: true, durationMinutes: true } } },
+        });
+        if (assessments.some(({ assessment }) => !assessment.startedAt || +assessment.startedAt + assessment.durationMinutes * 60_000 > now)) {
+          throw new AppError(409, 'PROBLEM_IN_USE', 'This problem is used by an unfinished assessment.');
+        }
       }
       const contract = problem.practiceContract!;
       const isLegacy = !contract.contestOnly && Boolean(contract.catalogue?.mappedLegacy);

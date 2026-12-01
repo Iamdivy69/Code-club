@@ -69,6 +69,6 @@
 }
 
 @media print {
-  .dsa-practice-nav, .dsa-practice-mobile-tools { display: none; }
+  .dsa-practice-nav, .dsa-practice-mobile-tools, .dsa-practice-host > [data-dsa-sidebar] { display: none; }
   .dsa-practice-host { padding-left: 0; }
 }

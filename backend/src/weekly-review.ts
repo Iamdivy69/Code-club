@@ -13,7 +13,7 @@ if (watch && !send) throw new Error('Watch mode requires --send.');
 
 const delivery = async () => {
   if (!send) return null;
-  if (PRACTICE_WEEKLY_REVIEW_ENABLED !== 'true' || EMAIL_ENABLED === 'false') throw new Error('Weekly review delivery is disabled.');
+  if (PRACTICE_WEEKLY_REVIEW_ENABLED !== 'true' || EMAIL_ENABLED !== 'true') throw new Error('Weekly review delivery is disabled.');
   const review = weeklyReviewGenerator();
   if (!review) throw new Error('Configure the coaching provider before enabling weekly reviews.');
   const mail = smtpDelivery(process.env, NODE_ENV === 'production');

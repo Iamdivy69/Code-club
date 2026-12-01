@@ -2,6 +2,7 @@ import { PracticeMembershipPlan } from '@prisma/client';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
+import { requirePracticeAdmin } from '../admin/access.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { studentAccess } from '../placement/cohort-roster.js';
@@ -23,29 +24,25 @@ export const billingRoutes: FastifyPluginAsync<Options> = async (app, { db, auth
     return membershipStatus(db, id, billingEnabled);
   });
 
-  async function requireAdmin(id: string) {
-    if (!await db.user.findFirst({ where: { id, role: 'SUPER_ADMIN', ...studentAccess }, select: { id: true } })) {
-      throw new AppError(403, 'FORBIDDEN', 'Practice administration is required.');
-    }
-  }
-
   app.post('/admin/lookup', async (request, reply) => {
     const { id } = await authenticate(request);
-    await requireAdmin(id);
-    const { email } = z.object({ email: z.email().max(254).transform((value) => value.toLowerCase()) }).parse(request.body);
-    const user = await db.user.findUnique({ where: { email }, select: {
-      id: true, name: true, practiceMembershipGrants: {
-        select: grantFields, orderBy: [{ grantedAt: 'desc' }, { id: 'desc' }], take: 50,
-      },
-    } });
+    await requirePracticeAdmin(db, id);
+    const { email, before } = z.object({ email: z.email().max(254).transform((value) => value.toLowerCase()), before: z.uuid().optional() }).parse(request.body);
+    const user = await db.user.findUnique({ where: { email }, select: { id: true, name: true } });
     if (!user) throw new AppError(404, 'NOT_FOUND', 'No account matches this email.');
+    const anchor = before && await db.practiceMembershipGrant.findFirst({ where: { id: before, userId: user.id }, select: { id: true, grantedAt: true } });
+    if (before && !anchor) throw new AppError(400, 'INVALID_GRANT_CURSOR', 'Refresh the account lookup to start a new page.');
+    const rows = await db.practiceMembershipGrant.findMany({ where: { userId: user.id,
+      ...(anchor ? { OR: [{ grantedAt: { lt: anchor.grantedAt } }, { grantedAt: anchor.grantedAt, id: { lt: anchor.id } }] } : {}) },
+      select: grantFields, orderBy: [{ grantedAt: 'desc' }, { id: 'desc' }], take: 51 });
+    const grants = rows.slice(0, 50);
     reply.header('Cache-Control', 'private, no-store');
-    return { userId: user.id, name: user.name, grants: user.practiceMembershipGrants };
+    return { userId: user.id, name: user.name, grants, next: rows.length > 50 ? grants.at(-1)!.id : null };
   });
 
   app.post('/admin/grants', async (request, reply) => {
     const { id } = await authenticate(request);
-    await requireAdmin(id);
+    await requirePracticeAdmin(db, id);
     const input = z.object({ userId: z.uuid(), requestKey: z.uuid(), plan: z.enum(PracticeMembershipPlan).exclude(['ambassador_reward']), reason }).parse(request.body);
     const grant = await db.$transaction(async (tx) => {
       await lockMembership(tx, input.userId);
@@ -71,7 +68,7 @@ export const billingRoutes: FastifyPluginAsync<Options> = async (app, { db, auth
 
   app.post('/admin/grants/:id/revoke', async (request) => {
     const { id } = await authenticate(request);
-    await requireAdmin(id);
+    await requirePracticeAdmin(db, id);
     const { id: grantId } = z.object({ id: z.uuid() }).parse(request.params);
     const input = z.object({ reason }).parse(request.body);
     return db.$transaction(async (tx) => {

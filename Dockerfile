@@ -10,6 +10,7 @@ FROM workspaces AS api
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/*
+COPY shared ./shared
 COPY backend ./backend
 RUN npm run db:generate && npm run build -w @codeclub/backend
 WORKDIR /app/backend

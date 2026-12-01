@@ -25,8 +25,8 @@ export async function awardAssessmentSolve(tx: Prisma.TransactionClient, testId:
   `;
   const test = locked[0];
   if (!test?.started_at || test.finished_at || +test.started_at + test.duration_minutes * 60_000 <= Date.now()) return false;
-  await tx.practiceAssessmentSolve.createMany({
+  const created = await tx.practiceAssessmentSolve.createMany({
     data: [{ assessmentId: testId, problemId, submissionId }], skipDuplicates: true,
   });
-  return true;
+  return created.count > 0;
 }

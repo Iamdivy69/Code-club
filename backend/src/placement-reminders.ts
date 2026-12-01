@@ -1,3 +1,4 @@
+import { errorDiagnostic } from './diagnostics.js';
 import { config } from 'dotenv';
 import { setTimeout } from 'node:timers/promises';
 import { createDatabase } from './database.js';
@@ -20,8 +21,8 @@ try {
       const result = await sendAutomaticReminders(db);
       if (!watch || result.handled || result.errors) console.log(JSON.stringify(result));
       if (!watch && result.errors) process.exitCode = 1;
-    } catch {
-      console.error('The assignment reminder sweep failed.');
+    } catch (error) {
+      console.error('The assignment reminder sweep failed.', errorDiagnostic(error));
       if (!watch) process.exitCode = 1;
     }
     if (watch && !controller.signal.aborted) {

@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import type { PracticeOptions } from '../practice/routes.js';
-import { publishedPractice } from '../practice/visibility.js';
+import { executablePractice } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import { assessmentDeadline } from './assessment.js';
 import { teamRoutes } from './team-routes.js';
@@ -30,13 +30,14 @@ const newestInterest = [{ createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.
 const studentPlacement = '/practice/placement?view=student';
 const candidateHandle = z.string().regex(/^[a-z][a-z0-9-]{2,31}$/);
 const problemView = { id: true, slug: true, title: true } as const;
-const catalog = { ...publishedPractice, practiceContract: { ...publishedPractice.practiceContract, hiddenSetEnabled: true, catalogue: { is: null } } } as const;
+const catalog = { ...executablePractice, practiceContract: { ...executablePractice.practiceContract, hiddenSetEnabled: true } } as const;
 const cohortFields = z.object({ name: label, code: z.string().trim().min(2).max(50), degree: z.string().trim().min(2).max(100), batch: z.string().trim().min(2).max(20) });
 const cohortSummary = { id: true, name: true, code: true, batch: true, degree: true } as const;
 const archiveSelect = { select: { archivedAt: true } } as const;
 function missing(subject: string): never { throw new AppError(404, 'NOT_FOUND', subject + ' not found.'); }
 
 export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate }) => {
+  app.addHook('onSend', async (_request, reply, payload) => { reply.header('Cache-Control', 'private, no-store'); return payload; });
   await app.register(teamRoutes, { db, authenticate });
   await app.register(reportRoutes, { db, authenticate });
   await app.register(officerRoutes, { db, authenticate });
@@ -190,16 +191,9 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     if ('email' in payload) return changeCohort(id, cohortId, (tx, cohort) => addRosterRows(tx, cohort, id, [{ row: 1, email: payload.email }]));
     const set = [...new Set(payload.emails)];
     return changeCohort(id, cohortId, async (tx, cohort) => {
-      const eligible = await tx.student.findMany({ where: { universityId: cohort.universityId, user: { ...studentAccess, email: { in: set } } }, select: { userId: true, user: { select: { email: true } } } });
-      const enrolled = await tx.classStudent.findMany({ where: { classId: cohort.id }, select: { studentId: true } });
-      const current = new Set(enrolled.map(({ studentId }) => studentId));
-      const additions = eligible.filter((student) => !current.has(student.userId));
-      const accepted = new Set(eligible.map(({ user }) => user.email.toLowerCase()));
-      const reserved = await tx.practiceCohortInvite.count({ where: { classId: cohort.id, email: { notIn: [...accepted] } } });
-      if (enrolled.length + additions.length + reserved > cohort.maxStudents) throw new AppError(409, 'COHORT_CAPACITY', 'This upload would exceed the cohort capacity.');
-      await tx.classStudent.createMany({ data: additions.map((student) => ({ classId: cohort.id, studentId: student.userId })), skipDuplicates: true });
-      await tx.practiceCohortInvite.deleteMany({ where: { classId: cohort.id, email: { in: [...accepted] } } });
-      return { added: additions.length, unknown: set.filter((email) => !accepted.has(email)) };
+      const result = await addRosterRows(tx, cohort, id, set.map((email, index) => ({ row: index + 1, email })));
+      if (result.summary.capacity) throw new AppError(409, 'COHORT_CAPACITY', 'This upload would exceed the cohort capacity.');
+      return { added: result.summary.enrolled, unknown: result.rows.filter(row => !['enrolled', 'already-member'].includes(row.status)).map(row => row.email) };
     });
   });
   app.post('/cohorts/:id/import', { bodyLimit: rosterByteLimit }, async (request) => {
@@ -357,7 +351,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return { messages: await db.practiceRecruiterInterest.findMany({
       where: { id: message, candidateId: id, recruiter: { ...studentAccess, practiceRecruiter: { status: 'APPROVED' } } },
       select: { id: true, message: true, createdAt: true, recruiter: { select: { practiceRecruiter: { select: { company: true } } } } },
-      orderBy: newestInterest,
+      orderBy: newestInterest, take: 100,
     }) };
   });
   app.get('/interests/sent', async (request, reply) => {

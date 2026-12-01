@@ -81,7 +81,7 @@ export const ambassadorRoutes: FastifyPluginAsync<Options> = async (app, { db, a
     if (!approved) return { application: status, dashboard: null };
     const [referral, referred, claims] = await Promise.all([
       referralLinkCode(db, id),
-      db.practiceReferral.count({ where: { referrerId: id } }),
+      db.practiceReferral.count({ where: { referrerId: id, qualifiedAt: { not: null } } }),
       db.practiceAmbassadorClaim.findMany({ where: { userId: id }, select: { milestoneId: true, rewardDays: true, activatedAt: true } }),
     ]);
     return {
@@ -113,13 +113,13 @@ export const ambassadorRoutes: FastifyPluginAsync<Options> = async (app, { db, a
       if (!application) throw notApproved();
       const prior = await tx.practiceAmbassadorClaim.findUnique({ where: { userId_milestoneId: { userId: id, milestoneId: milestone } } });
       if (prior) return { milestone, rewardDays: prior.rewardDays };
-      const referred = await tx.practiceReferral.count({ where: { referrerId: id } });
+      const referred = await tx.practiceReferral.count({ where: { referrerId: id, qualifiedAt: { not: null } } });
       if (referred < item.threshold) {
-        throw new AppError(409, 'AMBASSADOR_MILESTONE_PENDING', 'This milestone requires ' + item.threshold + ' referral signups.');
+        throw new AppError(409, 'AMBASSADOR_MILESTONE_PENDING', 'This milestone requires ' + item.threshold + ' qualified referrals.');
       }
       await tx.practiceAmbassadorClaim.create({ data: { userId: id, milestoneId: milestone, rewardDays: item.rewardDays } });
       await recordPracticeAudit(tx, id, 'practice_ambassador_claimed', {
-        id: application.id, type: 'ambassador application', label: item.threshold + ' referral signups', state: item.rewardDays + ' days earned',
+        id: application.id, type: 'ambassador application', label: item.threshold + ' qualified referrals', state: item.rewardDays + ' days earned',
       });
       return { milestone, rewardDays: item.rewardDays };
     });

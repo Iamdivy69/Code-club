@@ -25,7 +25,9 @@ export function isWeightedTest(design: unknown, expectedOutputJson?: string): de
 export function weightedPlan(design: unknown, inputJson: string, expectedOutputJson?: string): WeightedPlan | null {
   if (!isWeightedTest(design, expectedOutputJson)) return null;
   const sampling = weightedSampling.safeParse(design.weightedSampling);
-  const input = inputs.safeParse(JSON.parse(inputJson));
+  let raw: unknown;
+  try { raw = JSON.parse(inputJson); } catch { throw new AppError(503, 'SUITE_INVALID', 'The stored test input is invalid.'); }
+  const input = inputs.safeParse(raw);
   if (sampling.success && input.success) {
     const { method, weightArgument } = sampling.data;
     const { operations, arguments: args } = input.data;
@@ -54,10 +56,26 @@ export function checkWeightedOutput(actual: string, { weights }: WeightedPlan): 
   const weightTotal = weights.reduce((total, weight) => total + weight, 0);
   // Two-sided Bernstein bound per index, adjusted across all indices.
   const log = Math.log(2 * weights.length / 1e-9);
-  const passed = counts.every((count, i) => {
+  const individual = counts.every((count, i) => {
     const probability = weights[i]! / weightTotal;
     const margin = Math.sqrt(2 * weightedSampleCount * probability * (1 - probability) * log) + 2 * log / 3;
     return Math.abs(count - weightedSampleCount * probability) <= margin;
   });
-  return { passed, output: JSON.stringify({ draws: weightedSampleCount, counts }) };
+  // DKW bounds the complete empirical CDF, independent of the number of indices.
+  const cdfMargin = Math.sqrt(Math.log(2 / 1e-9) / (2 * weightedSampleCount));
+  let observed = 0;
+  let expected = 0;
+  const cumulative = counts.every((count, index) => {
+    observed += count / weightedSampleCount;
+    expected += weights[index]! / weightTotal;
+    return Math.abs(observed - expected) <= cdfMargin;
+  });
+  // Distinct outcomes is 1-Lipschitz in each independent draw. McDiarmid detects
+  // samplers concentrated on subsets even when those subsets are interleaved.
+  const expectedDistinct = weights.reduce((total, weight) =>
+    total - Math.expm1(weightedSampleCount * Math.log1p(-weight / weightTotal)), 0);
+  const observedDistinct = counts.filter((count) => count > 0).length;
+  const distinctMargin = Math.sqrt(weightedSampleCount * Math.log(1 / 1e-9) / 2);
+  const diverse = observedDistinct >= expectedDistinct - distinctMargin;
+  return { passed: individual && cumulative && diverse, output: JSON.stringify({ draws: weightedSampleCount, counts }) };
 }

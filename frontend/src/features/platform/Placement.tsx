@@ -42,10 +42,13 @@ function StudentWork() {
   );
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now);
+  const counting = tests.data?.tests.some(item => !item.author && item.status === 'In progress') ?? false;
   useEffect(() => {
+    if (!counting) return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [counting]);
   useEffect(() => {
     if (hash === '#skills-tests' || hash === '#recruiter-messages') document.getElementById(hash.slice(1))?.focus();
   }, [hash]);
@@ -316,6 +319,9 @@ function RecruiterSearch() {
   return <div className="feature-grid">
     <RecruiterDirectory select={setCandidate} />
     <section className="feature-card"><h2>Assigned tests</h2>
+      {assessments.error && <p className="error" role="alert">{assessments.error} <button className="button" onClick={assessments.reload}>Retry tests</button></p>}
+      {!assessments.data && !assessments.error && <p role="status">Loading assigned tests...</p>}
+      {assessments.data && !assessments.data.tests.some(item => item.author) && <p className="muted">No tests assigned yet.</p>}
       {assessments.data?.tests.filter((item) => item.author).map((item) => <div className="feature-row" key={item.id}>
         <strong>{item.title}</strong><span className="muted">{item.status}</span><span>{item.solved}/{item.total} solved</span>
       </div>)}

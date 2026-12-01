@@ -106,7 +106,6 @@ model User {
   teacher                 Teacher?
   adminProfile            AdminProfile?
 
-  @@index([email])
   @@index([role])
   @@index([deletedAt])
   @@index([isActive])
@@ -282,7 +281,6 @@ model Problem {
   @@index([topic])
   @@index([difficulty])
   @@index([syllabusId])
-  @@index([slug])
   @@index([isPublished])
   @@index([createdByUserId])
   @@map("problems")
@@ -331,7 +329,6 @@ model Session {
   practiceGoogleAttempts PracticeGoogleAttempt[]
 
   @@index([userId])
-  @@index([refreshTokenHash])
   @@index([expiresAt])
   @@map("sessions")
 }
@@ -394,7 +391,7 @@ model BulkImport {
   durationMs   Int?       @map("duration_ms")
   requestId    String?    @map("request_id") @db.VarChar(100)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  admin        User       @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  admin        User       @relation(fields: [createdBy], references: [id], onDelete: Restrict)
   university   University @relation(fields: [universityId], references: [id])
 
   @@index([universityId])
@@ -512,7 +509,6 @@ model EmailVerificationToken {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([userId])
-  @@index([token])
   @@map("email_verification_tokens")
 }
 
@@ -525,7 +521,6 @@ model PasswordResetToken {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([userId])
-  @@index([token])
   @@map("password_reset_tokens")
 }
 

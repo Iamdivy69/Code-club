@@ -4,12 +4,13 @@ import type { Prisma } from '@prisma/client';
 export const independentPracticeId = '169d2577-43ae-493a-b6fb-5a94d4956359';
 export const independentPracticeName = 'Independent Practice';
 export const independentPracticeBatch = 'Practice';
+export const independentRegisterPrefix = 'P-';
 
 export function standaloneLearner(student: {
   universityId: string; degree: string; batch: string; registerNumber: string; _count: { enrollments: number };
 } | null, universityId: string) {
   return Boolean(student && student.degree === independentPracticeName && student.batch === independentPracticeBatch &&
-    student.registerNumber.startsWith('P-') && student._count.enrollments === 0 &&
+    student.registerNumber.startsWith(independentRegisterPrefix) && student._count.enrollments === 0 &&
     (student.universityId === independentPracticeId || student.universityId === universityId));
 }
 
@@ -48,11 +49,15 @@ export function universitiesForDomain(db: Prisma.TransactionClient, domain: stri
 export async function recognizedInstitution(db: Prisma.TransactionClient, domain: string) {
   const [owners, latest] = await Promise.all([
     universitiesForDomain(db, domain),
-    db.practiceInstitutionApplication.findFirst({
-      where: { domain, status: { in: ['APPROVED', 'REVOKED'] } },
-      orderBy: [{ status: 'asc' }, { reviewedAt: 'desc' }, { id: 'desc' }],
-      select: { status: true, universityId: true },
-    }),
+    (async () => {
+      const select = { status: true, universityId: true } as const;
+      const orderBy = [{ reviewedAt: 'desc' }, { id: 'desc' }] as const;
+      return await db.practiceInstitutionApplication.findFirst({
+        where: { domain, status: 'APPROVED' }, orderBy: [...orderBy], select,
+      }) ?? db.practiceInstitutionApplication.findFirst({
+        where: { domain, status: 'REVOKED' }, orderBy: [...orderBy], select,
+      });
+    })(),
   ]);
   const [owner] = owners;
   if (owners.length !== 1 || !owner?.isActive || (latest && (latest.status === 'REVOKED' || owner.id !== latest.universityId))) return null;

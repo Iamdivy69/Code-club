@@ -1,3 +1,4 @@
+import { useAuthOptions } from './auth-options';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,7 +18,8 @@ const labels = {
 export function AccountLinkForm({ mode }: { mode: Mode }) {
   const { clearSession } = useSession();
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
-  const [availability, setAvailability] = useState<boolean>();
+  const { options, error: availabilityError, retry: retryAvailability } = useAuthOptions(mode === 'resend-verification' || mode === 'forgot-password');
+  const availability = options?.accountEmailEnabled;
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
@@ -27,12 +29,7 @@ export function AccountLinkForm({ mode }: { mode: Mode }) {
   const requestPath = mode === 'verify-email' ? '/resend-verification' : '/forgot-password';
 
   useEffect(() => {
-    if (!needsEmail) return;
-    const controller = new AbortController();
-    api.get<{ accountEmailEnabled: boolean }>('/auth/options', { signal: controller.signal })
-      .then(({ data }) => setAvailability(data.accountEmailEnabled))
-      .catch(() => { if (!controller.signal.aborted) setAvailability(false); });
-    return () => controller.abort();
+    if (!needsEmail && window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }, [needsEmail]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +59,7 @@ export function AccountLinkForm({ mode }: { mode: Mode }) {
 
   return <>
     <h1>{title}</h1>
+    {availabilityError && <p className="error" role="alert">{availabilityError} <button className="button" type="button" onClick={retryAvailability}>Retry account options</button></p>}
     {done ? <p role="status">{result}</p> : needsEmail && availability === false
       ? <p className="muted" role="status">Account email is currently unavailable.</p>
       : !needsEmail && !validToken ? <p className="error" role="alert">This link is invalid. Request a new email.</p>

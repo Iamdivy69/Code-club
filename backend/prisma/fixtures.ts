@@ -3,12 +3,13 @@ import type { PrismaClient } from '@prisma/client';
 
 export const slug = 'count-above';
 export const email = 'student@practice.test';
+export const fixtureUniversityId = '8a0b19b7-1cf5-4d9b-a6f9-436bdfefc63a';
 
 export async function seedPractice(db: PrismaClient, password: string) {
   const university = await db.university.upsert({
-    where: { id: '8a0b19b7-1cf5-4d9b-a6f9-436bdfefc63a' },
+    where: { id: fixtureUniversityId },
     update: {},
-    create: { id: '8a0b19b7-1cf5-4d9b-a6f9-436bdfefc63a', name: 'Practice University', emailDomains: ['practice.test'] },
+    create: { id: fixtureUniversityId, name: 'Practice University', emailDomains: ['practice.test'] },
   });
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await db.user.upsert({
@@ -47,5 +48,5 @@ export async function seedPractice(db: PrismaClient, password: string) {
       title: problem.title, difficulty: problem.difficulty, topic: problem.topic, order: 1,
     },
   });
-  return { user, problem, roadmap };
+  return { user, problem, roadmap, seedPasswordMatches: await bcrypt.compare(password, user.passwordHash) };
 }

@@ -41,7 +41,7 @@ function argTypes(text: string) {
   return text.split(',').map((arg) => arg.trim().replace(/([A-Za-z_$]\w*)\s*(\[\])?$/, (_match, _name, array) => array ?? '').trim());
 }
 
-function escaped(name: string) { return name.replaceAll('$', '\\$'); }
+function escaped(name: string) { return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function withoutComments(code: string) { return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''); }
 
 function method(code: string | undefined, name: string): Declaration | undefined {

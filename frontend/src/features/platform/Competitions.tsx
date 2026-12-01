@@ -191,10 +191,12 @@ export function CompetitionDetail() {
   const [working, setWorking] = useState(false);
   const reload = event.reload;
   const navigate = useNavigate();
+  const ended = event.data?.status === 'Ended';
   useEffect(() => {
+    if (ended) return;
     const timer = setInterval(reload, 15_000);
     return () => clearInterval(timer);
-  }, [reload]);
+  }, [reload, ended]);
 
   async function act(path: string, payload?: unknown) {
     if (path === 'cancel' && !window.confirm('Cancel this battle lobby?')) return false;
@@ -212,9 +214,10 @@ export function CompetitionDetail() {
       return false;
     } finally { setWorking(false); }
   }
-  const item = event.error || event.data?.id !== id ? undefined : event.data;
-  const battle = item?.battleDurationMinutes != null;
-  const canJoin = item && !item.joined && (battle ? item.status === 'Lobby' && item.host : item.status !== 'Ended');
+  const item = event.data?.id !== id ? undefined : event.data;
+  const battle = item?.kind === 'BATTLE';
+  const managedBattle = item?.battleDurationMinutes !== null && item?.battleDurationMinutes !== undefined;
+  const canJoin = item && !item.joined && (managedBattle ? item.status === 'Lobby' && item.host : item.status !== 'Ended');
   const canPlay = item?.joined && item.status === 'Active' && (!battle || item.myTeam !== null);
   const [alpha, beta] = item?.teams ?? [];
   const result = battle && item?.status === 'Ended' && alpha && beta
@@ -222,6 +225,7 @@ export function CompetitionDetail() {
     : null;
   return <main className="catalogue feature-page">
     <Link className="back-link" to="/practice/competitions"><ArrowLeft size={18} /> Competitions</Link>
+    {item && event.error && <p className="error" role="alert">{event.error} <button className="button" onClick={reload}>Retry update</button></p>}
     {!item ? <p className={event.error ? 'error' : 'muted'} role="status">{event.error || 'Loading competition…'}</p> : <>
       <header className="catalogue-header"><div><h1>{item.title}</h1>
         {item.startsAt && item.endsAt

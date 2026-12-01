@@ -1,11 +1,16 @@
+import { AppError } from '../../errors.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 type Notice = { title: string; message: string; link: `/practice/${string}` };
 
 export async function notify(db: Prisma.TransactionClient, recipients: string[], notice: Notice) {
-  if (recipients.length === 0) return 0;
-  const created = await db.practiceNotification.createMany({ data: recipients.map((userId) => ({ userId, ...notice })) });
-  return created.count;
+  const unique = [...new Set(recipients)];
+  let count = 0;
+  for (let index = 0; index < unique.length; index += 1000) {
+    const created = await db.practiceNotification.createMany({ data: unique.slice(index, index + 1000).map((userId) => ({ userId, ...notice })) });
+    count += created.count;
+  }
+  return count;
 }
 
 const fields = { id: true, title: true, message: true, link: true, createdAt: true, readAt: true } as const;
@@ -16,7 +21,7 @@ export function notificationInbox(db: PrismaClient) {
       const cursor = input.before && await db.practiceNotification.findFirst({
         where: { id: input.before, userId }, select: { id: true, createdAt: true },
       });
-      if (input.before && !cursor) return { notifications: [], next: null };
+      if (input.before && !cursor) throw new AppError(400, 'INVALID_NOTIFICATION_CURSOR', 'Refresh notifications to start a new page.');
       const notifications = await db.practiceNotification.findMany({
         where: { userId, ...(input.unread && { readAt: null }), ...(cursor && { OR: [
           { createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } },

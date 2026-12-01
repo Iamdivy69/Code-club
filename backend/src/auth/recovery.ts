@@ -83,7 +83,7 @@ export function accountRecovery(db: PrismaClient, delivery?: MailDelivery) {
       if (!claimed.count) throw invalid();
       await table.deleteMany({ where: { userId: user.id } });
       if (passwordHash) {
-        await tx.user.update({ where: { id: user.id }, data: { passwordHash, mustResetPassword: false } });
+        await tx.user.update({ where: { id: user.id }, data: { passwordHash, mustResetPassword: false, emailVerified: true, emailVerifiedAt: now } });
         await tx.session.deleteMany({ where: { userId: user.id } });
       } else {
         await tx.user.update({ where: { id: user.id }, data: { emailVerified: true, emailVerifiedAt: now } });

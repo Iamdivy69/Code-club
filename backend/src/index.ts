@@ -1,3 +1,4 @@
+import { errorDiagnostic } from './diagnostics.js';
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
@@ -13,8 +14,8 @@ try {
   await app.listen({ host: config.PRACTICE_API_HOST ?? '127.0.0.1', port: config.PORT });
   process.once('SIGINT', () => void app.close());
   process.once('SIGTERM', () => void app.close());
-} catch {
-  console.error('The API could not start. Check the local database and API port.');
+} catch (error) {
+  console.error('The API could not start. Check the local database and API port.', errorDiagnostic(error));
   await app.close();
   process.exitCode = 1;
 }

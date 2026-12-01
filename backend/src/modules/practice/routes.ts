@@ -22,6 +22,7 @@ export type PracticeOptions = {
 };
 
 export const practiceRoutes: FastifyPluginAsync<PracticeOptions & { billingEnabled?: boolean }> = async (app, options) => {
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'private, no-store'); });
   const practice = practiceService(options.db, options.execute, options.billingEnabled);
   app.get('/problems', async (request) => {
     const { id } = await options.authenticate(request);

@@ -1,9 +1,10 @@
+import { fixtureUniversityId } from './fixtures.js';
 import bcrypt from 'bcrypt';
 import type { PrismaClient } from '@prisma/client';
 
 export async function seedStaff(db: PrismaClient, password: string) {
   const passwordHash = await bcrypt.hash(password, 12);
-  const universityId = '8a0b19b7-1cf5-4d9b-a6f9-436bdfefc63a';
+  const universityId = fixtureUniversityId;
   await db.user.upsert({
     where: { email: 'teacher@practice.test' }, update: { passwordHash },
     create: {
@@ -20,10 +21,12 @@ export async function seedStaff(db: PrismaClient, password: string) {
     create: { email: 'recruiter@practice.test', name: 'Practice Recruiter', role: 'STUDENT', emailVerified: true, passwordHash },
   });
   const officer = await db.user.upsert({
-    where: { email: 'officer@practice.test' }, update: {},
+    where: { email: 'officer@practice.test' }, update: { passwordHash },
     create: { email: 'officer@practice.test', name: 'Practice Placement Officer', role: 'TEACHER', emailVerified: true,
       passwordHash, teacher: { create: { universityId } } },
   });
+  if (officer.role !== 'TEACHER') throw new Error('The reserved officer fixture must be a teacher account.');
+  await db.teacher.upsert({ where: { userId: officer.id }, update: {}, create: { userId: officer.id, universityId } });
   await db.practicePlacementMember.upsert({ where: { userId: officer.id }, update: {}, create: { userId: officer.id, universityId, isPrimary: true } });
 
 }

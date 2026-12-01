@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { requirePracticeAdmin } from '../admin/access.js';
+import { recordPracticeAudit } from '../admin/audit.js';
 import { registrationOpen } from '../admin/settings.js';
 import type { Prisma, PrismaClient, PracticeReviewStatus } from '@prisma/client';
 import { AppError } from '../../errors.js';
@@ -65,9 +68,7 @@ async function lockApplicant(tx: Prisma.TransactionClient, id: string) {
 }
 
 async function requireReviewer(db: Prisma.TransactionClient, id: string) {
-  if (!await db.user.findFirst({ where: { id, role: 'SUPER_ADMIN', ...studentAccess }, select: { id: true } })) {
-    throw new AppError(403, 'FORBIDDEN', 'Practice administration is required to review applications.');
-  }
+  await requirePracticeAdmin(db, id);
 }
 
 function proof(items: OfficerEvidenceInput[]): OfficerEvidence[] {
@@ -76,7 +77,7 @@ function proof(items: OfficerEvidenceInput[]): OfficerEvidence[] {
 }
 
 function evidence(value: Prisma.JsonValue) {
-  return value as OfficerEvidence[];
+  return z.array(z.object({ kind: z.enum(['invitation', 'staff_id', 'document', 'manual_note']), label: z.string(), reference: z.string().optional(), note: z.string().optional(), addedAt: z.string() })).safeParse(value).data ?? [];
 }
 
 const pendingChanged = () => new AppError(409, 'APPLICATION_CHANGED', 'This application changed. Refresh it before continuing.');
@@ -172,8 +173,8 @@ export function officerApplications(db: PrismaClient) {
         await tx.practiceOfficerApplication.update({
           where: { id }, data: { status: input.status, reason: input.reason || null, reviewedAt: new Date(), reviewedBy: actor },
         });
-        await tx.auditLog.create({ data: { userId: actor, eventType: 'practice_officer_application_' + input.status.toLowerCase(),
-          resourceType: 'university', resourceId: row.universityId, metadata: { applicationId: id, teacherId: row.applicantId } } });
+        await recordPracticeAudit(tx, actor, input.status === 'APPROVED' ? 'practice_officer_application_approved' : 'practice_officer_application_rejected',
+          { id: row.universityId, type: 'university', label: row.submittedEmail, state: input.status, reason: input.reason });
         const approved = input.status === 'APPROVED';
         await notify(tx, [row.applicantId], {
           title: approved ? 'Placement officer application approved' : 'Placement officer application reviewed',

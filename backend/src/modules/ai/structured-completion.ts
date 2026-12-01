@@ -3,7 +3,9 @@ import { z } from 'zod';
 const envelope = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
 
 export function completionConnection(endpoint: string | undefined, key: string | undefined, model: string | undefined, allowLoopback: boolean) {
-  const url = endpoint && URL.parse(endpoint);
+  key = key?.trim();
+  model = model?.trim();
+  const url = endpoint?.trim() ? URL.parse(endpoint.trim()) : null;
   const local = url && allowLoopback && url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
   if (!url || (!local && url.protocol !== 'https:') || url.username || url.password || url.hash || !key || !model) return null;
   return { url, key, model };
@@ -31,7 +33,7 @@ export async function structuredCompletion(connection: Connection, input: { inst
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new Error('Completion provider response failed');
+    throw new Error('Completion provider response failed (HTTP ' + response.status + ')');
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];

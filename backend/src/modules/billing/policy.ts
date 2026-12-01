@@ -60,6 +60,14 @@ export async function membershipStatus(db: PrismaClient, userId: string, enabled
   };
 }
 
+const count = z.number().int().nonnegative();
+const reportSnapshot = z.object({
+  name: z.string(), handle: z.string().nullable(), generatedAt: z.iso.datetime(), solved: count, xp: count, level: z.number().int().positive(),
+  streak: z.object({ current: count, best: count }), difficulty: z.object({ EASY: count, MEDIUM: count, HARD: count }),
+  strongestTopics: z.array(z.object({ topic: z.string(), solved: count })),
+  recentSolves: z.array(z.object({ title: z.string(), difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']), solvedAt: z.iso.datetime() })),
+});
+
 export async function downloadActivityReport(db: PrismaClient, userId: string, enabled: boolean, requestKey: string) {
   if (!enabled) return practiceProfileReport(db, userId);
   return db.$transaction(async (tx) => {
@@ -69,7 +77,13 @@ export async function downloadActivityReport(db: PrismaClient, userId: string, e
     const month = billingMonth(now);
     const prior = await tx.practiceProfileDownload.findUnique({ where: { userId } });
     if (prior?.month === month) {
-      if (prior.requestKey === requestKey) return prior.snapshot;
+      if (prior.requestKey === requestKey) {
+        const parsed = reportSnapshot.safeParse(prior.snapshot);
+        if (parsed.success) return parsed.data;
+        const snapshot = await practiceProfileReport(tx, userId);
+        await tx.practiceProfileDownload.update({ where: { userId }, data: { snapshot } });
+        return snapshot;
+      }
       throw new AppError(402, 'ACTIVITY_DOWNLOAD_LIMIT', 'Your free activity report has already been downloaded this month.');
     }
     const snapshot = await practiceProfileReport(tx, userId);

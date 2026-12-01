@@ -1,3 +1,7 @@
+/** C authoring ABI: char[] and char[][] are arrays/matrices of UTF-8 character
+ * strings, represented by char** and char*** plus lengths, just like string
+ * arrays. Each character may occupy several UTF-8 bytes. Use string for a
+ * contiguous C char* buffer. Starters must follow this ABI. */
 const arrayTypes = ['int[]', 'int[][]', 'char[]', 'char[][]', 'string[]', 'string[][]'] as const;
 type CArrayType = typeof arrayTypes[number];
 type Element = number | string;

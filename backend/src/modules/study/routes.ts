@@ -30,6 +30,7 @@ const profileSettings = {
 } as const;
 
 export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authenticate, proofSecret, billingEnabled = false }) => {
+  app.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'private, no-store'); });
   await app.register(editionRoutes, { db, authenticate });
   await app.register(leaderboardRoutes, { prefix: '/leaderboard', db, authenticate });
   await app.register(certificateRoutes, { db, authenticate });
@@ -216,11 +217,11 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   app.get('/public-profile/:handle', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const found = await db.practiceProfile.findFirst({
-      where: { handle: z.object({ handle }).parse(request.params).handle, isPublic: true, user: { deletedAt: null, isActive: true } },
+      where: { handle: z.object({ handle }).parse(request.params).handle, isPublic: true, user: { deletedAt: null, isActive: true, approvalStatus: 'APPROVED', practiceAccountRestriction: null } },
       select: { handle: true, bio: true, proof: { select: { id: true } }, user: { select: {
         approvalStatus: true, practiceAccountRestriction: { select: { userId: true } },
         practiceExternalStats: { select: externalStatsFields },
-        practiceProgress: { where: { status: 'SOLVED' }, select: {
+        practiceProgress: { where: { status: 'SOLVED', problem: publishedPractice }, select: {
         problem: { select: { difficulty: true } },
       } }, practiceCertificates: { select: { id: true, track: true, createdAt: true } } } } },
     });

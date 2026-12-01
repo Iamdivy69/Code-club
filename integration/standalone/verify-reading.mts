@@ -5,14 +5,11 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
 import Fastify from 'fastify';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, Prisma } from '@prisma/client';
 import { readingRoutes } from '../../backend/src/modules/practice/reading.js';
 import { AppError } from '../../backend/src/errors.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const runtime = process.env.PLAYWRIGHT_MODULE;
-assert.ok(runtime, 'Set PLAYWRIGHT_MODULE to the installed playwright/index.mjs file.');
-const { chromium } = await import(pathToFileURL(resolve(runtime)).href);
 const output = join(root, 'integration/standalone/reading-evidence');
 await mkdir(output, { recursive: true });
 let published = true;
@@ -20,7 +17,13 @@ let version = 1;
 const calls: string[] = [];
 const server = Fastify();
 server.setErrorHandler((error, _request, reply) => reply.code(error instanceof AppError ? error.statusCode : 500).send({ message: error.message }));
-await server.register(readingRoutes, { prefix: '/api/practice', db: { problem: { async findMany() { return published ? [{ slug: 'reader-example', title: 'Reader example', topic: 'Arrays', difficulty: 'EASY' }] : []; }, async findFirst(query: any) {
+let browser: any, context: any; // Runtime Playwright module is not a type dependency.
+await writeFile(join(output, 'report.json'), JSON.stringify({ verdict: 'RUNNING', date: new Date().toISOString() }));
+try {
+const runtime = process.env.PLAYWRIGHT_MODULE;
+assert.ok(runtime, 'Set PLAYWRIGHT_MODULE to the installed playwright/index.mjs file.');
+const { chromium } = await import(pathToFileURL(resolve(runtime)).href);
+await server.register(readingRoutes, { prefix: '/api/practice', db: { problem: { async findMany() { return published ? [{ slug: 'reader-example', title: 'Reader example', topic: 'Arrays', difficulty: 'EASY' }] : []; }, async findFirst(query: Prisma.ProblemFindFirstArgs) {
   assert.deepEqual(query.where, { slug: 'reader-example', isPublished: true, practiceContract: { enabled: true, contestOnly: false } });
   if (!published) return null;
   return { id: 'reader-fixture', slug: 'reader-example', title: 'Reader example <img src=x onerror=alert(1)>',
@@ -40,10 +43,9 @@ await server.listen({ host: '127.0.0.1', port: 0 });
 const address = server.server.address();
 assert.ok(address && typeof address !== 'string');
 const origin = 'http://127.0.0.1:' + address.port;
-const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {}) });
-const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {}) });
+context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
 const checks: string[] = [];
-try {
   const page = await context.newPage();
   await page.goto(origin + '/practice-reading/?slug=reader-example');
   await page.getByRole('status').filter({ hasText: 'Saved on this device' }).waitFor();
@@ -72,7 +74,7 @@ try {
   checks.push('Fresh HTML navigation requires the network.');
   published = false;
   await context.setOffline(false);
-  await page.getByRole('status').filter({ hasText: 'Removed 1 unavailable saved problem' }).waitFor();
+  await page.getByRole('status').filter({ hasText: 'Public reading material is unavailable.' }).waitFor();
   assert.equal(await page.locator('article').isHidden(), true);
   assert.equal(await page.locator('#saved option').count(), 1);
   checks.push('Reconnect removes withdrawn material from both rendered content and the saved API cache.');
@@ -106,4 +108,7 @@ try {
     browser: browser.version(), checks, assets, apiRequests: calls.filter(path => path.startsWith('/api/')), verdict: 'PASS' };
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ passed: checks.length, report: join(output, 'report.json'), verdict: 'PASS' }));
-} finally { await context.close(); await browser.close(); await server.close(); }
+} catch (error) {
+  await writeFile(join(output, 'report.json'), JSON.stringify({ verdict: 'FAIL', date: new Date().toISOString(), error: String(error) }, null, 2));
+  throw error;
+} finally { await Promise.allSettled([context?.close(), browser?.close(), server.close()]); }

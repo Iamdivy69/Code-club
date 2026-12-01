@@ -12,12 +12,12 @@ if (!['baseline', 'enabled', 'disabled', 'restored'].includes(phase) || !target 
   throw new Error('Usage: node integration/backend/verify.mjs <baseline|enabled|disabled|restored> <host root> <fixture record>');
 }
 
-const dbURL = new URL(process.env.DATABASE_URL ?? '');
-if (!['127.0.0.1', 'localhost'].includes(dbURL.hostname) || !/^\/practice_merge_[a-z0-9]+$/.test(dbURL.pathname)) {
+const dbURL = URL.parse(process.env.DATABASE_URL ?? '');
+if (!dbURL || !['127.0.0.1', 'localhost'].includes(dbURL.hostname) || !/^\/practice_merge_[a-z0-9]+$/.test(dbURL.pathname)) {
   throw new Error('Use an isolated local PostgreSQL database named practice_merge_<id>.');
 }
-const redisURL = new URL(process.env.REDIS_URL ?? '');
-if (!['127.0.0.1', 'localhost'].includes(redisURL.hostname)) throw new Error('Use an isolated loopback Redis service.');
+const redisURL = URL.parse(process.env.REDIS_URL ?? '');
+if (!redisURL || !['127.0.0.1', 'localhost'].includes(redisURL.hostname)) throw new Error('Use an isolated loopback Redis service.');
 assert.equal(process.env.NODE_ENV, 'test');
 const password = process.env.PRACTICE_REHEARSAL_PASSWORD;
 assert.ok(password && password.length >= 12, 'Set a disposable fixture password.');
@@ -103,19 +103,6 @@ try {
     fixture = JSON.parse(await readFile(record, 'utf8'));
     assert.equal(fixture.database, dbURL.pathname.slice(1));
     if (phase === 'enabled') {
-      const suffix = randomUUID();
-      const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: fixture.student.id }, select: { passwordHash: true } });
-      const ambassador = await prisma.user.create({ data: {
-        name: 'Rehearsal Ambassador', email: 'ambassador-' + suffix + '@merge.test', passwordHash, role: 'STUDENT', emailVerified: true,
-        student: { create: { universityId: fixture.universityId, registerNumber: suffix, degree: 'Computer Science', batch: 'Rehearsal' } },
-      }, select: { id: true, email: true } });
-      const referrals = await prisma.user.createManyAndReturn({
-        data: Array.from({ length: 5 }, (_, index) => ({
-          name: 'Ambassador referral ' + index, email: 'ambassador-' + suffix + '-' + index + '@merge.test', passwordHash, role: 'STUDENT',
-        })), select: { id: true },
-      });
-      await prisma.practiceReferral.createMany({ data: referrals.map(({ id }) => ({ referredId: id, referrerId: ambassador.id })) });
-      fixture.ambassador = ambassador;
       const { id, slug } = await prisma.problem.create({ data: {
         slug: 'sealed-' + randomUUID(), title: 'Unreleased contest exercise', topic: 'Arrays', difficulty: 'EASY',
         isPublished: false, description: 'Contest visibility fixture.',
@@ -168,6 +155,12 @@ try {
   const rankingsUrl = prefix + '/study/leaderboard';
   if (phase === 'baseline' || phase === 'disabled') {
     assert.equal(catalogue.statusCode, 404);
+    const health = await get(prefix + '/health');
+    if (phase === 'baseline' && process.env.PRACTICE_REHEARSAL_SEED_INSTALLED !== 'true') assert.equal(health.statusCode, 404);
+    else {
+      assert.equal(health.statusCode, 200, health.body);
+      assert.deepEqual(health.json(), { database: 'not-checked', judge0: 'disabled', coordination: 'disabled' });
+    }
     assert.equal((await app.inject(rankingsUrl + '/global')).statusCode, 404);
     if (phase === 'disabled') {
       const saved = await prisma.practiceSubmission.findUniqueOrThrow({ where: { id: fixture.submissionId } });
@@ -201,19 +194,19 @@ try {
       const graded = await app.inject({ method: 'POST', url: prefix + '/judge/submit', headers: student.headers,
         payload: { ...payload, requestKey: randomUUID() } });
       assert.equal(graded.statusCode, 200, graded.body);
-      const { submission } = graded.json();
-      assert.equal(submission.verdict, 'Accepted');
-      assert.equal(submission.hiddenPassed, 2);
+      const { submission: savedSubmission } = graded.json();
+      assert.equal(savedSubmission.verdict, 'Accepted');
+      assert.equal(savedSubmission.hiddenPassed, 2);
       assert.equal(calls, 6);
-      const reflection = await app.inject({ method: 'POST', url: prefix + '/submissions/' + submission.id + '/reflection',
+      const reflection = await app.inject({ method: 'POST', url: prefix + '/submissions/' + savedSubmission.id + '/reflection',
         headers: student.headers, payload: { rating: 'manageable' } });
       assert.equal(reflection.statusCode, 201, reflection.body);
       assert.equal(reflection.json().rating, 'manageable');
       const learner = await get(prefix + '/study/analytics');
       assert.equal(learner.statusCode, 200, learner.body);
       assert.equal(learner.json().submissions.accepted, 1);
-      assert.ok(learner.json().recent.some((record) => record.id === submission.id && record.slug === 'count-above'));
-      fixture.submissionId = submission.id;
+      assert.ok(learner.json().recent.some((record) => record.id === savedSubmission.id && record.slug === 'count-above'));
+      fixture.submissionId = savedSubmission.id;
       const profile = await app.inject({ method: 'PUT', url: prefix + '/study/profile', headers: student.headers,
         payload: { handle: 'merge-rehearsal-solver', bio: '', isPublic: true, sharePlacement: true, hiringOpen: true, availableForWork: true, preferredRole: 'Backend', expectedGraduation: 2027 } });
       assert.equal(profile.statusCode, 200, profile.body);

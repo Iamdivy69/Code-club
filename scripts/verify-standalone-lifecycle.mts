@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { parse } from 'dotenv';
 import bcrypt from 'bcrypt';
 import { createHash, randomUUID } from 'node:crypto';
+import { executablePractice } from '../backend/src/modules/practice/visibility.js';
 import { createDatabase } from '../backend/src/database.js';
 const root = new URL('../', import.meta.url);
+const startedAt = new Date().toISOString();
+const { version } = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
+const expectedMigrations = (await readdir(new URL('backend/prisma/migrations/', root), { withFileTypes: true })).filter(row => row.isDirectory()).length;
+const directory = new URL('.local/verification/lifecycle/', root);
+await mkdir(directory, { recursive: true });
+const reportFile = new URL('docker-lifecycle.json', directory);
+await writeFile(reportFile, JSON.stringify({ verdict: 'RUNNING', startedAt, candidate: version }) + '\n');
 const original = parse(await readFile(new URL('.env', root)));
 const candidate = parse(await readFile(new URL('.local/rehearsal/clean.env', root)));
 const old = createDatabase('postgresql://practice:local_practice@127.0.0.1:15432/practice?schema=public');
@@ -30,23 +38,26 @@ try {
   try { await login('http://127.0.0.1:35011', 'student@practice.test', originalEnvMatches ? original.PRACTICE_SEED_PASSWORD! : candidate.PRACTICE_SEED_PASSWORD!); }
   finally { if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: beforeUser.passwordHash } }); }
   const migrations = await restored.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL`;
-  assert.equal(Number(migrations[0]!.count), 50);
+  assert.equal(Number(migrations[0]!.count), expectedMigrations);
   const freshMigrations = await fresh.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL`;
-  assert.equal(Number(freshMigrations[0]!.count), 50);
+  assert.equal(Number(freshMigrations[0]!.count), expectedMigrations);
   await login('http://127.0.0.1:34122', 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
   assert.equal((await fetch('http://127.0.0.1:34122/api/practice/health')).status, 200);
   const auth = await login('http://127.0.0.1:34121', 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
   const headers = { Authorization: 'Bearer ' + auth.accessToken, 'Content-Type': 'application/json' };
-  assert.equal(await released.practiceCatalogueEntry.count(), 0, 'Public Judge0 candidate must contain original synthetic exercises only');
+  const importedCount = await released.practiceCatalogueEntry.count();
+  assert.equal(await released.problem.count({ where: { AND: [executablePractice, { practiceContract: { catalogue: { isNot: null } } }] } }), 0, 'Imported catalogue must be excluded from public Judge0 grading');
   const program = { problemSlug: 'count-above', language: 'javascript', code: 'function countAbove(values, threshold) { return values.filter(value => value > threshold).length; }' };
   const run = await fetch('http://127.0.0.1:34121/api/practice/judge/run', { method: 'POST', headers, body: JSON.stringify(program) });
   assert.equal(run.status, 200); const sample = await run.json(); assert.equal(sample.compileFailed, false); assert.ok(sample.results.length > 0 && sample.results.every((r: { passed: boolean }) => r.passed));
   const submit = await fetch('http://127.0.0.1:34121/api/practice/judge/submit', { method: 'POST', headers, body: JSON.stringify({ ...program, requestKey: randomUUID() }) });
   assert.equal(submit.status, 200); const graded = await submit.json(); assert.equal(graded.submission.verdict, 'Accepted'); assert.equal(graded.solved, true);
-  const rows = await released.problem.findMany({ where: { isPublished: true, practiceContract: { enabled: true, contestOnly: false } }, orderBy: { slug: 'asc' }, select: { id: true, slug: true, title: true, starterCode: true, description: true, practiceContract: { include: { cases: { orderBy: [{ hidden: 'asc' }, { position: 'asc' }] } } } } });
+  const rows = await released.problem.findMany({ where: executablePractice, orderBy: { slug: 'asc' }, select: { id: true, slug: true, title: true, starterCode: true, description: true, practiceContract: { include: { cases: { orderBy: [{ hidden: 'asc' }, { position: 'asc' }] } } } } });
   const problems = rows.map(({ practiceContract: contract, starterCode, description, ...problem }) => ({ ...problem, contentVersion: contract!.contentVersion, languages: Object.keys(starterCode as object).sort(), gradingDigest: createHash('sha256').update(JSON.stringify({ description, starterCode, functionName: contract!.functionName, parameterOrder: contract!.parameterOrder, nativeSignature: contract!.nativeSignature, designContract: contract!.designContract, comparisonMode: contract!.comparisonMode, cases: contract!.cases.map(({ position, hidden, inputJson, expectedOutputJson }) => ({ position, hidden, inputJson, expectedOutputJson })) })).digest('hex') }));
-  const directory = new URL('integration/standalone/', root); await mkdir(directory, { recursive: true });
-  await writeFile(new URL('published-content.json', directory), JSON.stringify({ candidate: '0.2.0-rc.1', scope: '17 existing original synthetic development exercises; approved reference catalogue is not published', problems }, null, 2) + '\n');
-  await writeFile(new URL('docker-lifecycle.json', directory), JSON.stringify({ verdict: 'PASS', restoredBackup: '.local/backups/before-standalone-20261121.dump', original: before, restored: after, problemIdentitiesPreserved: true, learnerIdentityAndPasswordPreservedBeforeDisposableAuthFixture: true, originalEnvPasswordMatches: originalEnvMatches, upgradedAuth: originalEnvMatches ? 'original credential' : 'temporary password on disposable copy after preserved-hash assertion; original demo untouched', upgradeMigrations: 50, freshMigrations: 50, freshHealthAndSignIn: true, liveSyntheticRun: { passed: sample.results.length }, liveSyntheticSubmit: { verdict: graded.submission.verdict, passed: graded.submission.passed, total: graded.submission.total }, publishedProblems: problems.length, approvedCatalogueImported: false }, null, 2) + '\n');
-  console.log(JSON.stringify({ verdict: 'PASS', freshMigrations: 50, upgradeMigrations: 50, originalIdentityPreserved: true, run: 'PASS', submit: graded.submission.verdict, published: problems.length }));
+  await writeFile(new URL('published-content.json', directory), JSON.stringify({ candidate: version, startedAt, scope: 'Original synthetic executable exercises; read-only imports excluded', problems }, null, 2) + '\n');
+  await writeFile(reportFile, JSON.stringify({ verdict: 'PASS', startedAt, completedAt: new Date().toISOString(), candidate: version, restoredBackup: '.local/backups/before-standalone-20261121.dump', original: before, restored: after, problemIdentitiesPreserved: true, learnerIdentityAndPasswordPreservedBeforeDisposableAuthFixture: true, originalEnvPasswordMatches: originalEnvMatches, upgradedAuth: originalEnvMatches ? 'original credential' : 'temporary password on disposable copy after preserved-hash assertion; original demo untouched', upgradeMigrations: expectedMigrations, freshMigrations: expectedMigrations, freshHealthAndSignIn: true, liveSyntheticRun: { passed: sample.results.length }, liveSyntheticSubmit: { verdict: graded.submission.verdict, passed: graded.submission.passed, total: graded.submission.total }, publishedProblems: problems.length, approvedCatalogueImported: importedCount > 0, readingOnlyImports: importedCount }, null, 2) + '\n');
+  console.log(JSON.stringify({ verdict: 'PASS', freshMigrations: expectedMigrations, upgradeMigrations: expectedMigrations, originalIdentityPreserved: true, run: 'PASS', submit: graded.submission.verdict, published: problems.length }));
+} catch (error) {
+  await writeFile(reportFile, JSON.stringify({ verdict: 'FAIL', startedAt, completedAt: new Date().toISOString(), candidate: version, error: error instanceof Error ? error.message : String(error) }, null, 2) + '\n');
+  throw error;
 } finally { await Promise.all([old, restored, fresh, released].map(db => db.$disconnect())); }

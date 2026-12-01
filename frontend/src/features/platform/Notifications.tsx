@@ -38,7 +38,8 @@ export function NotificationLink({ className, compact = false }: { className?: s
     };
   }, []);
 
-  return <NavLink to={inbox} className={className} aria-label="Notifications" title={count ? count + ' unread notifications' : 'Notifications'}>
+  const label = count ? count + (count === 1 ? ' unread notification' : ' unread notifications') : 'Notifications';
+  return <NavLink to={inbox} className={className} aria-label={label} title={label}>
     <span className="notification-link">{compact ? <Bell size={19} /> : 'Notifications'}
       {count > 0 && <span className="notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
     </span>

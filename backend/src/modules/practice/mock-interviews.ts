@@ -82,6 +82,7 @@ async function followUp(db: PrismaClient, owner: { id: string; userId: string },
     }
     const now = new Date();
     if (current.endedAt || current.expiresAt <= now) throw closed();
+    if (current.turnCount >= 25) throw new AppError(409, 'INTERVIEW_TURN_LIMIT', 'This interview has reached its 25 follow-up limit.');
     if (billingEnabled && !await activeMembership(tx, owner.userId, now)) {
       throw new AppError(402, 'INTERVIEW_MEMBERSHIP_REQUIRED', 'An active Practice membership is required for interviewer follow-ups.');
     }

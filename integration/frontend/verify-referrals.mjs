@@ -23,6 +23,8 @@ function authRequest(site, method, path, data, token) {
 }
 
 export async function verifyEnabledReferral({ site, page, browser, db, referrerId, password }) {
+  const emails = [];
+  try {
   const { universityId } = await db.student.findUniqueOrThrow({ where: { userId: referrerId } });
   const handle = 'mentor-' + randomUUID().slice(0, 8);
   await db.practiceProfile.upsert({
@@ -36,6 +38,7 @@ export async function verifyEnabledReferral({ site, page, browser, db, referrerI
   assert.equal(referralURL, site + '/signup?ref=' + handle);
 
   const input = signupFixture(universityId, password, handle);
+  emails.push(input.email);
   const guest = await browser.newPage();
   let created;
   try {
@@ -87,16 +90,26 @@ export async function verifyEnabledReferral({ site, page, browser, db, referrerI
     { userId: referredId, amount: 20 }, { userId: referrerId, amount: 40 },
   ]);
 
-  const invalid = await authRequest(site, 'POST', '/auth/signup', signupFixture(universityId, password, { unexpected: true }));
+  const invalidInput = signupFixture(universityId, password, { unexpected: true });
+  emails.push(invalidInput.email);
+  const invalid = await authRequest(site, 'POST', '/auth/signup', invalidInput);
   assert.equal(invalid.status, 201);
   assert.equal(await db.practiceReferral.findUnique({ where: { referredId: (await invalid.json()).user.id } }), null);
   return { handle, universityId };
+  } finally {
+    const users = await db.user.findMany({ where: { email: { in: emails } }, select: { id: true } });
+    await db.practiceCredit.deleteMany({ where: { eventKey: { in: users.flatMap(user => ['referrer:' + user.id, 'referred:' + user.id]) } } });
+    await db.user.deleteMany({ where: { email: { in: emails } } });
+  }
 }
 
 export async function verifyDisabledReferral({ site, db, password }, { handle, universityId }) {
-  const signup = await authRequest(site, 'POST', '/auth/signup', signupFixture(universityId, password, handle));
+  const input = signupFixture(universityId, password, handle);
+  try {
+  const signup = await authRequest(site, 'POST', '/auth/signup', input);
   assert.equal(signup.status, 201);
   const { user, requiresApproval } = await signup.json();
   assert.equal(requiresApproval, true);
   assert.equal(await db.practiceReferral.findUnique({ where: { referredId: user.id } }), null);
+  } finally { await db.user.deleteMany({ where: { email: input.email } }); }
 }

@@ -176,7 +176,7 @@ function Administration() {
   }
   return <div className="feature-grid">
     <ProblemBankAdmin />
-    {(error || queue.error) && <p className="error" role="alert">{error || queue.error}</p>}
+    {(error || queue.error || opportunities.error || redemptions.error) && <p className="error" role="alert">{error || queue.error || opportunities.error || redemptions.error}</p>}
     <section className="feature-card"><h2>Review submissions</h2>
       {queue.data?.entries.length === 0 && <p className="muted">Nothing awaiting review.</p>}
       {queue.data?.entries.map((item) => <div className="feature-row" key={item.id}>

@@ -36,6 +36,16 @@ export async function verifyInstitutionOnboarding({ browser, db, site, adminEmai
     return page;
   }
 
+  async function findReview(card, endpoint) {
+    for (;;) {
+      await admin.getByText(/Loading (institution requests|applications)/).waitFor({ state: 'detached' });
+      if (await card.count()) return;
+      const next = admin.getByRole('button', { name: 'Next', exact: true });
+      assert.equal(await next.isEnabled(), true, 'Expected review was not present in the queue');
+      const loaded = admin.waitForResponse(response => response.url().includes(endpoint) && response.status() === 200);
+      await next.click(); await loaded;
+    }
+  }
   try {
     const learner = await signIn(email);
     const admin = await signIn(adminEmail);
@@ -54,6 +64,7 @@ export async function verifyInstitutionOnboarding({ browser, db, site, adminEmai
     assert.equal((await access.json()).admin, true);
     await admin.getByRole('heading', { name: 'Institution reviews', exact: true }).waitFor();
     const domainCard = admin.locator('article.feature-card').filter({ has: admin.getByRole('heading', { name, exact: true }) });
+    await findReview(domainCard, '/institution/reviews');
     await domainCard.waitFor();
     const decision = domainCard.getByRole('combobox');
     assert.equal(await decision.count(), 1, await domainCard.innerText());
@@ -74,6 +85,7 @@ export async function verifyInstitutionOnboarding({ browser, db, site, adminEmai
 
     await admin.getByRole('button', { name: 'Officer reviews', exact: true }).click();
     const officer = admin.locator('article.feature-card').filter({ has: admin.getByRole('heading', { name: accountName, exact: true }) });
+    await findReview(officer, '/officer/reviews');
     await officer.getByRole('combobox').selectOption('APPROVED');
     const approval = admin.waitForResponse((response) => response.request().method() === 'POST' &&
       /^\/api\/practice\/placement\/officer\/reviews\/[^/]+\/decision$/.test(new URL(response.url()).pathname));

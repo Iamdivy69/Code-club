@@ -110,12 +110,18 @@ async function readFolder(folder: string) {
   return { document, sourceDigest, starters };
 }
 
+function validatedSequence(operations: Json[], args: Json[]) {
+  if (!operations.every((name) => typeof name === 'string' && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) ||
+      operations.length !== args.length || !args.every(Array.isArray)) throw new FolderError('Invalid operation names or arguments.');
+  return { operations: operations as string[], arguments: args as Json[][] };
+}
+
 function sequence(input: Record<string, Json>, className: string) {
   const opKey = Object.hasOwn(input, 'ops') ? 'ops' : 'operations';
   const opList = input[opKey];
   if (!Array.isArray(opList)) throw new FolderError('Operation list is missing.');
   if (opList[0] === className && Array.isArray(input.arguments)) return {
-    operations: opList as string[], arguments: input.arguments as Json[][],
+    ...validatedSequence(opList, input.arguments),
   };
   const argKey = opList.every((operation) => typeof operation === 'string') ? 'vals' : undefined;
   const values = argKey ? input[argKey] : undefined;
@@ -125,16 +131,16 @@ function sequence(input: Record<string, Json>, className: string) {
     if (!Array.isArray(args) || args.length !== opList.length || args.some((item) => !Array.isArray(item))) {
       throw new FolderError('Operation names and arguments must have the same length.');
     }
-    return { operations: [className, ...opList as string[]], arguments: [ctor, ...args as Json[][]] };
+    return validatedSequence([className, ...opList], [ctor, ...args]);
   }
   if (!opList.every((item) => Array.isArray(item) && typeof item[0] === 'string')) throw new FolderError('Invalid operation tuple.');
   const tuples = opList as [string, ...Json[]][];
-  return { operations: [className, ...tuples.map(([name]) => name)], arguments: [ctor, ...tuples.map((tuple) => tuple.slice(1))] };
+  return validatedSequence([className, ...tuples.map(([name]) => name)], [ctor, ...tuples.map((tuple) => tuple.slice(1))]);
 }
 
 function chooseSpec(slug: string, meta: z.infer<typeof metaSchema>, folder: Awaited<ReturnType<typeof readFolder>>, review?: Review) {
   const { document: doc } = folder;
-  const publicCases = parse(doc['testcases.json'], 'testcases.json', cases);
+  const publicCases = parse(doc['testcases.json'], 'testcases.json', cases.max(10));
   const privateCases = parse(doc['hidden-testcases.json'], 'hidden-testcases.json', cases);
   const constraints = parse(doc['constraints.json'], 'constraints.json', z.array(text));
   parse(doc['examples.json'], 'examples.json', z.array(z.object({ input: z.string(), output: z.string(), explanation: z.string().optional() })));

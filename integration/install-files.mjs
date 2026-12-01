@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { lstat, mkdir, readFile, readdir, realpath, writeFile, unlink } from 'node:fs/promises';
+import { dirname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 
 export const normalize = (value) => value.replace(/\r\n/g, '\n');
 export const digest = (value) => createHash('sha256').update(normalize(value)).digest('hex');
@@ -32,11 +32,14 @@ export async function pinnedTarget(directory, standalone, revision) {
       throw new Error('The checkout must be at the pinned revision ' + revision);
     }
   }
-  return { target, expectedRevision: revision, revisionChecked };
+  return { target, expectedRevision: revision, revisionChecked, assurance: revisionChecked ? 'pinned-git-revision-and-file-baselines' : 'touched-file-baselines-only; archive revision unverified' };
 }
 
 export async function contained(root, path) {
-  const location = join(root, path);
+  root = await realpath(resolve(root));
+  const location = resolve(root, path);
+  const child = relative(root, location);
+  if (!child || isAbsolute(child) || child.split(sep)[0] === '..') throw new Error('Destination must remain inside the installation root: ' + path);
   let parent = location;
   while (!(await statIfPresent(parent))) parent = dirname(parent);
   const actual = await realpath(parent);
@@ -48,8 +51,10 @@ export async function contained(root, path) {
 
 export function edit(value, edits, file) {
   for (const [before, after] of edits) {
-    if (value.split(before).length !== 2) throw new Error('Expected a unique edit in ' + file);
-    value = value.replace(before, after);
+    if (!before) throw new Error('Empty edit anchor in ' + file);
+    const matches = value.split(before).length - 1;
+    if (matches !== 1) throw new Error('Expected one edit anchor in ' + file + '; found ' + matches);
+    value = value.replace(before, () => after);
   }
   return value;
 }
@@ -83,10 +88,29 @@ export function installPlan(info) {
     },
     async report(apply) {
       if (apply) {
-        for (const { path, file, before, content } of pending) {
+        // Recheck the whole plan before the first write, then compensate any partial apply.
+        for (const { path, file, before } of pending) {
+          await contained(info.target, file);
           if (await optionalRead(path) !== before) throw new Error('Destination changed after preflight: ' + file);
-          await mkdir(dirname(path), { recursive: true });
-          await writeFile(path, content, { flag: before === null ? 'wx' : 'w' });
+        }
+        const written = [];
+        try {
+          for (const entry of pending) {
+            const { path, file, before, content } = entry;
+            await contained(info.target, file);
+            if (await optionalRead(path) !== before) throw new Error('Destination changed during apply: ' + file);
+            await mkdir(dirname(path), { recursive: true });
+            await writeFile(path, content, { flag: before === null ? 'wx' : 'w' });
+            written.push(entry);
+          }
+        } catch (error) {
+          const failures = [];
+          for (const { path, before } of written.reverse()) {
+            try { if (before === null) await unlink(path); else await writeFile(path, before); }
+            catch (rollback) { failures.push(rollback.message); }
+          }
+          if (failures.length) throw new AggregateError([error, ...failures], 'Apply failed; rollback incomplete. Inspect the target checkout.');
+          throw error;
         }
       }
       console.log(JSON.stringify({ ...info, mode: apply ? 'apply' : 'preflight', changes: pending.length, files }, null, 2));

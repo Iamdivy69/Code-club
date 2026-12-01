@@ -50,7 +50,7 @@ export function Ambassador() {
     await api.post(base + '/apply', Object.fromEntries(form));
   }}>
     <h2>Campus ambassador</h2>
-    <p className="muted">Represent Practice at your college and earn access days through referral signups.</p>
+    <p className="muted">Represent Practice at your college and earn access days through qualified referrals.</p>
     <label>College name<input name="collegeName" minLength={2} maxLength={200} required /></label>
     <label>College domain<input name="collegeDomain" maxLength={253} placeholder="college.edu" required /></label>
     <label>Why do you want to join?<textarea name="motivation" rows={4} maxLength={1000} /></label>
@@ -66,14 +66,14 @@ export function Ambassador() {
     {dashboard && <>
       {shareUrl && <label>Ambassador referral link<input readOnly value={shareUrl} onFocus={(event) => event.target.select()} /></label>}
       <div className="stat-grid">
-        <div className="stat-card"><strong>{dashboard.referred}</strong><span>Referral signups</span></div>
+        <div className="stat-card"><strong>{dashboard.referred}</strong><span>Qualified referrals</span></div>
         <div className="stat-card"><strong>{dashboard.earnedDays}</strong><span>Access days earned</span></div>
         <div className="stat-card"><strong>{dashboard.bankedDays}</strong><span>Days available</span></div>
       </div>
       <h3>Milestones</h3>
       {dashboard.milestones.map((item) => <article className="playlist" key={item.id}>
         <div className="feature-row">
-          <div><strong>{item.threshold} referral signups</strong><p>{item.rewardDays} access days</p></div>
+          <div><strong>{item.threshold} qualified referrals</strong><p>{item.rewardDays} access days</p></div>
           <button className="button" type="button" disabled={busy || !item.achieved || item.claimed} onClick={() => void claim(item.id)}>
             {item.claimed ? 'Claimed' : 'Claim ' + item.rewardDays + ' days'}
           </button>

@@ -1,5 +1,6 @@
+import { useAuthOptions } from './auth-options';
 import { PublicAnnouncement } from '../features/platform/OperationalSettings';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowRight, BriefcaseBusiness, Code2, ListChecks, LogOut, Moon, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
@@ -7,7 +8,7 @@ import { useSession } from './session';
 import { useTheme } from './theme';
 import { api, errorMessage } from './api';
 import { AccountLinkForm } from './account-links';
-import { GoogleResult, SignInMethods, type AuthOptions } from './google-account';
+import { GoogleResult, SignInMethods } from './google-account';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
 import { NotificationLink } from '../features/platform/Notifications';
 import { VerifyCertificate } from '../features/platform/Certifications';
@@ -81,18 +82,11 @@ function Login({ signup = false }: { signup?: boolean }) {
   const location = useLocation();
   const [params] = useSearchParams();
   const state = location.state as { next?: string } | null;
-  const next = state?.next && /^\/(practice(?:\/|\?|$)|solve\/)/.test(state.next) ? state.next : '/practice';
+  const next = state?.next && /^\/(practice(?:\/|\?|$)|solve\/|account(?:\?|$))/.test(state.next) ? state.next : '/practice';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [authOptions, setAuthOptions] = useState<AuthOptions>();
+  const { options: authOptions, error: optionsError, retry: retryOptions } = useAuthOptions();
   const [verificationSent, setVerificationSent] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    api.get<AuthOptions>('/auth/options', { signal: controller.signal })
-      .then(({ data }) => setAuthOptions(data))
-      .catch(() => { if (!controller.signal.aborted) setAuthOptions({ signupEnabled: false, accountEmailEnabled: false, googleEnabled: false }); });
-    return () => controller.abort();
-  }, []);
   if (signup && authOptions?.signupEnabled === false) return <Navigate replace to="/login" />;
   if (user) return <Navigate to={next} replace />;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -121,6 +115,7 @@ function Login({ signup = false }: { signup?: boolean }) {
       <p className="muted">Write solutions, run examples, and track your submissions.</p>
       <a className="inline-link" href="/practice-reading/">Read public problems</a>
       <GoogleResult />
+      {optionsError && <p className="error" role="alert">{optionsError} <button className="button" type="button" onClick={retryOptions}>Retry account options</button></p>}
       {verificationSent ? <p role="status">Check your inbox for a verification link.</p> : <form className="login-form" onSubmit={onSubmit}>
         {signup && <label>Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>}
         <label>Email<input name="email" type="email" required autoComplete="username" placeholder="student@practice.test" /></label>

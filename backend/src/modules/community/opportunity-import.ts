@@ -97,9 +97,10 @@ export const opportunityImportRoutes: FastifyPluginAsync<Omit<PracticeOptions, '
     await requirePracticeAdmin(db, id);
     reply.header('Cache-Control', 'private, no-store');
     const { opportunities } = z.object({ opportunities: candidates.min(1) }).parse(request.body);
-    const rows = opportunities.map((item, index) => ({
-      index, parsed: importFields.safeParse(item), title: preview(item).title || 'Untitled listing',
-    }));
+    const rows = opportunities.map((item, index) => {
+      const parsed = importFields.safeParse(item);
+      return { index, parsed, title: parsed.success ? parsed.data.title : preview(item).title || 'Untitled listing' };
+    });
     const valid = rows.flatMap(({ parsed, index }) => parsed.success ? [{
       index, key: fingerprint(parsed.data), data: parsed.data,
     }] : []);

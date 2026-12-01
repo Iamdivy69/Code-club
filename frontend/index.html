@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#020617" />
+    <script>
+      (() => {
+        let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        try { const saved = JSON.parse(localStorage.getItem('DSA_THEME') || 'null'); if (saved?.data === 'light' || saved?.data === 'dark') theme = saved.data; } catch {}
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#020617' : '#f8fafc');
+      })();
+    </script>
     <link rel="icon" href="/practice.svg" type="image/svg+xml" />
     <title>Practice Problems · DSA V2</title>
   </head>

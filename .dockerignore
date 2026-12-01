@@ -8,3 +8,19 @@
 **/coverage
 **/test-results
 **/playwright-report
+
+# Credentials, private data, and files unused by the image build.
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.dump
+**/*.backup
+**/*.sql.gz
+**/*.sqlite
+**/*.sqlite3
+integration
+scripts
+*.md
+.idea
+.vscode

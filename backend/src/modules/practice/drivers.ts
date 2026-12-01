@@ -508,7 +508,9 @@ function nativeDesign(language: NativeLanguage, code: string, design: z.infer<ty
 }
 
 export function buildDriver(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson?: string): string {
-  const parsed = inputs.safeParse(JSON.parse(inputJson));
+  let raw: unknown;
+  try { raw = JSON.parse(inputJson); } catch { throw new AppError(503, 'SUITE_INVALID', 'The stored test input is invalid.'); }
+  const parsed = inputs.safeParse(raw);
   if (!parsed.success) invalid();
   const native = language === 'java' || language === 'cpp' || language === 'c';
   if (suite.designContract != null) {

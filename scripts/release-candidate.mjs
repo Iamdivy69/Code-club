@@ -14,9 +14,10 @@ async function scan(path) {
 }
 for (const folder of ['backend', 'frontend', 'shared', 'scripts', 'docker']) await scan(resolve(root, folder));
 for (const name of ['package.json', 'package-lock.json', 'Dockerfile', 'compose.yml', '.env.example', '.dockerignore']) files.push({ path: name, sha256: sha(await readFile(resolve(root, name))) });
-files.sort((a, b) => a.path.localeCompare(b.path));
+files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 const sourceRevision = sha(files.map(file => file.path + '\0' + file.sha256 + '\n').join(''));
-const manifest = { candidate: 'codeclub-standalone-0.2.0-rc.1', sourceRevision, files };
+const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
+const manifest = { candidate: 'codeclub-standalone-' + version, sourceRevision, files };
 const destination = resolve(root, 'integration/standalone/source-manifest.json');
 await mkdir(resolve(root, 'integration/standalone'), { recursive: true });
 await writeFile(destination, JSON.stringify(manifest, null, 2) + '\n');

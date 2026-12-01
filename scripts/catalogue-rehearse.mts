@@ -5,8 +5,8 @@ import { createDatabase } from '../backend/src/database.js';
 import { readManifest, scanCatalogue } from '../backend/src/modules/practice/catalogue-source.js';
 import { persistCatalogue } from '../backend/src/modules/practice/catalogue-store.js';
 
-const url = new URL(process.env.DATABASE_URL ?? '');
-if (url.hostname !== '127.0.0.1' || url.pathname !== '/practice_catalogue') throw new Error('Use only the disposable loopback practice_catalogue database.');
+const url = URL.parse(process.env.DATABASE_URL ?? '');
+if (!url || url.hostname !== '127.0.0.1' || url.pathname !== '/practice_catalogue') throw new Error('Use only the disposable loopback practice_catalogue database.');
 const root = resolve(import.meta.dirname, '..');
 const storage = join(root, '.local/catalogue/candidate');
 const review = await readManifest(join(storage, 'reviewed.json'));

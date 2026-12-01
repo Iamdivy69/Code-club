@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
+import { isUniqueViolation } from '../../unique-violation.js';
 import { contestProblem, publishedPractice } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import type { PracticeOptions } from '../practice/routes.js';
@@ -64,6 +65,9 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     const { id } = await authenticate(request);
     const data = input.parse(request.body);
     const host = await db.user.findUniqueOrThrow({ where: { id }, select: { role: true, emailVerified: true } });
+    if (host.role === 'STUDENT' && data.kind === 'BATTLE' && !('durationMinutes' in data)) {
+      throw new AppError(400, 'BATTLE_LIMIT', 'Student battles must use a battle room with a bounded match length.');
+    }
     const studentLobby = 'durationMinutes' in data && host.role === 'STUDENT';
     if (studentLobby && (data.durationMinutes < 30 || data.durationMinutes > 240 || data.problemSlugs.length > 8)) {
       throw new AppError(400, 'BATTLE_LIMIT', 'Student battle rooms allow up to eight problems and a match length of 30 minutes to four hours.');
@@ -107,8 +111,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       try {
         return reply.code(201).send(await create(joinCode));
       } catch (error) {
-        const target = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' ? error.meta?.target : undefined;
-        if (!joinCode || !Array.isArray(target) || !target.includes('join_code')) throw error;
+        if (!joinCode || !isUniqueViolation(error, 'join_code')) throw error;
       }
     }
     throw new AppError(503, 'INVITE_UNAVAILABLE', 'Could not reserve an invite code. Try again.');
@@ -127,10 +130,12 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       if (existing) return { id, team: existing.team };
       const status = competitionPhase(item);
       const teamSize = item.battleMaxTeamSize;
-      if (teamSize !== null && status !== 'Lobby') throw new AppError(409, 'BATTLE_STARTED', 'The battle has already started.');
       if (status === 'Ended') throw new AppError(409, 'COMPETITION_CLOSED', 'This competition has ended.');
+      if (teamSize !== null && status !== 'Lobby') throw new AppError(409, 'BATTLE_STARTED', 'The battle has already started.');
       const players = await tx.practiceCompetitionPlayer.findMany({ where: { competitionId: id }, select: { displayName: true } });
-      const maxPlayers = teamSize !== null ? teamSize * 2 : item.kind === 'BATTLE' ? 40 : 500;
+      const battleCapacity = 40, contestCapacity = 500;
+      let maxPlayers = item.kind === 'BATTLE' ? battleCapacity : contestCapacity;
+      if (teamSize !== null) maxPlayers = teamSize * 2;
       if (players.length >= maxPlayers) throw new AppError(409, 'COMPETITION_FULL', 'This competition is full.');
       const profile = await tx.practiceProfile.findUnique({ where: { userId }, select: { handle: true, isPublic: true } });
       const names = new Set(players.map(({ displayName }) => displayName));
@@ -154,7 +159,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     if (!match) throw new AppError(404, 'NOT_FOUND', 'Competition not found.');
     return join(match.id, id, invite);
   });
-  app.post('/:id/join', async (request) => {
+  app.post('/:id/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request) => {
     const user = await authenticate(request);
     return join(ids.parse(request.params).id, user.id);
   });
@@ -187,7 +192,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       name: team === 0 ? 'Team Alpha' : 'Team Beta', points: solves.size * 100, solved: solves.size,
     }));
     const mine = new Set(member?.solves.map(({ problemId }) => problemId));
-    const teammateSolves = member?.team != null ? teamSolves[member.team] : undefined;
+    const teammateSolves = member && member.team !== null ? teamSolves[member.team] : undefined;
     const visibleProblems = host || (member && status !== 'Upcoming' && status !== 'Lobby')
       ? problems.map(({ problem: { id: problemId, practiceContract, ...problem } }) => ({
         ...problem, ...(practiceContract?.contestOnly && { contestOnly: true }),

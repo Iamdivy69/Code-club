@@ -99,7 +99,7 @@ export function AdminAnalytics() {
     </>}
     <section className="feature-card feature-form">
       <h2>Trends</h2>
-      <div className="inline-controls analytics-intervals" aria-label="Trend intervals">{Object.entries(buckets).map(([key, label]) =>
+      <div className="inline-controls analytics-intervals" role="group" aria-label="Trend intervals">{Object.entries(buckets).map(([key, label]) =>
         <button className="button" type="button" key={key} aria-pressed={bucket === key}
           onClick={() => setBucket(key as PracticeAnalyticsTrend['bucket'])}>{label}</button>)}</div>
       <Trends key={bucket} bucket={bucket} />

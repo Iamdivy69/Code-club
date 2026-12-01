@@ -15,11 +15,11 @@ export type MailDelivery = { site: URL; send(message: MailMessage): Promise<void
 
 export function smtpDelivery(input: NodeJS.ProcessEnv, requireHttps = false) {
   const result = smtpSettings.safeParse(input);
-  if (!result.success) throw new Error('Configure FRONTEND_URL and the DSA SMTP settings before enabling email.');
+  if (!result.success) throw new Error('Configure valid email settings: ' + [...new Set(result.error.issues.map(issue => issue.path.join('.')))].join(', ') + '.');
   const settings = result.data;
   const site = new URL(settings.FRONTEND_URL);
   const validProtocol = site.protocol === 'https:' || (!requireHttps && site.protocol === 'http:');
-  if (!validProtocol || site.username || site.password || site.hash || site.search) {
+  if (!validProtocol || site.username || site.password || site.hash || site.search || site.pathname !== '/') {
     throw new Error('Set FRONTEND_URL to the application URL.');
   }
 
@@ -34,7 +34,7 @@ export function smtpDelivery(input: NodeJS.ProcessEnv, requireHttps = false) {
     async verify() { await transporter.verify(); },
     async send(message: MailMessage) {
       const output = await transporter.sendMail({ ...message, from: settings.EMAIL_FROM, to: { address: message.to, name: '' } });
-      if (output.accepted.length !== 1 || output.rejected.length) throw new Error('SMTP did not confirm delivery.');
+      if (output.accepted.length !== 1 || output.rejected.length || ('pending' in output && Array.isArray(output.pending) && output.pending.length)) throw new Error('SMTP did not confirm delivery.');
     },
   };
 }

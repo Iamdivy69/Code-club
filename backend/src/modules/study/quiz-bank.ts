@@ -139,7 +139,9 @@ How do you test whether x is None using the usual identity check?|x is None|x = 
 };
 export const quizBank: readonly QuizQuestion[] = Object.entries(groups).flatMap(([topic, rows]) =>
   rows.trim().split('\n').map((line, index) => {
-    const [prompt, a, b, c, d, answer, explanation] = line.split('|');
+    const columns = line.split('|');
+    if (columns.length !== 7) throw new Error('Invalid quiz bank column count.');
+    const [prompt, a, b, c, d, answer, explanation] = columns;
     if (!prompt || !a || !b || !c || !d || !explanation || !/^[0-3]$/.test(answer ?? '')) throw new Error('Invalid quiz bank entry.');
     return { id: 'original-v1-' + topic.toLowerCase().replaceAll(' ', '-') + '-' + (index + 1), topic,
       prompt, choices: [a, b, c, d], answer: Number(answer), explanation };

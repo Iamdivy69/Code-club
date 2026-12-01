@@ -37,7 +37,7 @@ async function classify(db: Database, manifest: Manifest, candidate: Candidate):
         (review.target && (target.id !== review.target.id || target.slug !== review.target.slug))) {
       return conflict('Source identity or explicit DSA target changed.');
     }
-    if (found.sourceVersion === manifest.version && found.sourceDigest === sourceDigest && found.contentDigest === contentDigest) {
+    if (found.sourceDigest === sourceDigest && found.contentDigest === contentDigest) {
       return { status: 'unchanged', target, contentVersion: found.contract.contentVersion };
     }
     if (found.sourceVersion === manifest.version) return conflict('Changed content requires a new source version.');

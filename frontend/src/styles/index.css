@@ -182,7 +182,7 @@ h2 { font-size: 1.15rem; font-weight: 750; }
 .rail-link { color: var(--text-muted); background: transparent; border-color: transparent; }
 .rail-link:hover, .rail-link.active, .rail-link[aria-current='page'] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 9%, var(--surface-card)); border-color: var(--border-default); }
 textarea { width: 100%; min-height: 76px; border: 1px solid var(--border-strong); background: var(--surface-input); color: var(--text-primary); border-radius: 8px; padding: 10px 12px; }
-input[type='checkbox'], input[type='radio'] { min-height: 0; accent-color: var(--accent); }
+input[type='checkbox'], input[type='radio'] { min-height: 0; padding: 0; border-radius: 0; background: initial; accent-color: var(--accent); }
 .statement-pane { height: 100%; overflow: auto; }
 .statement-pane .statement { height: auto; overflow: visible; padding-bottom: 16px; }
 .solver-note { display: grid; padding: 8px clamp(18px, 3.4vw, 42px) clamp(18px, 3.4vw, 42px); gap: 8px; }
@@ -247,7 +247,7 @@ input[type='checkbox'], input[type='radio'] { min-height: 0; accent-color: var(-
 .notification-entry { padding-block: 14px; border-top: 1px solid var(--border-default); }
 .notification-entry .inline-controls { margin-top: 10px; }
 .notification-entry h3 { margin: 0; }
-.officer-application + .officer-application { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.officer-application + .officer-application { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-default); }
 .officer-proof { margin-block: 6px 14px; }
 .officer-proof summary { cursor: pointer; }
 .officer-proof-text { overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -343,3 +343,10 @@ label.check-label, .feature-form label.check-label { display: flex; align-items:
 .login-option { margin-top: 16px; }
 .feature-card article p, .feature-row p { overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 380px) { .rail .rail-link, .rail .icon-button { width: 32px; } .rail .brand { padding: 0; } .rail { padding-inline: 5px; gap: 3px; overflow-x: auto; scrollbar-width: none; } }
+
+@media print {
+  .rail, .shell-message { display: none !important; }
+  .app-shell { display: block; }
+  .catalogue { max-width: none; padding: 0; }
+  .shell-content, .feature-card, .muted, .back-link { color: #000; background: #fff; }
+}

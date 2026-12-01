@@ -13,12 +13,15 @@ type Grant = {
   id: string; plan: PracticeGrantPlanId; grantedAt: string; expiresAt: string | null;
   reason: string; revokedAt: string | null; revocationReason: string | null;
 };
-type Account = { userId: string; name: string; grants: Grant[] };
+type Account = { userId: string; name: string; grants: Grant[]; next: string | null };
 type Plan = PracticePlanCatalogue['plans'][number];
 
 function MembershipAdmin({ plans }: { plans: Plan[] }) {
   const [account, setAccount] = useState<Account>();
   const [email, setEmail] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState('');
+  const lookupVersion = useRef(0);
   const pending = useRef<{ details: string; key: string }>(null);
 
   function grantLabel(plan: PracticeGrantPlanId) {
@@ -26,11 +29,25 @@ function MembershipAdmin({ plans }: { plans: Plan[] }) {
   }
 
   async function load(address: string) {
+    const version = ++lookupVersion.current;
+    setPageError('');
     const response = await api.post<Account>(billing + '/admin/lookup', { email: address });
+    if (version !== lookupVersion.current) return;
     setAccount(response.data);
     setEmail(address);
   }
 
+  async function loadMore() {
+    if (!account?.next || loadingMore) return;
+    const version = lookupVersion.current;
+    setLoadingMore(true); setPageError('');
+    try {
+      const { data } = await api.post<Account>(billing + '/admin/lookup', { email, before: account.next });
+      if (version === lookupVersion.current) setAccount(current => current?.userId === data.userId
+        ? { ...data, grants: [...current.grants, ...data.grants.filter(grant => !current.grants.some(old => old.id === grant.id))] } : current);
+    } catch { if (version === lookupVersion.current) setPageError('Could not load older grants. Try again.'); }
+    finally { setLoadingMore(false); }
+  }
   return <section className="feature-grid" aria-label="Membership administration">
     <ActionForm submit="Find account" action={async (form) => {
       setAccount(undefined);
@@ -54,6 +71,8 @@ function MembershipAdmin({ plans }: { plans: Plan[] }) {
       </ActionForm>
       <section className="feature-card">
         <h2>Grant history</h2>
+        {account.next && <button type="button" className="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Loading grants...' : 'Load older grants'}</button>}
+        {pageError && <p className="error" role="alert">{pageError}</p>}
         {!account.grants.length && <p className="muted">This account has no grants.</p>}
         {account.grants.map((grant) => <article className="playlist" key={grant.id}>
           <strong>{grantLabel(grant.plan)}</strong>
@@ -91,7 +110,7 @@ export default function PracticePlans() {
     </header>
     {(catalogue.error || membership.error) && <p className="error" role="alert">{catalogue.error || membership.error}</p>}
     {current && <section className="feature-card">
-      <h2>{current.plan === 'ambassador_reward' ? 'Ambassador reward' : selected?.label ?? 'Free plan'}</h2>
+      <h2>{current.plan === 'ambassador_reward' ? 'Ambassador reward' : selected?.label ?? (current.plan === 'free' ? 'Free plan' : current.plan.replace(/_/g, ' '))}</h2>
       {current.expiresAt && <p>Access through {date.format(new Date(current.expiresAt))}.</p>}
       <p>{current.profilePdf.remaining === null ? 'Activity PDF downloads are unlimited.'
         : current.profilePdf.remaining === 0 ? 'You’ve used your free activity report this month.'

@@ -19,13 +19,13 @@ export function Catalogue() {
   const savedOnly = params.get('saved') === '1';
   const topic = params.get('topic') ?? '';
   const language = params.get('language') ?? '';
-  const availableLanguages = [...new Set(problems?.flatMap(problem => (problem as ProblemSummary & { languages?: string[] }).languages ?? []))].sort();
+  const availableLanguages = [...new Set(problems?.flatMap(problem => problem.languages ?? []))].sort();
   const topics = [...new Set(problems?.map((problem) => problem.topic))];
   const solved = problems?.filter((item) => item.status === 'SOLVED').length;
   const results = problems?.filter((item) => (
     (item.title + ' ' + item.topic).toLowerCase().includes(search.trim().toLowerCase()) &&
     (!difficulty || item.difficulty === difficulty) &&
-    (!state || item.status === state) && (!language || (item as ProblemSummary & { languages?: string[] }).languages?.includes(language)) && (!savedOnly || item.saved) && (!topic || item.topic === topic)
+    (!state || item.status === state) && (!language || item.languages?.some(value => value === language)) && (!savedOnly || item.saved) && (!topic || item.topic === topic)
   ));
 
   useEffect(() => {

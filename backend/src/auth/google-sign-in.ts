@@ -104,6 +104,9 @@ export function registerGoogleSignIn(app: FastifyInstance, options: Options) {
       const { sub, email, name, hd } = identity.data;
       const domain = email.slice(email.lastIndexOf('@') + 1);
       const trustedEmail = domain === 'gmail.com' || domain === hd?.toLowerCase();
+      // Hash outside the database transaction so subject locks do not cover CPU work.
+      const newAccountHash = !attempt.linkSessionId && options.allowSignup && (trustedEmail || options.sendVerification)
+        ? await bcrypt.hash(random(), 12) : undefined;
       const result = await db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'practice-google:' + sub}, 0))`;
         const linked = await tx.practiceGoogleIdentity.findUnique({ where: { subject: sub } });
@@ -121,7 +124,7 @@ export function registerGoogleSignIn(app: FastifyInstance, options: Options) {
           if (!options.allowSignup) return { status: 'signup-disabled' } as const;
           if (!trustedEmail && !options.sendVerification) return { status: 'verification-unavailable' } as const;
           // The account can choose a password later through the normal recovery flow.
-          const passwordHash = await bcrypt.hash(random(), 12);
+          const passwordHash = newAccountHash!;
           const user = await createStandaloneLearner(tx, {
             name: name?.trim().slice(0, 100) || email.slice(0, 100), email, passwordHash,
             referral: attempt.referral ?? undefined, verified: trustedEmail,

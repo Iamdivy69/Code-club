@@ -28,7 +28,7 @@ async function main() {
   const scan = await scanCatalogue(resolve(values.source), manifest);
   if (values.solutions && values.judge && manifest) {
     const url = URL.parse(values.judge);
-    if (!url || !validJudgeEndpoint(url.href, 'development') || url.hash || url.hostname === 'ce.judge0.com') {
+    if (!url || !validJudgeEndpoint(url.href, process.env.NODE_ENV ?? 'production') || url.hash || url.hostname === 'ce.judge0.com' || url.hostname.endsWith('.judge0.com') || url.hostname.endsWith('.rapidapi.com')) {
       throw new Error('Use a controlled Judge0 endpoint for reviewed private catalogue fixtures.');
     }
     const { manifest: solutions, readSolution } = await loadCatalogueSolutions(resolve(values.solutions));

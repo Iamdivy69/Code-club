@@ -22,7 +22,7 @@ function readiness(row: Counts) {
 export function reportPeriod(from?: string, to = dayKey()) {
   const end = new Date(+new Date(to + 'T00:00:00+05:30') + dayMs);
   const start = from ? new Date(from + 'T00:00:00+05:30') : new Date(+end - 30 * dayMs);
-  if (start >= end || +end - +start > 366 * dayMs) {
+  if (!Number.isFinite(+start) || !Number.isFinite(+end) || start >= end || +end - +start > 366 * dayMs) {
     throw new AppError(400, 'REPORT_PERIOD', 'Choose a date range of one to 366 days.');
   }
   return { start, end, from: from ?? new Date(+start + dayMs).toISOString().slice(0, 10), to };

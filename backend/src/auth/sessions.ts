@@ -29,16 +29,22 @@ function principal(user: Account | null, verificationRequired: boolean): Session
 
 const payload = z.object({ userId: z.uuid(), tokenType: z.enum(['access', 'refresh']), sessionId: z.uuid().optional() });
 
+export function tokenHash(token: string, config: Pick<Config, 'JWT_SECRET' | 'JWT_PRIVATE_KEY'>) {
+  const pepper = config.JWT_SECRET ?? (config.JWT_PRIVATE_KEY ? Buffer.from(config.JWT_PRIVATE_KEY, 'base64').toString() : undefined);
+  if (!pepper) throw new Error('JWT signing is not configured.');
+  return createHash('sha256').update(token + ':' + pepper).digest('hex');
+}
+
 export function makeSessions(db: PrismaClient, config: Config, verificationRequired = false) {
   const privateKey = config.JWT_PRIVATE_KEY ? Buffer.from(config.JWT_PRIVATE_KEY, 'base64').toString() : undefined;
   const publicKey = config.JWT_PUBLIC_KEY ? Buffer.from(config.JWT_PUBLIC_KEY, 'base64').toString() : undefined;
   const secret = config.JWT_SECRET;
   const signKey = privateKey ?? secret;
   const verifyKey = publicKey ?? secret;
-  const pepper = secret ?? publicKey;
+  const pepper = secret ?? privateKey;
   if (!signKey || !verifyKey || !pepper) throw new Error('JWT signing is not configured.');
   const algorithm = privateKey ? 'RS256' : 'HS256';
-  const hash = (token: string) => createHash('sha256').update(token + ':' + pepper).digest('hex');
+  const hash = (token: string) => tokenHash(token, config);
 
   function token(user: SessionUser, tokenType: 'access' | 'refresh', sessionId: string) {
     return jwt.sign({ userId: user.id, email: user.email, role: user.role, jti: randomUUID(), tokenType, sessionId }, signKey!, {

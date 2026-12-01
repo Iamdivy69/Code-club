@@ -1,3 +1,4 @@
+import { errorDiagnostic } from '../../diagnostics.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { notify } from '../notifications/service.js';
@@ -67,7 +68,8 @@ export async function sendAutomaticReminders(db: PrismaClient, now = new Date())
         result.handled++;
         result.reminded += reminded;
       }
-    } catch {
+    } catch (error) {
+      console.error('Assignment reminder failed.', { assignmentId: candidate.id, ...errorDiagnostic(error) });
       result.errors++;
     }
   }

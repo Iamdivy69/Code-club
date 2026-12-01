@@ -23,7 +23,7 @@ In the DSA V2 checkout, run `npm ci` and `npm run build --workspace frontend`. S
 
 ## Browser rehearsal
 
-Run the four [backend rehearsal phases](../backend/README.md#rehearsal-and-rollback) first. Keep the disposable database and fixture record. Build both installed checkouts, set the same local `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `PRACTICE_REHEARSAL_PASSWORD`, then run the browser check from CodeClub. The checker accepts a Playwright installation through `PLAYWRIGHT_MODULE` and a Chromium binary through `PLAYWRIGHT_EXECUTABLE`. It starts its own loopback preview and backend on ports 3012 and 5012 by default.
+Run the four [backend rehearsal phases](../backend/README.md#rehearsal-and-rollback) first. Keep the disposable database and fixture record. Build both installed checkouts, set `PRACTICE_BILLING_ENABLED=true` and the same local `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, and `PRACTICE_REHEARSAL_PASSWORD`, then run the browser check from CodeClub. The checker accepts a Playwright installation through `PLAYWRIGHT_MODULE` and a Chromium binary through `PLAYWRIGHT_EXECUTABLE`. It starts its own loopback preview and backend on ports 3012 and 5012 by default.
 
 ```powershell
 node integration/frontend/verify-browser.mjs 'D:/path/to/dsa-v2' 'D:/path/to/dsa-backend' 'D:/path/to/fixture.json' 'D:/path/to/browser-artifacts'
