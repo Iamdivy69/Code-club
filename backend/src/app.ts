@@ -164,6 +164,14 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
         throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
       }
     };
+    // Refresh runs on every app load, so it gets its own, much higher per-IP ceiling.
+    const refreshIpHits = fixedWindow(limiterRedis, 1200, 60_000);
+    const limitRefreshIp = async (request: FastifyRequest) => {
+      if (config.NODE_ENV === 'test') return;
+      if (!(await refreshIpHits('refresh-ipcap:' + request.ip))) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
+      }
+    };
     routes.get('/api/practice/health', async () => {
       await db.$queryRaw`SELECT 1`;
       return {
@@ -210,7 +218,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       return { user, accessToken };
     });
     routes.get('/api/auth/me', async (request) => ({ user: await auth.authenticate(request) }));
-    routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: byRefreshCookie } }, preHandler: limitAuthIp }, async (request, reply) => {
+    routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: byRefreshCookie } }, preHandler: limitRefreshIp }, async (request, reply) => {
       const { user, accessToken, refreshToken } = await auth.refresh(request.cookies[cookieName]);
       setSessionCookie(reply, refreshToken);
       return { user, accessToken };

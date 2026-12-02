@@ -95,6 +95,18 @@ describe.skipIf(!connection)('rate limits', () => {
     expect((await send(301)).statusCode).toBe(429);
   }, 120_000);
 
+  it('refresh does not count against the shared auth ceiling', async () => {
+    const remoteAddress = '127.1.2.1';
+    const refresh = (cookie: string) => app.inject({ method: 'POST', url: '/api/auth/refresh', remoteAddress,
+      cookies: { refreshToken: cookie } });
+    for (let index = 0; index < 350; index++) {
+      expect((await refresh(randomUUID() + randomUUID())).statusCode, 'refresh ' + index).not.toBe(429);
+    }
+    const login = await app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress,
+      payload: { email: 'refresh-ceiling-' + randomUUID() + '@x.test', password } });
+    expect(login.statusCode).toBe(401);
+  }, 120_000);
+
   it('counts judge runs per signed-in user, so two learners behind one IP do not share the cap', async () => {
     const remoteAddress = '127.0.0.62';
     for (const label of ['one', 'two']) {
