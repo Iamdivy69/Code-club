@@ -2,11 +2,60 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-02T08:32:41.671Z",
+  "generatedAt": "2026-12-02T09:44:24.933Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": true,
-  "checkedPairs": 52,
+  "checkedPairs": 58,
   "entries": [
+    {
+      "slug": "3sum-closest",
+      "status": "passed",
+      "contentDigest": "4dcb254ce372bccc896640ef391ed27c84a95a8f0ccb8431d14ac8342591a22d",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        }
+      ]
+    },
     {
       "slug": "all-paths-source-to-target",
       "status": "passed",
@@ -435,7 +484,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-02T08:32:41.671Z",
+  "updatedAt": "2026-12-02T09:44:24.933Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -450,6 +499,13 @@
         "random-pick-with-weight",
         "sort-colors",
         "two-sum"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-02T09:44:24.933Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "3sum-closest"
       ]
     }
   ]
