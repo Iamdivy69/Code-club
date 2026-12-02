@@ -2,15 +2,246 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-02T09:44:24.933Z",
+  "generatedAt": "2026-12-02T10:23:16.016Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
-  "passed": true,
-  "checkedPairs": 58,
+  "passed": false,
+  "checkedPairs": 111,
   "entries": [
     {
       "slug": "3sum-closest",
       "status": "passed",
       "contentDigest": "4dcb254ce372bccc896640ef391ed27c84a95a8f0ccb8431d14ac8342591a22d",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "3sum-smaller",
+      "status": "passed",
+      "contentDigest": "8f81aaef60b61e3fec1d8b80ee5916acf3338bbe01da8740cbef555d256a3f42",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "4sum-ii",
+      "status": "passed",
+      "contentDigest": "1a651dd2f3c7bb2e778379f6b2610b315d56157de3d8b2ec5259a41d59d1855f",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        }
+      ]
+    },
+    {
+      "slug": "accounts-merge",
+      "status": "passed",
+      "contentDigest": "7f398dcadc51fb970fe4076e94d7ab8cd193c16f804cbf923569323a925af472",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "add-two-numbers",
+      "status": "passed",
+      "contentDigest": "9ef97cb65fa98bca6b53c11977759818de69020d54e404e64764a0c16ac48099",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        }
+      ]
+    },
+    {
+      "slug": "alien-dictionary",
+      "status": "passed",
+      "contentDigest": "367aeb81b2db87c1f861dd0f37d35b586e4dc3b4c406c1cf899aad9a921b0a70",
       "languages": [
         {
           "language": "javascript",
@@ -95,6 +326,203 @@
           "acceptedCases": 4,
           "rejectedCases": 4,
           "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "asteroid-collision",
+      "status": "passed",
+      "contentDigest": "678ea6e8c0e086b63e5bfc465b8ffbe17c784ac471303c346771d6d70a20453d",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "basic-calculator-ii",
+      "status": "passed",
+      "contentDigest": "69e42fefb6b9f20adc52ddb958769949baccadc634d85b7b3474fed718728f79",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "best-time-to-buy-and-sell-stock",
+      "status": "passed",
+      "contentDigest": "08cffc95e5e8705819be4bcbff573dc4ee44e068e2bdb3fcee4795557bdc0823",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        }
+      ]
+    },
+    {
+      "slug": "best-time-to-buy-sell-stock-iii",
+      "status": "failed",
+      "contentDigest": "93501d0ac36c3fe378c5b6acd7f7c47b8936360b0a3cafd192372be83c97d639",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
         }
       ]
     },
@@ -484,7 +912,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-02T09:44:24.933Z",
+  "updatedAt": "2026-12-02T10:23:16.016Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -506,6 +934,29 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "3sum-closest"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-02T10:14:52.087Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "3sum-smaller",
+        "4sum-ii",
+        "accounts-merge",
+        "add-two-numbers",
+        "alien-dictionary",
+        "all-paths-source-to-target",
+        "asteroid-collision",
+        "basic-calculator-ii",
+        "best-time-to-buy-and-sell-stock",
+        "best-time-to-buy-sell-stock-iii"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-02T10:23:16.016Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "accounts-merge"
       ]
     }
   ]
