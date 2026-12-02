@@ -505,8 +505,15 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       title: 'Practice match', kind: 'BATTLE', isPrivate: true, startsAt: new Date(Date.now() - 1000).toISOString(),
       endsAt: new Date(Date.now() + 60000).toISOString(), problemSlugs: ['count-above'],
     } });
-    expect(created.statusCode).toBe(201);
-    const { id, joinCode } = created.json();
+    // Students may not schedule a battle outside a bounded battle room, even a private one.
+    expect(created.statusCode).toBe(400);
+    expect(created.json().error).toBe('BATTLE_LIMIT');
+    const contest = await app.inject({ method: 'POST', url: '/api/practice/competitions', headers, payload: {
+      title: 'Practice match', kind: 'CONTEST', isPrivate: true, startsAt: new Date(Date.now() - 1000).toISOString(),
+      endsAt: new Date(Date.now() + 60000).toISOString(), problemSlugs: ['count-above'],
+    } });
+    expect(contest.statusCode).toBe(201);
+    const { id, joinCode } = contest.json();
     const eventUrl = '/api/practice/competitions/' + id;
     expect((await app.inject({ url: eventUrl, headers: guest })).statusCode).toBe(404);
     const submit = () => app.inject({ method: 'POST', url: '/api/practice/judge/submit', headers, payload: {
@@ -519,7 +526,7 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect((await submit()).json().submission.verdict).toBe('Accepted');
     const board = await app.inject({ url: eventUrl, headers });
     expect(board.json().rows.map((row: { points: number }) => row.points)).toEqual([100, 0]);
-    expect(board.json().teams.map((row: { points: number }) => row.points)).toEqual([100, 0]);
+    expect(board.json().teams).toEqual([]);
     expect((await app.inject({ url: eventUrl, headers: guest })).json().joinCode).toBeNull();
   });
 
