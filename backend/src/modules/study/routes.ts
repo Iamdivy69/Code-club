@@ -217,7 +217,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   app.get('/public-profile/:handle', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const found = await db.practiceProfile.findFirst({
-      where: { handle: z.object({ handle }).parse(request.params).handle, isPublic: true, user: { deletedAt: null, isActive: true, approvalStatus: 'APPROVED' } },
+      where: { handle: z.object({ handle }).parse(request.params).handle, isPublic: true, user: { deletedAt: null, isActive: true, approvalStatus: 'APPROVED', practiceAccountRestriction: null } },
       select: { handle: true, bio: true, proof: { select: { id: true } }, user: { select: {
         approvalStatus: true, practiceAccountRestriction: { select: { userId: true } },
         practiceExternalStats: { select: externalStatsFields },

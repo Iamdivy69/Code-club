@@ -94,7 +94,8 @@ describe.skipIf(!connection)('external practice stats with PostgreSQL', () => {
       expect((await updateProfile(true, true)).statusCode).toBe(200);
       expect((await search()).json().candidates).toMatchObject([{ handle: learner.handle, solved: 0, xp: 0, leetcode: { total: 287, source: 'manual' } }]);
       await db.practiceAccountRestriction.create({ data: { userId: learner.id } });
-      expect((await app.inject(publicUrl)).json().leetcode).toBeNull();
+      // A suspended learner's public profile is hidden entirely.
+      expect((await app.inject(publicUrl)).statusCode).toBe(404);
       expect((await search()).json().candidates[0].leetcode).toBeNull();
       await db.practiceAccountRestriction.delete({ where: { userId: learner.id } });
       expect((await updateProfile(false, true)).statusCode).toBe(200);
