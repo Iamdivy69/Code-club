@@ -36,11 +36,13 @@ the mismatch instead of guessing.
 | Topic | Decision |
 | --- | --- |
 | Pilot size | One institution, 50–150 students, 2–5 teachers, 4–6 weeks |
-| Executable problems | 17 originals plus 30–50 verified imported problems. The other imported problems stay read-only. |
-| Pilot languages for imported problems | Python, Java, C++ (originals keep all 6) |
+| Executable problems | 17 originals plus all 250 imported problems (owner decision, 3 Dec 2026; replaces the earlier 30–50 subset). Each import is executable only for the languages its digest-bound release entry lists. |
+| Pilot languages for imported problems | All 6: JavaScript, TypeScript, Python, Java, C++, C (owner decision, 3 Dec 2026) |
 | Judge | **Pilot: self-hosted Codebox** (Judge0-compatible, owner's decision 2026-12-02) on its own VM; see H04-CB. All 52 fixture pairs passed on Codebox on 2026-12-02. Codebox has no licence, so get written permission from its author before real users rely on it. **Fallback: Judge0 CE 1.13.1** (MIT licence, H04); the app needs no code change to switch, only `JUDGE0_API_URL` and `JUDGE0_API_KEY`. |
 | Hosting | App VM (4 vCPU / 8 GB, Ubuntu 24.04) and judge VM (8 vCPU / 16 GB; Ubuntu 24.04 for Codebox, which uses cgroup v2, or **Ubuntu 22.04** for the Judge0 fallback), both on the same private network |
 | Off for the pilot | Billing, AI hints and coaching, weekly review, LeetCode sync, recruiter access, public signup (students join through teacher rosters or cohort codes) |
+
+On 3 December 2026, a full release re-judge against local Codebox passed all 250 imported problems and 1,488 of 1,488 language pairs (`integration/catalogue/release-runtime-summary.json`), after the owner-approved test corrections. With the resulting allowlist the local API lists all 267 problems as executable (17 originals and 250 imports). Production releases the same 250 imports in all six languages (`deploy/CATALOGUE-RELEASE.md`).
 
 ---
 
@@ -875,7 +877,7 @@ For each failure, record the slug, language, verdict, and the first failing case
 
 ### C02 · Choose the pilot problem set
 
-**Who:** HUMAN with the teachers. Pick 30–50 imported slugs that cover the course topics: arrays, strings, hashing, two pointers, sliding window, stacks and queues, linked lists, binary search, trees, graphs, DP. Prefer slugs already among the 52 prepared. Skip `two-sum` and `min-stack` until their case repairs are reviewed (see `integration/catalogue/PREPARATION.md`). Write the list to `.local/catalogue/pilot-slugs.txt`, one slug per line.
+**Superseded on 3 Dec 2026:** the owner released all 250 imports in all six languages, so no subset is picked; the allowlist comes from the full release summary (see `deploy/CATALOGUE-RELEASE.md`). Original card, kept for reference: **Who:** HUMAN with the teachers. Pick 30–50 imported slugs that cover the course topics: arrays, strings, hashing, two pointers, sliding window, stacks and queues, linked lists, binary search, trees, graphs, DP. Prefer slugs already among the 52 prepared. Skip `two-sum` and `min-stack` until their case repairs are reviewed (see `integration/catalogue/PREPARATION.md`). Write the list to `.local/catalogue/pilot-slugs.txt`, one slug per line.
 
 ### C03 · Write the missing solutions, one problem per model session
 
@@ -946,12 +948,15 @@ Done when the summary shows `<slug>` passing for every pilot language.
 
 ## Part 10 · Go/no-go checklist for pilot day
 
+- [x] Local catalogue contains all 17 originals and 250 imports. The smoke verified the pending-execution guard and ran four problems in Python, Java, C++, and C.
 - [ ] T01–T17 merged; CI green on the release tag
 - [ ] HTTPS with HSTS on `app.<domain>`; DB, Redis and the judge are closed to the internet (V07)
 - [ ] `NODE_ENV=production`, RSA keys, all secrets fresh and stored in a password manager; `.env` is mode 600
 - [ ] No demo seed data in production; first admin created with `admin:create`
+- [ ] Verify with public signup disabled that staff can provision teachers and students, then enroll students through a teacher roster or cohort code. The local account admin currently supports account search and suspension or restoration. The teacher roster enrolls existing students or reserves invitation seats. Confirm the approved account creation flow before the pilot.
 - [ ] Private judge passes V01 and V02
 - [ ] Every executable imported problem is in `released-catalogue.json` with a passing release summary (C04)
+- [ ] Follow the [production catalogue release runbook](deploy/CATALOGUE-RELEASE.md) and verify the 250 imported problems alongside the 17 originals.
 - [ ] Load test passed (V05), and failure drills passed (V06)
 - [ ] Nightly off-site backup ran; restore test passed this week
 - [ ] Health and backup alerts arrive on your phone (test one by stopping the api on staging)
