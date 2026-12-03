@@ -2,7 +2,7 @@ import type { PracticeVerdict } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import type { Execute, Execution } from './judge.js';
 import type { PracticeLanguage } from './contracts.js';
-import { buildDriver, type Suite } from './drivers.js';
+import { buildProgram, type Suite } from './drivers.js';
 import { checkWeightedOutput, weightedPlan } from './weighted-sampling.js';
 
 export type TestCase = { position: number; hidden: boolean; inputJson: string; expectedOutputJson: string };
@@ -34,8 +34,8 @@ export function executionVerdict(execution: Execution): PracticeVerdict {
     : execution.status !== 3 ? 'RUNTIME_ERROR' : 'ACCEPTED';
 }
 
-export async function evaluateSource(execute: Execute, suite: Suite, test: TestCase, source: string, language: PracticeLanguage): Promise<CaseEvaluation> {
-  const execution = await execute(source, language);
+export async function evaluateSource(execute: Execute, suite: Suite, test: TestCase, source: string, language: PracticeLanguage, stdin = ''): Promise<CaseEvaluation> {
+  const execution = await execute(source, language, stdin);
   let verdict = executionVerdict(execution);
   if (verdict === 'ACCEPTED') {
     const sample = weightedPlan(suite.designContract, test.inputJson, test.expectedOutputJson);
@@ -49,7 +49,8 @@ export async function evaluateSource(execute: Execute, suite: Suite, test: TestC
 }
 
 export function evaluate(execute: Execute, suite: Suite, test: TestCase, code: string, language: PracticeLanguage = 'javascript') {
-  return evaluateSource(execute, suite, test, buildDriver(language, suite, test.inputJson, code, test.expectedOutputJson), language);
+  const { source, stdin } = buildProgram(language, suite, test.inputJson, code, test.expectedOutputJson);
+  return evaluateSource(execute, suite, test, source, language, stdin);
 }
 
 export const verdictLabel = {

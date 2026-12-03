@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T12:37:02.734Z",
+  "generatedAt": "2026-12-03T12:42:55.209Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 1488,
@@ -11385,32 +11385,50 @@
     },
     {
       "slug": "two-sum-count-pairs",
-      "status": "failed",
+      "status": "passed",
       "contentDigest": "03c6c0edc574c887f2d67e4b1ad83d08470c98ba161d3e342302fd912160028e",
       "languages": [
         {
           "language": "javascript",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "typescript",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "python",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "java",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "cpp",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "c",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         }
       ]
     },
@@ -12150,7 +12168,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T12:37:02.734Z",
+  "updatedAt": "2026-12-03T12:42:55.209Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -12800,6 +12818,27 @@
         "queue-reconstruction-by-height",
         "ransom-note",
         "single-number-iii"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T12:41:39.742Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "two-sum-count-pairs"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T12:42:18.143Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "two-sum-count-pairs"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T12:42:55.209Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "two-sum-count-pairs"
       ]
     }
   ]

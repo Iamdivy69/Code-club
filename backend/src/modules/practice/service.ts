@@ -8,7 +8,7 @@ import { openCompetitions } from '../competition/lifecycle.js';
 import { editorialAccess } from '../billing/policy.js';
 import type { PracticeLanguage, ProblemDetail, RunResult, SubmitResult } from './contracts.js';
 import { evaluate, evaluateSource, publicDiagnostic, type CaseEvaluation, type TestCase } from './evaluation.js';
-import { buildDriver } from './drivers.js';
+import { buildProgram } from './drivers.js';
 import { isWeightedTest } from './weighted-sampling.js';
 import type { Execute } from './judge.js';
 import { languageKey, languages, startersSchema } from './languages.js';
@@ -98,7 +98,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         throw new AppError(503, 'SUITE_UNAVAILABLE', 'Visible tests are temporarily unavailable for this problem.');
       }
       const prepared = cases.map((test) => {
-        try { return { test, source: buildDriver(input.language, contract, test.inputJson, input.code, test.expectedOutputJson) }; }
+        try { return { test, program: buildProgram(input.language, contract, test.inputJson, input.code, test.expectedOutputJson) }; }
         catch (error) {
           if (input.testcases && error instanceof AppError && error.code === 'SUITE_INVALID') {
             throw new AppError(400, 'INVALID_TEST_CASE', 'Custom test ' + (test.position + 1) + ' does not match this problem’s input format.');
@@ -107,8 +107,8 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         }
       });
       const results: RunResult['results'] = [];
-      for (const { test, source } of prepared) {
-        const item = await evaluateSource(execute, contract, test, source, input.language);
+      for (const { test, program } of prepared) {
+        const item = await evaluateSource(execute, contract, test, program.source, input.language, program.stdin);
         if (item.verdict === 'COMPILATION_ERROR') return { results, compileFailed: true, error: publicDiagnostic(item) };
         results.push({
           ...publicCase(test, contract.designContract), actual: (item.publicOutput ?? item.execution.stdout).trim().slice(0, 2000), passed: item.verdict === 'ACCEPTED',

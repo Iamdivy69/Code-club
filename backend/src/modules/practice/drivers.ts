@@ -159,7 +159,53 @@ function literal(language: 'java' | 'cpp', type: ValueType, value: Value): strin
 
 const findTreeNode = { java: 'PracticeTree.find', cpp: 'practice_nodes::find', c: '_practice_tree_find' } as const;
 
-function nativeArguments(language: NativeLanguage, args: Argument[], prefix: string) {
+/**
+ * Large inputs travel on stdin instead of inside the program, so a generated program stays within the
+ * judge's source-size limit (Codebox accepts at most 65,536 base64 characters). Native drivers spill
+ * int[] arguments longer than this; dynamic drivers spill the whole argument list past spillChars.
+ */
+export const spillItems = 1000;
+export const spillChars = 8000;
+
+const nativeInput = {
+  java: `
+class PracticeInput {
+  static final java.io.InputStream in = new java.io.BufferedInputStream(System.in, 1 << 16);
+  static int next() {
+    try {
+      int b = in.read();
+      while (b != '-' && (b < '0' || b > '9')) { if (b < 0) return 0; b = in.read(); }
+      boolean negative = b == '-';
+      if (negative) b = in.read();
+      int value = 0;
+      while (b >= '0' && b <= '9') { value = value * 10 + (b - '0'); b = in.read(); }
+      return negative ? -value : value;
+    } catch (java.io.IOException error) { throw new RuntimeException(error); }
+  }
+  static int[] ints() { int n = next(); int[] values = new int[n]; for (int i = 0; i < n; i++) values[i] = next(); return values; }
+}
+`,
+  cpp: `
+namespace practice_input {
+inline std::vector<int> ints() { int n = 0; if (!(std::cin >> n)) n = 0; std::vector<int> values(n); for (int& value : values) std::cin >> value; return values; }
+}
+`,
+  c: `
+static int* _practice_read_ints(void) {
+    int n = 0;
+    if (scanf("%d", &n) != 1 || n < 0) n = 0;
+    int* values = (int*)malloc(sizeof(int) * (n > 0 ? n : 1));
+    for (int i = 0; i < n; i++) if (scanf("%d", &values[i]) != 1) values[i] = 0;
+    return values;
+}
+`,
+} as const;
+
+function spillInts(input: string[], values: number[]) {
+  input.push(values.length + '\n' + values.join(' '));
+}
+
+function nativeArguments(language: NativeLanguage, args: Argument[], prefix: string, input?: string[]) {
   const declarations: string[] = [];
   const names = args.map((_, i) => prefix + i);
   const references: string[] = [];
@@ -168,6 +214,16 @@ function nativeArguments(language: NativeLanguage, args: Argument[], prefix: str
     if (treeRoot !== undefined) {
       references.push((language === 'java' ? 'TreeNode ' : 'TreeNode* ') + name + ' = ' +
         findTreeNode[language] + '(' + names[treeRoot] + ', ' + JSON.stringify(value) + ');');
+      return [name];
+    }
+    if (input && type === 'int[]' && (value as number[]).length > spillItems) {
+      spillInts(input, value as number[]);
+      if (language === 'c') {
+        declarations.push('int* ' + name + ' = _practice_read_ints();');
+        return [name, String((value as number[]).length)];
+      }
+      declarations.push((language === 'java' ? 'int[] ' : 'std::vector<int> ') + name + ' = ' +
+        (language === 'java' ? 'PracticeInput.ints();' : 'practice_input::ints();'));
       return [name];
     }
     if (language === 'java' || language === 'cpp') {
@@ -352,20 +408,31 @@ function dynamicInput(language: DynamicLanguage, type: ValueType | undefined, li
   return type && isNodeType(type) ? dynamicHelper(type) + '(' + literal + ')' : literal;
 }
 
-function dynamicFunction(language: DynamicLanguage, code: string, fn: string, args: Value[], signature?: NativeSignature, typed: Argument[] = [], boundary?: number) {
+function dynamicFunction(language: DynamicLanguage, code: string, fn: string, args: Value[], signature?: NativeSignature, typed: Argument[] = [], boundary?: number, input: string[] = []) {
   const output = signature?.outputArgument;
   const returns = output === undefined ? signature?.returns : typed[output]!.type;
   const nodes = nodeTypes([...(signature?.args ?? []), returns ?? '']);
   const python = language === 'python';
+  const encoded = JSON.stringify(args);
+  const spilled = encoded.length > spillChars;
+  if (spilled) input.push(encoded);
+  // eval('require') reaches CommonJS require from TypeScript without @types/node.
+  const readArgs = 'JSON.parse(eval(\'require\')(\'fs\').readFileSync(0, \'utf8\'))';
   if (!python && !nodes.size && output === undefined && !signature?.fixture) {
+    if (spilled) {
+      // Indexed arguments, not a spread: TypeScript rejects spreading an untyped array into fixed parameters.
+      return code + '\n;{\nconst _practice_args = ' + readArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
+        args.map((_, i) => '_practice_args[' + i + ']').join(', ') + ')));\n}\n';
+    }
     return code + '\n;console.log(JSON.stringify(' + fn + '(' + args.map((value) => JSON.stringify(value)).join(', ') + ')));\n';
   }
   const lines: string[] = [];
   const references: string[] = [];
-  if (python) lines.push('_practice_args = _practice_json.loads(' + JSON.stringify(JSON.stringify(args)) + ')');
+  if (python) lines.push('_practice_args = _practice_json.loads(' + (spilled ? '__import__(\'sys\').stdin.read()' : JSON.stringify(encoded)) + ')');
+  else if (spilled) lines.push('const _practice_args = ' + readArgs + ';');
   const names = args.map((_, i) => '_practice_arg_' + i);
   args.forEach((value, i) => {
-    const literal = python ? '_practice_args[' + i + ']' : JSON.stringify(value);
+    const literal = python || spilled ? '_practice_args[' + i + ']' : JSON.stringify(value);
     const argument = typed[i];
     const root = argument?.treeRoot;
     const valueSource = root !== undefined ? '_practice_tree_find(' + names[root] + ', ' + literal + ')' + (language === 'typescript' ? '!' : '')
@@ -435,9 +502,9 @@ class PracticeLists {
   static List<Double> of(double[] a) { List<Double> r = new ArrayList<>(); for (double v : a) r.add(v); return r; }
 }`;
 
-function nativeFunction(language: NativeLanguage, code: string, fn: string, args: Argument[], signature: NativeSignature, boundary?: number) {
+function nativeFunction(language: NativeLanguage, code: string, fn: string, args: Argument[], signature: NativeSignature, boundary?: number, input: string[] = []) {
   const { returns, outputArgument: output, treeCodec, treeResult } = signature;
-  const { declarations, pass, names } = nativeArguments(language, args, '_practice_arg_');
+  const { declarations, pass, names } = nativeArguments(language, args, '_practice_arg_', input);
   const className = treeCodec?.className ?? 'Solution';
   if (language === 'java') declarations.push(className + ' solution = new ' + className + '();');
   if (language === 'cpp') declarations.push(className + ' solution;');
@@ -478,7 +545,7 @@ function nativeFunction(language: NativeLanguage, code: string, fn: string, args
     declarations.push(...cArrayReturn(resultType, fn, pass, '_practice_result'));
   } else declarations.push(nativeEmit(language, resultType, call));
   return nativeProgram(language, code, className, declarations, nodeTypes([...args.map(({ type }) => type), resultType]),
-    (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + listHelpers);
+    (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + listHelpers + (input.length ? nativeInput[language] : ''));
 }
 
 function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null) {
@@ -567,7 +634,20 @@ function nativeDesign(language: NativeLanguage, code: string, design: z.infer<ty
   return nativeProgram(language, code, className, body, used);
 }
 
+export type Program = { source: string; stdin: string };
+
+/** Builds the program for one test; large inputs go to stdin (see spillItems). */
+export function buildProgram(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson?: string): Program {
+  const input: string[] = [];
+  const source = driverSource(language, suite, inputJson, code, expectedOutputJson, input);
+  return { source, stdin: input.length ? input.join('\n') + '\n' : '' };
+}
+
 export function buildDriver(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson?: string): string {
+  return buildProgram(language, suite, inputJson, code, expectedOutputJson).source;
+}
+
+function driverSource(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson: string | undefined, input: string[]): string {
   let raw: unknown;
   try { raw = JSON.parse(inputJson); } catch { throw new AppError(503, 'SUITE_INVALID', 'The stored test input is invalid.'); }
   const parsed = inputs.safeParse(raw);
@@ -607,9 +687,9 @@ export function buildDriver(language: PracticeLanguage, suite: Suite, inputJson:
       const types: ValueType[] = contract.fixture === 'sharedListTail' ? ['ListNode', 'ListNode', 'ListNode'] : contract.args;
       typed = typedArguments(types.slice(0, prepared.inputs.length), prepared.inputs as Value[]);
     }
-    if (native) return nativeFunction(language, code, suite.functionName, typed, contract, boundary);
-    return dynamicFunction(language, code, suite.functionName, typed.map(({ value }) => value), contract, typed, boundary);
+    if (native) return nativeFunction(language, code, suite.functionName, typed, contract, boundary, input);
+    return dynamicFunction(language, code, suite.functionName, typed.map(({ value }) => value), contract, typed, boundary, input);
   }
   if (native) invalid();
-  return dynamicFunction(language, code, suite.functionName, args);
+  return dynamicFunction(language, code, suite.functionName, args, undefined, [], undefined, input);
 }

@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { buildDriver, type Suite } from '../src/modules/practice/drivers.js';
+import { buildDriver, buildProgram, spillChars, spillItems, type Suite } from '../src/modules/practice/drivers.js';
 import { fixtureEdgeCases, specialDrivers } from './special-driver-fixtures.js';
 import { checkWeightedOutput, weightedSampleCount } from '../src/modules/practice/weighted-sampling.js';
 
@@ -108,5 +108,42 @@ describe('special grader inputs', () => {
       expect(() => buildDriver('javascript', suite, JSON.stringify(input), code.javascript))
         .toThrow(expect.objectContaining({ code: 'SUITE_INVALID' }));
     }
+  });
+});
+
+describe('large inputs on stdin', () => {
+  const suite: Suite = {
+    functionName: 'countPairs', parameterOrder: ['nums', 'target'], comparisonMode: 'EXACT',
+    nativeSignature: { args: ['int[]', 'int'], returns: 'int' },
+  };
+  const nums = Array.from({ length: Math.max(spillItems + 1, spillChars / 2) }, (_, i) => i - 500);
+  const input = JSON.stringify({ nums, target: 7 });
+  const newline = String.fromCharCode(10);
+
+  it('moves a long int[] to stdin in native drivers and keeps small inputs inline', () => {
+    for (const language of ['java', 'cpp', 'c'] as const) {
+      const program = buildProgram(language, suite, input, 'int countPairs() { return 0; }');
+      expect(program.stdin).toBe(nums.length + newline + nums.join(' ') + newline);
+      expect(program.source.length).toBeLessThan(10_000);
+    }
+    const small = buildProgram('java', suite, JSON.stringify({ nums: [1, 2], target: 3 }), 'class Solution {}');
+    expect(small.stdin).toBe('');
+    expect(small.source).toContain('new int[]{1, 2}');
+    expect(small.source).not.toContain('class PracticeInput');
+  });
+
+  it('reads the whole argument list from stdin in dynamic drivers past the threshold', () => {
+    const program = buildProgram('javascript', suite, input, 'function countPairs(nums, target) { return nums.length + target; }');
+    expect(program.stdin).toBe(JSON.stringify([nums, 7]) + newline);
+    let stdout: string | undefined;
+    runInNewContext(program.source, {
+      JSON,
+      console: { log: (value: string) => { stdout = value; } },
+      eval: () => () => ({ readFileSync: () => program.stdin }),
+    }, { timeout: 1_000 });
+    expect(JSON.parse(stdout!)).toBe(nums.length + 7);
+    const python = buildProgram('python', suite, input, ['class Solution:', '    def countPairs(self, nums, target): return 0'].join(newline));
+    expect(python.source).toContain("__import__('sys').stdin.read()");
+    expect(buildDriver('python', suite, JSON.stringify({ nums: [1], target: 1 }), 'x = 1')).not.toContain('stdin');
   });
 });
