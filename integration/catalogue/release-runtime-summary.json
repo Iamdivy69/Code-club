@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T19:47:10.069Z",
+  "generatedAt": "2026-12-03T20:28:25.896Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
@@ -3895,42 +3895,42 @@
     {
       "slug": "intersection-of-two-linked-lists",
       "status": "passed",
-      "contentDigest": "b4c4630636bec88e04a7d1041a7f95ee2cc2701f5bafc4fc79d3a84f2fec975a",
+      "contentDigest": "89dae9a3eaa19b8b360b8baa215c22ba52afa426cfa2d5f51a41cfbbbe8071bb",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 1,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 2,
+          "totalCases": 4
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 1,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 2,
+          "totalCases": 4
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 1,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 2,
+          "totalCases": 4
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 1,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 2,
+          "totalCases": 4
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 1,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 2,
+          "totalCases": 4
         }
       ]
     },
@@ -4035,343 +4035,343 @@
     {
       "slug": "ipo",
       "status": "passed",
-      "contentDigest": "815792aa93bd4fa6ad53c5229a189d135f49ee7d3c7a41bad43c2548d3139047",
+      "contentDigest": "4ec197167432a9c56df2a1876cabead67b1f311d93496533c7ba796ff5cd0bb7",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "is-palindrome",
       "status": "passed",
-      "contentDigest": "d1bb3dd8489a05d147284daab8760f549099c1aa88c00ba35cd098a1909919ae",
+      "contentDigest": "3468e50d38a8ea1fd48ad784f3de093a94333bd5fce780ed4d128e9409e4a7e3",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "isomorphic-strings",
       "status": "passed",
-      "contentDigest": "280e3758f416e028d8d2a592f0fba35dd7280390a7f02052805ec151ef362137",
+      "contentDigest": "35a00313c427e8bd89fb5683a18c7c880c3bcff975b3995a80cde6dc0446f4fb",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "jump-game",
       "status": "passed",
-      "contentDigest": "0d342167d6f5380e011f171cb7e5c3bcf395f1a356f99a896e50521ed3a8b1ce",
+      "contentDigest": "93b85380389fea4daf49506795a9691272dee4b79ac8abfb9f4e4d2e008e8545",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "jump-game-ii",
       "status": "passed",
-      "contentDigest": "02d7ae0d460ef3100e8e0d449a018d2de663e76bae72d8ec6d8c803b102fc672",
+      "contentDigest": "1376e35687afae3213baf7d78f7565677366f5bb3d494df00ca5d5e75f2c923e",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 4,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "jump-game-vii",
       "status": "passed",
-      "contentDigest": "cf4f8718fc954a3468ceaa1b04b55e2fe952ae000c59c91f3e82dbff2391a8c7",
+      "contentDigest": "d912c8e6b23682709133e841de29fe20c9074186272c4b23a58b5e4adc65186a",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 2,
-          "totalCases": 4
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "k-closest-points-to-origin",
       "status": "passed",
-      "contentDigest": "3308abb745c7815a8bbc0c13a41bda51e31602bd07df121a79dc381cc9547dd3",
+      "contentDigest": "267b053d91825c18ded554787aa156bb52443a5bf0f5704bedf1f4116e765280",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T19:47:10.069Z",
+  "updatedAt": "2026-12-03T20:28:25.896Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13749,6 +13749,20 @@
         "house-robber-ii",
         "insert-interval",
         "interleaving-string"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T20:28:25.896Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "intersection-of-two-linked-lists",
+        "ipo",
+        "is-palindrome",
+        "isomorphic-strings",
+        "jump-game",
+        "jump-game-ii",
+        "jump-game-vii",
+        "k-closest-points-to-origin"
       ]
     }
   ]
