@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T10:39:20.414Z",
+  "generatedAt": "2026-12-03T10:43:18.788Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 1058,
@@ -6239,25 +6239,28 @@
     },
     {
       "slug": "merge-k-sorted-lists",
-      "status": "failed",
+      "status": "passed",
       "contentDigest": "44a1a4480ee93cec372cf3945463b84cf4aeeb7f9f1dc385dad068c8f8536f3d",
       "languages": [
         {
           "language": "javascript",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 0,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
           "totalCases": 5
         },
         {
           "language": "typescript",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 0,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
           "totalCases": 5
         },
         {
           "language": "python",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 0,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
           "totalCases": 5
         },
         {
@@ -8609,7 +8612,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T10:39:20.414Z",
+  "updatedAt": "2026-12-03T10:43:18.788Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -9072,6 +9075,13 @@
         "perfect-squares",
         "permutation-in-string",
         "permutations"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T10:43:18.788Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "merge-k-sorted-lists"
       ]
     }
   ]
