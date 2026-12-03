@@ -2,10 +2,10 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T08:36:19.785Z",
+  "generatedAt": "2026-12-03T08:45:34.423Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
-  "checkedPairs": 463,
+  "checkedPairs": 522,
   "entries": [
     {
       "slug": "3sum-closest",
@@ -3520,6 +3520,489 @@
       ]
     },
     {
+      "slug": "house-robber-ii",
+      "status": "passed",
+      "contentDigest": "a506177036f77695f4860448b3e27398849f9db741f2f3ec87da2bccaba31f9f",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "implement-queue-using-stacks",
+      "status": "passed",
+      "contentDigest": "7682d09b6382183e50d166a47db289bfe8062de17cf6ddf3f4b05368b9e91494",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "implement-stack-using-queues",
+      "status": "passed",
+      "contentDigest": "841dc4487f0a19f4dcc2891f6dd598bac7402b7337822b5397042ba1086d6dc7",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "implement-trie",
+      "status": "passed",
+      "contentDigest": "466b77f3a5a26c78ef28575ceb815e9826c8039b8e9a96d1289f9c3552dac707",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "implement-trie-ii",
+      "status": "passed",
+      "contentDigest": "bbd6d688345311ba8b13f3b927c3b53aa1dceeecc4d15657bbe0488f7bca8576",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "insert-interval",
+      "status": "passed",
+      "contentDigest": "c77e048d1cffe10090b26a96399755ec772574493c5ba1ac0540adf0554c1ea3",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "interleaving-string",
+      "status": "passed",
+      "contentDigest": "4b899ad3349b7d742080b5cb3d3ddbfb845823e51eac9229aa0e8a1334c526d6",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "intersection-of-two-linked-lists",
+      "status": "passed",
+      "contentDigest": "b4c4630636bec88e04a7d1041a7f95ee2cc2701f5bafc4fc79d3a84f2fec975a",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 1,
+          "totalCases": 3
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 1,
+          "totalCases": 3
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 1,
+          "totalCases": 3
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 1,
+          "totalCases": 3
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 1,
+          "totalCases": 3
+        }
+      ]
+    },
+    {
+      "slug": "interval-list-intersections",
+      "status": "passed",
+      "contentDigest": "794014b18e90bbf216b9512d92d9285f2c25cd426691094c7ecbcdf552a53744",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "invert-binary-tree",
+      "status": "passed",
+      "contentDigest": "a4a0adcfae067fc6c6adbeffbb4cb6b216c231335cc488481ec380ab27c446e2",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
       "slug": "linked-list-cycle",
       "status": "passed",
       "contentDigest": "fa8ac415066a4ab25f6a30078900b7c2b985ef3fe5e00c2646e5aec9d8c058ca",
@@ -3765,7 +4248,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T08:36:19.785Z",
+  "updatedAt": "2026-12-03T08:45:34.423Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -3989,6 +4472,22 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "generate-parentheses"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T08:45:34.423Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "house-robber-ii",
+        "implement-queue-using-stacks",
+        "implement-stack-using-queues",
+        "implement-trie",
+        "implement-trie-ii",
+        "insert-interval",
+        "interleaving-string",
+        "intersection-of-two-linked-lists",
+        "interval-list-intersections",
+        "invert-binary-tree"
       ]
     }
   ]
