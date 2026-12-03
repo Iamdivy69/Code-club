@@ -92,6 +92,10 @@ export function inferSignature(fn: string, starters: ProblemSpec['starters'], or
         typeName(method(starters[language], 'deserialize')?.returns ?? '') === 'TreeNode') {
       return { args: ['TreeNode'], returns: 'TreeNode', treeCodec: { deserialize: 'deserialize', className: 'Codec' } };
     }
+    if (fn === 'encode' && returns === 'string' && args.length === 1 && args[0] === 'string[]' &&
+        convert(method(starters[language], 'decode'))?.returns === 'string[]') {
+      return { args: ['string[]'], returns: 'string[]', treeCodec: { deserialize: 'decode', className: pyClass(starters.python) ?? 'Solution' } };
+    }
     const roots = args.flatMap((type, i) => type === 'TreeNode' && cases.every((test) => Array.isArray(test.input[order[i]!])) ? [i] : []);
     const refs = args.flatMap((type, i) => type === 'TreeNode' && cases.every((test) => typeof test.input[order[i]!] === 'number') ? [i] : []);
     if (refs.length) {
@@ -173,8 +177,10 @@ export function matchingStarter(language: PracticeLanguage, code: string, fn: st
   declaredReturns: Record<string, string>) {
   if (language === 'javascript' || language === 'typescript' || language === 'python') {
     const entry = design?.className ?? (signature?.fixture === 'versionBoundary' && language !== 'python' ? 'solution' : fn);
-    const escapedEntry = escaped(entry);
-    return new RegExp('(?:\\b(?:def|function|class)\\s+' + escapedEntry + '\\b|\\b' + escapedEntry + '\\s*=)').test(withoutComments(code));
+    // A codec needs its decoder as well, or the round trip cannot run.
+    const names = [entry, ...(signature?.treeCodec && !design ? [signature.treeCodec.deserialize] : [])];
+    return names.every((name) => new RegExp('(?:\\b(?:def|function|class)\\s+' + escaped(name) + '\\b|\\b' + escaped(name) + '\\s*=)')
+      .test(withoutComments(code)));
   }
   if (design) {
     const typed = design.signatures;
@@ -193,8 +199,9 @@ export function matchingStarter(language: PracticeLanguage, code: string, fn: st
   }
   if (!signature) return false;
   if (signature.treeCodec) {
-    return nativeShape(language, code, fn, { args: ['TreeNode'], returns: 'string' }) &&
-      nativeShape(language, code, signature.treeCodec.deserialize, { args: ['string'], returns: 'TreeNode' });
+    const type = signature.args[0] === 'string[]' ? 'string[]' : 'TreeNode'; // the codecs drivers support
+    return nativeShape(language, code, fn, { args: [type], returns: 'string' }) &&
+      nativeShape(language, code, signature.treeCodec.deserialize, { args: ['string'], returns: type });
   }
   const args = signature.args.map((type, i) => signature.treeReferences?.some(({ argument }) => argument === i) ? 'TreeNode' as const : type);
   const passed = signature.fixture === 'sharedListTail' ? args.slice(0, 2) : signature.fixture ? args.slice(0, 1) : args;

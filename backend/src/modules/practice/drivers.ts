@@ -41,8 +41,10 @@ export const nativeSignature = z.object({
   if (treeResult && returns !== 'TreeNode') {
     ctx.addIssue({ code: 'custom', path: ['treeResult'], message: 'A node value result requires a tree return type.' });
   }
-  if (treeCodec && (args.length !== 1 || args[0] !== 'TreeNode' || returns !== 'TreeNode' || treeResult || treeReferences?.length || pythonClass)) {
-    ctx.addIssue({ code: 'custom', path: ['treeCodec'], message: 'A codec uses one tree argument, a tree result, and its declared class.' });
+  // A codec round-trips its argument: encode/serialize, then decode/deserialize. Trees and string lists are supported.
+  const codecType = args[0] === 'TreeNode' || args[0] === 'string[]';
+  if (treeCodec && (args.length !== 1 || !codecType || returns !== args[0] || treeResult || treeReferences?.length || pythonClass)) {
+    ctx.addIssue({ code: 'custom', path: ['treeCodec'], message: 'A codec uses one tree or string-list argument, the same result type, and its declared class.' });
   }
 });
 type NativeSignature = z.infer<typeof nativeSignature>;
@@ -418,7 +420,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
   if (spilled) input.push(encoded);
   // eval('require') reaches CommonJS require from TypeScript without @types/node.
   const readArgs = 'JSON.parse(eval(\'require\')(\'fs\').readFileSync(0, \'utf8\'))';
-  if (!python && !nodes.size && output === undefined && !signature?.fixture) {
+  if (!python && !nodes.size && output === undefined && !signature?.fixture && !signature?.treeCodec) {
     if (spilled) {
       // Indexed arguments, not a spread: TypeScript rejects spreading an untyped array into fixed parameters.
       return code + '\n;{\nconst _practice_args = ' + readArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
@@ -520,7 +522,16 @@ function nativeFunction(language: NativeLanguage, code: string, fn: string, args
   }
   const call = target + fn + '(' + fixturePass.join(', ') + ')';
   const resultType = returns === 'void' ? args[output!]!.type : returns;
-  if (treeCodec) {
+  if (treeCodec && resultType === 'string[]') {
+    if (language === 'c') {
+      declarations.push('char *_practice_encoded = ' + call + ';');
+      declarations.push('int _practice_decoded_size = 0;');
+      declarations.push('char **_practice_decoded = ' + treeCodec.deserialize + '(_practice_encoded ? _practice_encoded : (char*)"", &_practice_decoded_size);');
+      declarations.push(cArrayPrint('string[]', '_practice_decoded', '_practice_decoded_size'));
+    } else {
+      declarations.push(nativeEmit(language, 'string[]', target + treeCodec.deserialize + '(' + call + ')'));
+    }
+  } else if (treeCodec) {
     if (language === 'c') {
       declarations.push('char *_practice_encoded = ' + call + ';');
       declarations.push(nativeEmit(language, 'TreeNode', '_practice_encoded ? ' + treeCodec.deserialize + '(_practice_encoded) : NULL'));

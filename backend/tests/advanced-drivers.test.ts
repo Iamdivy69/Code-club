@@ -2,6 +2,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { buildDriver, buildProgram, spillChars, spillItems, type Suite } from '../src/modules/practice/drivers.js';
 import { fixtureEdgeCases, specialDrivers } from './special-driver-fixtures.js';
+import { inferSignature, matchingStarter } from '../src/modules/practice/catalogue-signatures.js';
 import { checkWeightedOutput, weightedSampleCount } from '../src/modules/practice/weighted-sampling.js';
 
 function run(suite: Suite, input: Record<string, unknown>, code: string) {
@@ -145,5 +146,33 @@ describe('large inputs on stdin', () => {
     const python = buildProgram('python', suite, input, ['class Solution:', '    def countPairs(self, nums, target): return 0'].join(newline));
     expect(python.source).toContain("__import__('sys').stdin.read()");
     expect(buildDriver('python', suite, JSON.stringify({ nums: [1], target: 1 }), 'x = 1')).not.toContain('stdin');
+  });
+});
+
+describe('string-list codec', () => {
+  const starters = {
+    cpp: 'class Solution {\npublic:\n    string encode(vector<string>& strs) { return ""; }\n    vector<string> decode(string s) { return {}; }\n};',
+    python: 'class Solution:\n    def encode(self, strs):\n        pass\n\n    def decode(self, s):\n        pass',
+  };
+
+  it('infers an encode/decode round trip and grades the decoded list', () => {
+    const signature = inferSignature('encode', starters, ['strs'], [{ input: { strs: ['a'] }, expected: ['a'] }], {});
+    expect(signature).toEqual({ args: ['string[]'], returns: 'string[]', treeCodec: { deserialize: 'decode', className: 'Solution' } });
+    const suite: Suite = { functionName: 'encode', parameterOrder: ['strs'], comparisonMode: 'EXACT', nativeSignature: signature };
+    const code = 'function encode(strs) { return strs.map((s) => s.length + "#" + s).join(""); }\n' +
+      'function decode(s) { const out = []; for (let i = 0; i < s.length;) { const j = s.indexOf("#", i); const n = Number(s.slice(i, j)); out.push(s.slice(j + 1, j + 1 + n)); i = j + 1 + n; } return out; }';
+    expect(run(suite, { strs: ['we', 'say', ':', '#yes'] }, code)).toEqual(['we', 'say', ':', '#yes']);
+    expect(buildDriver('java', suite, JSON.stringify({ strs: ['x'] }), 'class Solution {}')).toContain('emit(solution.decode(solution.encode(');
+    expect(buildDriver('c', suite, JSON.stringify({ strs: ['x'] }), '')).toContain('decode(_practice_encoded ? _practice_encoded');
+  });
+
+  it('requires the decoder in every starter', () => {
+    const signature = inferSignature('encode', starters, ['strs'], [], {})!;
+    expect(matchingStarter('typescript', 'function encode(strs: string[]): string { return ""; }', 'encode', signature, undefined, {})).toBe(false);
+    expect(matchingStarter('typescript', 'function encode(strs: string[]): string { return ""; }\nfunction decode(s: string): string[] { return []; }',
+      'encode', signature, undefined, {})).toBe(true);
+    expect(matchingStarter('c', 'char* encode(char** strs, int strsSize) { return ""; }', 'encode', signature, undefined, {})).toBe(false);
+    expect(matchingStarter('c', 'char* encode(char** strs, int strsSize) { return ""; }\nchar** decode(char* s, int* returnSize) { return 0; }',
+      'encode', signature, undefined, {})).toBe(true);
   });
 });
