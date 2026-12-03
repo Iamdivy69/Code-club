@@ -2,9 +2,9 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T20:41:25.823Z",
+  "generatedAt": "2026-12-03T21:57:18.980Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
-  "passed": false,
+  "passed": true,
   "checkedPairs": 1488,
   "entries": [
     {
@@ -5938,7 +5938,7 @@
     },
     {
       "slug": "maximum-subarray",
-      "status": "failed",
+      "status": "passed",
       "contentDigest": "4d978bb69d13653fb0bce1f1e5d7fb22b7cfd042d87821f0cefbd0c55774b430",
       "languages": [
         {
@@ -5971,11 +5971,17 @@
         },
         {
           "language": "cpp",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 7,
+          "rejectedCases": 1,
+          "totalCases": 7
         },
         {
           "language": "c",
-          "status": "execution-unavailable"
+          "status": "passed",
+          "acceptedCases": 7,
+          "rejectedCases": 1,
+          "totalCases": 7
         }
       ]
     },
@@ -12168,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T20:41:25.823Z",
+  "updatedAt": "2026-12-03T21:57:18.980Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13797,6 +13803,13 @@
         "maximal-square",
         "maximum-average-subarray",
         "maximum-product-subarray",
+        "maximum-subarray"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T21:57:18.980Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
         "maximum-subarray"
       ]
     }
