@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T07:22:05.722Z",
+  "generatedAt": "2026-12-03T07:25:15.498Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 171,
@@ -1396,7 +1396,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T07:22:05.722Z",
+  "updatedAt": "2026-12-03T07:25:15.498Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -1501,6 +1501,13 @@
         "candy",
         "car-fleet",
         "cheapest-flights-within-k-stops"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:25:15.498Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search"
       ]
     }
   ]
