@@ -3,6 +3,7 @@ import { lstat, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { weightedExpectation, type PracticeLanguage } from './contracts.js';
+import { checkerName } from './checkers.js';
 import { buildDriver } from './drivers.js';
 import { languageKey, startersSchema } from './languages.js';
 import { inferDesign, inferSignature, matchingStarter } from './catalogue-signatures.js';
@@ -21,7 +22,8 @@ const metaSchema = z.object({
   slug: problemSlug, title: text, topic: text,
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   functionName: identifier,
-  comparisonMode: z.enum(['exact', 'unordered']).default('exact'),
+  comparisonMode: z.enum(['exact', 'unordered', 'unordered-nested']).default('exact'),
+  checker: checkerName.optional(),
   visibility: z.enum(['public', 'contest']).default('public'),
   returnType: z.record(z.string(), z.string()).default({}),
   operationSequence: z.object({ enabled: z.boolean(), resultMode: z.enum(['all', 'returningOnly']) }).optional(),
@@ -258,8 +260,9 @@ function chooseSpec(slug: string, meta: Omit<z.infer<typeof metaSchema>, 'id'>, 
   const excluded = new Set<string>();
   const driverErrors: string[] = [];
   const tests = [...visible, ...hidden];
-  const suite = { functionName: meta.functionName, parameterOrder: order, comparisonMode: meta.comparisonMode === 'unordered' ? 'UNORDERED' as const : 'EXACT' as const,
-    nativeSignature, designContract: design };
+  const comparisonModes = { exact: 'EXACT', unordered: 'UNORDERED', 'unordered-nested': 'UNORDERED_NESTED' } as const;
+  const suite = { functionName: meta.functionName, parameterOrder: order, comparisonMode: comparisonModes[meta.comparisonMode],
+    nativeSignature, designContract: design, ...(meta.checker && { checker: meta.checker }) };
   for (const [key, code] of Object.entries(starters) as Array<[PracticeLanguage, string]>) {
     if (review?.languages && !review.languages.includes(key)) { excluded.add(key); continue; }
     if (!matchingStarter(key, code, suite.functionName, nativeSignature, design, meta.returnType)) {

@@ -124,7 +124,7 @@ describe('large inputs on stdin', () => {
   it('moves a long int[] to stdin in native drivers and keeps small inputs inline', () => {
     for (const language of ['java', 'cpp', 'c'] as const) {
       const program = buildProgram(language, suite, input, 'int countPairs() { return 0; }');
-      expect(program.stdin).toBe(nums.length + newline + nums.join(' ') + newline);
+      expect(program.stdin).toBe([nums.length, ...nums, 7].join(newline) + newline);
       expect(program.source.length).toBeLessThan(10_000);
     }
     const small = buildProgram('java', suite, JSON.stringify({ nums: [1, 2], target: 3 }), 'class Solution {}');
@@ -140,7 +140,7 @@ describe('large inputs on stdin', () => {
     runInNewContext(program.source, {
       JSON,
       console: { log: (value: string) => { stdout = value; } },
-      eval: () => () => ({ readFileSync: () => program.stdin }),
+      eval: () => ({ readFileSync: () => program.stdin }),
     }, { timeout: 1_000 });
     expect(JSON.parse(stdout!)).toBe(nums.length + 7);
     const python = buildProgram('python', suite, input, ['class Solution:', '    def countPairs(self, nums, target): return 0'].join(newline));

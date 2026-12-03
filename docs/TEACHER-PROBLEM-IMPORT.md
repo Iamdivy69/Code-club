@@ -19,7 +19,8 @@ A file contains one object or an array of 1–20 objects. Each object has these 
 | `meta.topic` | Topic label, 2–50 characters. |
 | `meta.difficulty` | Exactly `Easy`, `Medium` or `Hard`. |
 | `meta.functionName` | Exact function, method or design class name across starters. |
-| `meta.comparisonMode` | Optional. `exact` is the default. `unordered` ignores order in the outermost result array and still checks duplicate counts and nested values. |
+| `meta.comparisonMode` | Optional. `exact` is the default. `unordered` ignores outer list order. `unordered-nested` also ignores order within each immediate inner list. Both count duplicates. |
+| `meta.checker` | Optional registered validator for problems with multiple valid answers. See [Answer checkers](ANSWER-CHECKERS.md) for supported names and input keys. |
 | `meta.operationSequence` | Optional. Use `{"enabled":true,"resultMode":"all"}` for a class-design exercise or omit it for a function exercise. See the class example below. |
 | `meta.returnType` | Optional object of return-type overrides keyed by language. Java and C++ inference use the supplied type spelling in place of the method’s declared return type. Omit this for ordinary typed declarations. Class-design methods use their own declared return types. |
 | `meta.id` | Optional positive integer accepted for compatibility with folder metadata. CodeClub assigns its own database ID. |

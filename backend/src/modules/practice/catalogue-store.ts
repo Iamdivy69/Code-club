@@ -77,7 +77,7 @@ async function store(tx: Prisma.TransactionClient, manifest: Manifest, candidate
   };
   const contract = {
     functionName: spec.functionName, parameterOrder: spec.parameterOrder, nativeSignature: spec.nativeSignature ?? Prisma.DbNull,
-    designContract: spec.designContract ?? Prisma.DbNull, comparisonMode: spec.comparisonMode, editorial: spec.editorial ?? null,
+    designContract: spec.designContract ?? Prisma.DbNull, comparisonMode: spec.comparisonMode, checker: spec.checker ?? null, editorial: spec.editorial ?? null,
     contestOnly: spec.contestOnly ?? false,
   };
   const cases = testCases(spec);

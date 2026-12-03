@@ -115,7 +115,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
           ...publicCase(test, contract.designContract), actual: (item.publicOutput ?? item.execution.stdout).trim().slice(0, 2000), passed: item.verdict === 'ACCEPTED',
           error: publicDiagnostic(item), time: item.execution.time, memory: item.execution.memory,
         });
-        if (item.verdict === 'RUNTIME_ERROR' || item.verdict === 'TIME_LIMIT_EXCEEDED') break;
+        if (item.verdict === 'RUNTIME_ERROR' || item.verdict === 'TIME_LIMIT_EXCEEDED' || item.verdict === 'MEMORY_LIMIT_EXCEEDED') break;
       }
       return { results, compileFailed: false, error: null };
     },

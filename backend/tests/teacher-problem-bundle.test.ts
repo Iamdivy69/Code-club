@@ -55,3 +55,19 @@ it('infers a class contract and normalizes cases without a constructor result', 
   });
   expect(spec.hidden[0]!.input).toEqual({ operations: ['TicketRoll', 'take', 'remaining'], arguments: [[15], [10], []] });
 });
+
+
+it('round-trips the nested mode and preserves absence of the checker for legacy specs', () => {
+  const original = convertProblemBundle(template()).spec;
+  expect(JSON.stringify(original)).not.toContain('"checker"');
+  const bundle = template();
+  bundle.meta.comparisonMode = 'unordered-nested';
+  bundle.meta.checker = 'decimal-1e-5';
+  expect(convertProblemBundle(bundle).spec).toMatchObject({ comparisonMode: 'UNORDERED_NESTED', checker: 'decimal-1e-5' });
+});
+
+it.each(['not-registered', 'toString', '__proto__'])('rejects the unknown checker %s', (name) => {
+  const bundle = template();
+  bundle.meta.checker = name;
+  expect(() => convertProblemBundle(bundle)).toThrow(/meta\.checker: Unknown answer checker/);
+});

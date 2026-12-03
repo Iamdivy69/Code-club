@@ -17,7 +17,7 @@ export async function createPracticeProblem(tx: Prisma.TransactionClient, userId
       createdByUserId: userId, isPublished: false,
       practiceContract: { create: { functionName: spec.functionName, parameterOrder: spec.parameterOrder,
         nativeSignature: spec.nativeSignature, designContract: spec.designContract,
-        comparisonMode: spec.comparisonMode, editorial: spec.editorial, contestOnly: teacherPrivate || (spec.contestOnly ?? false),
+        comparisonMode: spec.comparisonMode, checker: spec.checker ?? null, editorial: spec.editorial, contestOnly: teacherPrivate || (spec.contestOnly ?? false),
         enabled: teacherPrivate, teacherPrivate, cases: { create: testCases(spec) },
       } },
     },

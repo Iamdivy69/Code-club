@@ -702,6 +702,7 @@ model PracticeProblemContract {
   editorial       String?
   contentVersion  Int                @default(1) @map("content_version")
   comparisonMode  PracticeComparison @default(EXACT) @map("comparison_mode")
+  checker         String?
   hiddenSetEnabled Boolean           @default(true) @map("hidden_set_enabled")
   contestOnly      Boolean           @default(false) @map("contest_only")
   teacherPrivate   Boolean           @default(false) @map("teacher_private")
@@ -735,6 +736,7 @@ model PracticeCatalogueEntry {
 enum PracticeComparison {
   EXACT
   UNORDERED
+  UNORDERED_NESTED
 }
 
 model PracticeTestCase {
@@ -756,6 +758,7 @@ enum PracticeVerdict {
   COMPILATION_ERROR
   RUNTIME_ERROR
   TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
 }
 
 enum PracticeReflectionRating {

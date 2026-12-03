@@ -2,8 +2,8 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T14:18:40.785Z",
-  "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r2",
+  "generatedAt": "2026-12-03T16:39:51.879Z",
+  "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
   "entries": [
@@ -157,7 +157,7 @@
     {
       "slug": "accounts-merge",
       "status": "passed",
-      "contentDigest": "7f398dcadc51fb970fe4076e94d7ab8cd193c16f804cbf923569323a925af472",
+      "contentDigest": "bc7cb4e588fdbfcb8c7959cb3dd1d08ac02562bc0c02ef988797579009de768c",
       "languages": [
         {
           "language": "javascript",
@@ -241,7 +241,7 @@
     {
       "slug": "alien-dictionary",
       "status": "passed",
-      "contentDigest": "367aeb81b2db87c1f861dd0f37d35b586e4dc3b4c406c1cf899aad9a921b0a70",
+      "contentDigest": "202bf77c48063e0bf74b7fe86d8b435ffd20e9841e327ef3f24f60556bdd3dfa",
       "languages": [
         {
           "language": "javascript",
@@ -1123,7 +1123,7 @@
     {
       "slug": "clone-graph",
       "status": "passed",
-      "contentDigest": "4dd42154f96f053051e1d10fe6fef1d355c71e764e36b2258129c34cddc3104b",
+      "contentDigest": "ef49cf06ca5d83d52e84eab79c7580d2bded22789c4dab1b25f799712daf6e51",
       "languages": [
         {
           "language": "javascript",
@@ -1263,7 +1263,7 @@
     {
       "slug": "combination-sum-ii",
       "status": "passed",
-      "contentDigest": "5b3fea49e2ab809211840885b4a3f84357db9f8d6775ecf03c15c6bed0287985",
+      "contentDigest": "73f3f2fac14c211b53dda2af405c5bb640d433b09bc7d137adb1615e92603467",
       "languages": [
         {
           "language": "javascript",
@@ -1746,7 +1746,7 @@
     {
       "slug": "course-schedule-ii",
       "status": "passed",
-      "contentDigest": "c3163774cd06e7f28cb31f04255bdc90c02a6ed209c74cebb647eceb62bf23a0",
+      "contentDigest": "0978ba207b9dc15bf33d390dd79fc9ee55089d4ac1b5f45c2314243358559bc1",
       "languages": [
         {
           "language": "javascript",
@@ -2572,7 +2572,7 @@
     {
       "slug": "find-all-duplicates-in-array",
       "status": "passed",
-      "contentDigest": "d52c80e61609d2d23e8bc09fa52e3a47484015492cc575e84d81cf104791d62d",
+      "contentDigest": "7286ccf808d1416a4f8ab69f3b4fc02b1a929c207ad388d68480e1d6c4e1ec8d",
       "languages": [
         {
           "language": "javascript",
@@ -2670,7 +2670,7 @@
     {
       "slug": "find-k-pairs-with-smallest-sums",
       "status": "passed",
-      "contentDigest": "232c61f40e0902701a7f7e82ade027f48aac03d88ffd0f7a0cfe1afcaddb8e93",
+      "contentDigest": "0760c933edd6f85b2150f6b37b8b34eda19431c3ed75b50e43b485731fdf5656",
       "languages": [
         {
           "language": "javascript",
@@ -2817,7 +2817,7 @@
     {
       "slug": "find-peak-element",
       "status": "passed",
-      "contentDigest": "ee61cbf52bc8915518a032fa26df027b89ceb01f6f6c35d1795e5de2673f59bb",
+      "contentDigest": "18df142a66ce289c302bd7cc0f14c08b87329eb22fe7068427054d6e665a78bb",
       "languages": [
         {
           "language": "javascript",
@@ -3062,7 +3062,7 @@
     {
       "slug": "four-sum",
       "status": "passed",
-      "contentDigest": "c35f10f779ddc5d0648ac25c27e38a74ab389ab5d6525b1e2a09297f8250094f",
+      "contentDigest": "e945042fedad03a69417bc0080e602b4b55ee811f51dcde0c4b6e2a7c47e20d1",
       "languages": [
         {
           "language": "javascript",
@@ -3258,7 +3258,7 @@
     {
       "slug": "generate-parentheses",
       "status": "passed",
-      "contentDigest": "10f2e1d3b8af3154d9c51b53ea6fa4bbd3e839373e9ba3d31de6e7a15b1bff15",
+      "contentDigest": "8bc309fae48aae65686360dbc9c28dc7b988ddcf58d736b65b9abc338cfbb8ce",
       "languages": [
         {
           "language": "javascript",
@@ -3937,7 +3937,7 @@
     {
       "slug": "interval-list-intersections",
       "status": "passed",
-      "contentDigest": "794014b18e90bbf216b9512d92d9285f2c25cd426691094c7ecbcdf552a53744",
+      "contentDigest": "e052e7539cc27020ebe1ca89f3f08da08625d9a967c56b41a8e362378dc8ae4d",
       "languages": [
         {
           "language": "javascript",
@@ -4329,7 +4329,7 @@
     {
       "slug": "k-closest-points-to-origin",
       "status": "passed",
-      "contentDigest": "78a36be301cb22ceb1be4a3e8d0c3db0868323ecce0201f68dc39e4fea45226c",
+      "contentDigest": "3308abb745c7815a8bbc0c13a41bda51e31602bd07df121a79dc381cc9547dd3",
       "languages": [
         {
           "language": "javascript",
@@ -4770,7 +4770,7 @@
     {
       "slug": "letter-combinations-phone-number",
       "status": "passed",
-      "contentDigest": "668ad921e02030338441e878fc74802002b0dd02411279077c4421bc61476926",
+      "contentDigest": "f78d245ebfe6383974448ea60feff79eca5102006157bf393f732119481b4568",
       "languages": [
         {
           "language": "javascript",
@@ -5064,7 +5064,7 @@
     {
       "slug": "longest-palindromic-substring",
       "status": "passed",
-      "contentDigest": "6ad1db7cafa9421c2923b15445d5120c826b49e125a64d6960d0a0263fecbf01",
+      "contentDigest": "aa526a0bcc4d494bb0a8fb24cbb0c7dfd27b711eae02163fa30d27a014b8ce01",
       "languages": [
         {
           "language": "javascript",
@@ -5743,7 +5743,7 @@
     {
       "slug": "maximum-average-subarray",
       "status": "passed",
-      "contentDigest": "4966af8b8aa5cc47be2efe372941974bd8eb970628d23a06746e5a2ffdb49f10",
+      "contentDigest": "85119e2b189ef93278e01b8c80e352b06a2597517f9cd674806bb275dd727d4b",
       "languages": [
         {
           "language": "javascript",
@@ -6233,7 +6233,7 @@
     {
       "slug": "merge-intervals",
       "status": "passed",
-      "contentDigest": "18166ddbedfcd528c9cfe6addf5f91fe438158aee4686c13dbc0ec82f19d37a7",
+      "contentDigest": "6275cb2d89b0fca0e912378137997fa5539c05ea0100ad8a8a5be14b86f5fa2a",
       "languages": [
         {
           "language": "javascript",
@@ -6863,7 +6863,7 @@
     {
       "slug": "minimum-remove-valid-parentheses",
       "status": "passed",
-      "contentDigest": "b305e81abe55b795d3e190c76a677fc4287be4752fce5aab54b1f3530a14f414",
+      "contentDigest": "259ba40fc2f24f6d8c79a20a81453d4a4908b6b3acf266714e4aea753fba2023",
       "languages": [
         {
           "language": "javascript",
@@ -7010,7 +7010,7 @@
     {
       "slug": "minimum-window-substring",
       "status": "passed",
-      "contentDigest": "da8ccfde933e70c57542288926556761d496016bcfa7a22fcca490b2d3330846",
+      "contentDigest": "88d2a09ca5039dee929bef89c820a7f31cc7c042a91dc975f337b6f8f5603b50",
       "languages": [
         {
           "language": "javascript",
@@ -7206,7 +7206,7 @@
     {
       "slug": "n-queens",
       "status": "passed",
-      "contentDigest": "fc6ea288f6190ee4cda2178bd18167ae803f18efdb0baea9652433960130404d",
+      "contentDigest": "73d003e14104ad31295d5dd9fba84cb3b8209e1679fa1f92c46c48d81600c7d3",
       "languages": [
         {
           "language": "javascript",
@@ -7885,7 +7885,7 @@
     {
       "slug": "pacific-atlantic-water-flow",
       "status": "passed",
-      "contentDigest": "7d7c39b951950e36797bf8ff22d6cd3f4d251d1a59ba68ec5b5a529c8591d7a3",
+      "contentDigest": "e7212be678cc339522e09d59ca9d1a12038ff17fbbcfc90a84e70f84b96f3cae",
       "languages": [
         {
           "language": "javascript",
@@ -8032,7 +8032,7 @@
     {
       "slug": "palindrome-partitioning",
       "status": "passed",
-      "contentDigest": "efe565dec64eafcc74edf3b6a39d2d3a6131fd83401aeba9f7759dcbcf2135b5",
+      "contentDigest": "5c3ebc182b8d1027c139521e68742b17879a8c6d5a06036e7b272c1ae4980f8e",
       "languages": [
         {
           "language": "javascript",
@@ -8221,7 +8221,7 @@
     {
       "slug": "path-sum-ii",
       "status": "passed",
-      "contentDigest": "30f82e550450ee278790d2908658e88c6619935fc7713adfe34456269cefbc9c",
+      "contentDigest": "299e98d7426a911ad9770b6d20f29f419ee9f06eb7cf41c9ff02e01e14eb1d96",
       "languages": [
         {
           "language": "javascript",
@@ -8564,7 +8564,7 @@
     {
       "slug": "pow-x-n",
       "status": "passed",
-      "contentDigest": "f90444e88071b2b628126a0c0a6486b0981195f3c3258b01b58c22919803221d",
+      "contentDigest": "7154c4669b38e47d0cafcbb5cb4cfdf9f531a565fc0d53ddfb5bbf69ba8a92dd",
       "languages": [
         {
           "language": "javascript",
@@ -9152,7 +9152,7 @@
     {
       "slug": "reorganize-string",
       "status": "passed",
-      "contentDigest": "a681d5bd8c194eddecd6e447e8dd6fbcb89862e603aaa43e4815b441a65e7ca3",
+      "contentDigest": "86a192998829f25560c657f61165311680a36ef71c0146911dcbc6e3b123409b",
       "languages": [
         {
           "language": "javascript",
@@ -10706,7 +10706,7 @@
     {
       "slug": "subsets-ii",
       "status": "passed",
-      "contentDigest": "fac6af548803e9c51e11f4e5d0695e6b736bdbc76fa02abe529d80180f13935d",
+      "contentDigest": "5233488f35ee2a24d2f21e95463ba65d41f5e0341f518c0c3c29acda2561f902",
       "languages": [
         {
           "language": "javascript",
@@ -10755,7 +10755,7 @@
     {
       "slug": "sudoku-solver",
       "status": "passed",
-      "contentDigest": "aa813e3164f94b9415bc275cdf57c5bd2c5169a9f710e8ea4384959e0de05569",
+      "contentDigest": "f71283fc2d77b946ab7e43d2d66f9e17595e167b7dc599a53d60e374030bc05e",
       "languages": [
         {
           "language": "javascript",
@@ -11049,7 +11049,7 @@
     {
       "slug": "top-k-frequent-elements",
       "status": "passed",
-      "contentDigest": "06365fcd183e8c59ebe3c72b2b86e1440cc7cbae1ce9dc15bb93e6f78acafaef",
+      "contentDigest": "aecf12c519d6f59f3579cbdb0792bb645f436182e3d3005e9d3e950b3468261a",
       "languages": [
         {
           "language": "javascript",
@@ -11343,7 +11343,7 @@
     {
       "slug": "two-sum",
       "status": "passed",
-      "contentDigest": "4ab460d73df182116fe61a652e8ea4147e2cfb898bd10dc98cf16b4250e432e7",
+      "contentDigest": "71f13f1322dfadd4300fc391a3ae937e2f856e63649dd63300efcdd7514a9283",
       "languages": [
         {
           "language": "javascript",
@@ -12127,7 +12127,7 @@
     {
       "slug": "word-search-ii",
       "status": "passed",
-      "contentDigest": "9902e01f4b82a08456478a5033120d17d37318329f4cbc6e95aece533000f463",
+      "contentDigest": "4b4dde93c5f25247aa9102cb5c9a426d0680934e91cae94b3620ca49b5d3ebfd",
       "languages": [
         {
           "language": "javascript",
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T14:18:40.785Z",
+  "updatedAt": "2026-12-03T16:39:51.879Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13122,6 +13122,262 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "serialize-deserialize-binary-tree"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T16:39:51.879Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "3sum-closest",
+        "3sum-smaller",
+        "4sum-ii",
+        "accounts-merge",
+        "add-two-numbers",
+        "alien-dictionary",
+        "all-paths-source-to-target",
+        "asteroid-collision",
+        "basic-calculator-ii",
+        "best-time-to-buy-and-sell-stock",
+        "best-time-to-buy-sell-stock-iii",
+        "binary-search",
+        "binary-search-tree-iterator",
+        "binary-tree-level-order-traversal",
+        "binary-tree-right-side-view",
+        "bitwise-and-numbers-range",
+        "boats-to-save-people",
+        "burst-balloons",
+        "candy",
+        "car-fleet",
+        "cheapest-flights-within-k-stops",
+        "cherry-pickup",
+        "climbing-stairs",
+        "clone-graph",
+        "coin-change",
+        "combination-sum",
+        "combination-sum-ii",
+        "construct-binary-tree-from-preorder-inorder",
+        "container-with-most-water",
+        "contains-duplicate",
+        "contiguous-array",
+        "count-and-say",
+        "count-primes",
+        "count-smaller-numbers-after-self",
+        "counting-bits",
+        "course-schedule",
+        "course-schedule-ii",
+        "daily-temperatures",
+        "decode-string",
+        "decode-ways",
+        "design-add-search-words",
+        "design-circular-queue",
+        "design-hashmap",
+        "design-twitter",
+        "diameter-of-binary-tree",
+        "distinct-subsequences",
+        "dungeon-game",
+        "edit-distance",
+        "encode-and-decode-strings",
+        "evaluate-reverse-polish-notation",
+        "excel-sheet-column-number",
+        "fibonacci-number",
+        "find-all-anagrams-in-string",
+        "find-all-duplicates-in-array",
+        "find-k-closest-elements",
+        "find-k-pairs-with-smallest-sums",
+        "find-median-from-data-stream",
+        "find-minimum-in-rotated-sorted-array",
+        "find-peak-element",
+        "find-the-duplicate-number",
+        "find-the-town-judge",
+        "first-bad-version",
+        "flood-fill",
+        "four-sum",
+        "fruit-into-baskets",
+        "game-of-life",
+        "gas-station",
+        "generate-parentheses",
+        "graph-valid-tree",
+        "group-anagrams",
+        "hand-of-straights",
+        "happy-number",
+        "house-robber",
+        "house-robber-ii",
+        "implement-queue-using-stacks",
+        "implement-stack-using-queues",
+        "implement-trie",
+        "implement-trie-ii",
+        "insert-interval",
+        "interleaving-string",
+        "intersection-of-two-linked-lists",
+        "interval-list-intersections",
+        "invert-binary-tree",
+        "ipo",
+        "is-palindrome",
+        "isomorphic-strings",
+        "jump-game",
+        "jump-game-ii",
+        "jump-game-vii",
+        "k-closest-points-to-origin",
+        "keys-and-rooms",
+        "koko-eating-bananas",
+        "kth-largest-element",
+        "kth-smallest-element-in-bst",
+        "largest-number",
+        "largest-rectangle-in-histogram",
+        "last-stone-weight",
+        "letter-case-permutations",
+        "letter-combinations-phone-number",
+        "linked-list-cycle",
+        "longest-common-prefix",
+        "longest-common-subsequence",
+        "longest-consecutive-sequence",
+        "longest-increasing-subsequence",
+        "longest-palindromic-substring",
+        "longest-repeating-character-replacement",
+        "longest-substring-two-distinct",
+        "longest-substring-without-repeating-characters",
+        "longest-turbulent-subarray",
+        "longest-valid-parentheses",
+        "longest-word-in-dictionary",
+        "lowest-common-ancestor-of-bst",
+        "lru-cache",
+        "majority-element",
+        "map-sum-pairs",
+        "max-consecutive-ones-iii",
+        "maximal-rectangle",
+        "maximal-square",
+        "maximum-average-subarray",
+        "maximum-depth-of-binary-tree",
+        "maximum-frequency-stack",
+        "maximum-product-subarray",
+        "maximum-subarray",
+        "maximum-width-of-binary-tree",
+        "maximum-width-ramp",
+        "maximum-xor-of-two-numbers",
+        "median-of-two-sorted-arrays",
+        "meeting-rooms",
+        "merge-intervals",
+        "merge-k-sorted-lists",
+        "merge-two-sorted-lists",
+        "middle-of-the-linked-list",
+        "min-cost-climbing-stairs",
+        "min-cost-to-connect-all-points",
+        "min-stack",
+        "minimum-arrows-burst-balloons",
+        "minimum-cost-for-tickets",
+        "minimum-genetic-mutation",
+        "minimum-interval-to-include-each-query",
+        "minimum-meeting-rooms",
+        "minimum-path-sum",
+        "minimum-remove-valid-parentheses",
+        "minimum-size-subarray-sum",
+        "minimum-stack",
+        "minimum-window-substring",
+        "missing-number",
+        "move-zeroes",
+        "my-calendar-ii",
+        "n-queens",
+        "n-queens-ii",
+        "network-delay-time",
+        "next-greater-element-i",
+        "next-greater-element-ii",
+        "next-permutation",
+        "non-overlapping-intervals",
+        "number-of-1-bits",
+        "number-of-connected-components",
+        "number-of-islands",
+        "number-of-lis",
+        "number-of-ways-k-steps",
+        "online-stock-span",
+        "optimize-water-distribution",
+        "pacific-atlantic-water-flow",
+        "palindrome-linked-list",
+        "palindrome-number",
+        "palindrome-partitioning",
+        "palindromic-substrings",
+        "partition-equal-subset-sum",
+        "partition-labels",
+        "path-sum-ii",
+        "path-with-minimum-effort",
+        "peak-index-mountain-array",
+        "perfect-squares",
+        "permutation-in-string",
+        "permutations",
+        "permutations-ii",
+        "pow-x-n",
+        "power-of-two",
+        "product-of-array-except-self",
+        "queue-reconstruction-by-height",
+        "random-pick-with-weight",
+        "ransom-note",
+        "redundant-connection",
+        "regular-expression-matching",
+        "remove-duplicates-sorted-array-ii",
+        "remove-k-digits",
+        "remove-nth-node-from-end",
+        "reorder-list",
+        "reorganize-string",
+        "replace-words",
+        "reverse-bits",
+        "reverse-integer",
+        "reverse-linked-list",
+        "reverse-nodes-in-k-group",
+        "reverse-string",
+        "roman-to-integer",
+        "rotate-array",
+        "rotate-image",
+        "rotting-oranges",
+        "same-tree",
+        "search-a-2d-matrix",
+        "search-in-rotated-sorted-array",
+        "search-in-rotated-sorted-array-ii",
+        "serialize-deserialize-binary-tree",
+        "set-matrix-zeroes",
+        "shortest-bridge",
+        "single-number",
+        "single-number-ii",
+        "single-number-iii",
+        "single-thread-cpu",
+        "sliding-window-maximum",
+        "sort-colors",
+        "spiral-matrix",
+        "sqrt-x",
+        "squares-of-sorted-array",
+        "stone-game",
+        "string-to-integer-atoi",
+        "subarray-product-less-than-k",
+        "subarray-sum-equals-k",
+        "subsets",
+        "subsets-ii",
+        "sudoku-solver",
+        "sum-of-two-integers",
+        "swim-in-rising-water",
+        "task-scheduler",
+        "three-sum",
+        "time-based-key-value-store",
+        "top-k-frequent-elements",
+        "top-k-frequent-words",
+        "total-hamming-distance",
+        "trapping-rain-water",
+        "trapping-rain-water-ii",
+        "triangle",
+        "two-sum",
+        "two-sum-count-pairs",
+        "two-sum-ii-sorted",
+        "two-sum-iii-data-structure",
+        "ugly-number-ii",
+        "unique-paths",
+        "valid-anagram",
+        "valid-parentheses",
+        "valid-triangle-number",
+        "validate-binary-search-tree",
+        "walls-and-gates",
+        "wiggle-subsequence",
+        "wildcard-matching",
+        "word-break",
+        "word-ladder",
+        "word-search",
+        "word-search-ii"
       ]
     }
   ]

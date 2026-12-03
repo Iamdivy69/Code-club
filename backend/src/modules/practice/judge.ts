@@ -5,8 +5,12 @@ import type { PracticeLanguage } from './contracts.js';
 import { boundedExecutionQueue, type Schedule } from './execution-queue.js';
 import { languages } from './languages.js';
 
+export const judgeMemoryLimitKb = 256_000;
+
 const responseSchema = z.object({
-  status: z.object({ id: z.number().int().min(1) }),
+  status: z.object({ id: z.number().int().min(1), description: z.string().nullish() }),
+  exit_signal: z.number().int().nullish(),
+  message: z.string().nullish(),
   stdout: z.string().nullish(),
   stderr: z.string().nullish(),
   compile_output: z.string().nullish(),
@@ -15,11 +19,13 @@ const responseSchema = z.object({
 });
 const ticketSchema = z.object({ token: z.uuid() });
 const errorSchema = z.object({ error: z.string() });
-const pollFields = 'status,stdout,stderr,compile_output,time,memory';
+const pollFields = 'status,stdout,stderr,compile_output,time,memory,exit_signal,message';
 
 export type Execution = {
   status: number; stdout: string; stderr: string; compileOutput: string;
   time: number | null; memory: number | null;
+  exitSignal?: number;
+  memoryLimitExceeded?: boolean;
 };
 export type Execute = (source: string, language?: PracticeLanguage, stdin?: string) => Promise<Execution>;
 
@@ -30,8 +36,11 @@ function unavailable() {
 function decoded(data: z.infer<typeof responseSchema>): Execution {
   const time = data.time == null ? NaN : Number(data.time);
   const text = (value?: string | null) => Buffer.from(value ?? '', 'base64').toString('utf8');
+  const explicitMemoryLimit = /^(?:memory limit exceeded|out of memory)(?:\b.*)?$/i;
   return {
     status: data.status.id,
+    ...(data.exit_signal != null && { exitSignal: data.exit_signal }),
+    ...([data.status.description, data.message].some((value) => value && explicitMemoryLimit.test(value.trim())) && { memoryLimitExceeded: true }),
     stdout: text(data.stdout),
     stderr: text(data.stderr),
     compileOutput: text(data.compile_output),
@@ -55,13 +64,14 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
 
   return (source, language = 'javascript', stdin = '') => schedule(async (lease) => {
     const signal = AbortSignal.any([lease, AbortSignal.timeout(options.timeoutMs ?? 20_000)]);
+    const cpuTime = Math.min(15, 2 * languages[language].timeFactor);
     const body = JSON.stringify({
       source_code: Buffer.from(source, 'utf8').toString('base64'),
       language_id: languages[language].judgeId,
       stdin: Buffer.from(stdin, 'utf8').toString('base64'),
-      cpu_time_limit: 2,
-      wall_time_limit: 5,
-      memory_limit: 256_000,
+      cpu_time_limit: cpuTime,
+      wall_time_limit: Math.min(30, 2.5 * cpuTime),
+      memory_limit: judgeMemoryLimitKb,
       max_processes_and_or_threads: 60,
       max_file_size: 1024,
     });

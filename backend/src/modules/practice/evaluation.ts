@@ -1,6 +1,7 @@
 import type { PracticeVerdict } from '@prisma/client';
 import { AppError } from '../../errors.js';
-import type { Execute, Execution } from './judge.js';
+import { judgeMemoryLimitKb, type Execute, type Execution } from './judge.js';
+import { findChecker } from './checkers.js';
 import type { PracticeLanguage } from './contracts.js';
 import { buildProgram, type Suite } from './drivers.js';
 import { checkWeightedOutput, weightedPlan } from './weighted-sampling.js';
@@ -14,8 +15,10 @@ export function outputsMatch(expected: string, actual: string, mode: Suite['comp
   try {
     const left: unknown = JSON.parse(expected);
     const right: unknown = JSON.parse(actual);
-    if (mode === 'UNORDERED' && Array.isArray(left) && Array.isArray(right)) {
-      const key = (values: unknown[]) => JSON.stringify(values.map((value) => JSON.stringify(value)).sort());
+    if (mode !== 'EXACT' && Array.isArray(left) && Array.isArray(right)) {
+      const innerKey = (values: unknown[]) => JSON.stringify(values.map((value) => JSON.stringify(value)).sort());
+      const key = (values: unknown[]) => mode === 'UNORDERED' ? innerKey(values) : JSON.stringify(values.map((value) =>
+        Array.isArray(value) ? innerKey(value) : JSON.stringify(value)).sort());
       return key(left) === key(right);
     }
     return JSON.stringify(left) === JSON.stringify(right);
@@ -29,9 +32,15 @@ export function executionVerdict(execution: Execution): PracticeVerdict {
   if (execution.status === 13 || execution.status < 3 || execution.status > 14) {
     throw new AppError(503, 'JUDGE_UNAVAILABLE', 'The runner did not return a verdict. Try again shortly.');
   }
-  return execution.status === 6 ? 'COMPILATION_ERROR'
-    : execution.status === 5 ? 'TIME_LIMIT_EXCEEDED'
-    : execution.status !== 3 ? 'RUNTIME_ERROR' : 'ACCEPTED';
+  const { status, memory, exitSignal, memoryLimitExceeded } = execution;
+  if (status === 3) return 'ACCEPTED';
+  if (status === 6) return 'COMPILATION_ERROR';
+  // Codebox also maps SIGKILL to status 5. A plain timeout can have high memory use.
+  const runtimeFailure = status !== 4 && (status !== 5 || exitSignal === 9);
+  if (memoryLimitExceeded || (runtimeFailure && memory !== null && memory >= judgeMemoryLimitKb * 0.95)) {
+    return 'MEMORY_LIMIT_EXCEEDED';
+  }
+  return status === 5 ? 'TIME_LIMIT_EXCEEDED' : 'RUNTIME_ERROR';
 }
 
 export async function evaluateSource(execute: Execute, suite: Suite, test: TestCase, source: string, language: PracticeLanguage, stdin = ''): Promise<CaseEvaluation> {
@@ -43,9 +52,20 @@ export async function evaluateSource(execute: Execute, suite: Suite, test: TestC
       const { passed, output } = checkWeightedOutput(execution.stdout, sample);
       return { verdict: passed ? 'ACCEPTED' : 'WRONG_ANSWER', execution, publicOutput: output };
     }
-    if (!outputsMatch(test.expectedOutputJson, execution.stdout, suite.comparisonMode)) verdict = 'WRONG_ANSWER';
+    const passed = suite.checker ? checkerMatches(suite.checker, test, execution.stdout)
+      : outputsMatch(test.expectedOutputJson, execution.stdout, suite.comparisonMode);
+    if (!passed) verdict = 'WRONG_ANSWER';
   }
   return { verdict, execution };
+}
+
+function checkerMatches(name: string, test: TestCase, output: string) {
+  const checker = findChecker(name);
+  if (!checker) throw new AppError(503, 'SUITE_INVALID', 'This problem has an unknown answer checker.');
+  if (Buffer.byteLength(output) > 65_536) return false;
+  let actual: unknown;
+  try { actual = JSON.parse(output); } catch { return false; }
+  return checker(JSON.parse(test.inputJson), JSON.parse(test.expectedOutputJson), actual);
 }
 
 export function evaluate(execute: Execute, suite: Suite, test: TestCase, code: string, language: PracticeLanguage = 'javascript') {
@@ -59,9 +79,11 @@ export const verdictLabel = {
   COMPILATION_ERROR: 'Compilation Error',
   RUNTIME_ERROR: 'Runtime Error',
   TIME_LIMIT_EXCEEDED: 'Time Limit Exceeded',
+  MEMORY_LIMIT_EXCEEDED: 'Memory Limit Exceeded',
 } as const satisfies Record<PracticeVerdict, string>;
 
 export function publicDiagnostic(item: CaseEvaluation) {
   if (item.verdict === 'ACCEPTED' || item.verdict === 'WRONG_ANSWER') return null;
+  if (item.verdict === 'MEMORY_LIMIT_EXCEEDED') return verdictLabel[item.verdict];
   return (item.execution.compileOutput || item.execution.stderr || verdictLabel[item.verdict]).slice(0, 2000);
 }

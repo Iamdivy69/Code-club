@@ -2,7 +2,7 @@
 export type PracticeLanguage = 'python' | 'javascript' | 'java' | 'cpp' | 'c' | 'typescript';
 export type LanguageChoice = { key: PracticeLanguage; label: string; editor: string; indentSize: number };
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD';
-export type PracticeVerdict = 'Accepted' | 'Wrong Answer' | 'Compilation Error' | 'Runtime Error' | 'Time Limit Exceeded';
+export type PracticeVerdict = 'Accepted' | 'Wrong Answer' | 'Compilation Error' | 'Runtime Error' | 'Time Limit Exceeded' | 'Memory Limit Exceeded';
 export type SessionUser = { id: string; name: string; email: string; role: 'STUDENT' | 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN' };
 export type LeaderboardRow = {
   rank: number; handle: string; college: string | null; xp: number; level: number;

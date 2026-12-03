@@ -3,6 +3,7 @@ import { AppError } from '../../errors.js';
 import type { PracticeLanguage } from './contracts.js';
 import { cArrayArgument, cArrayHelpers, cArrayPrint, cArrayReturn, isCArray } from './c-arrays.js';
 import { boundaryPrelude, fixtureCallArguments, fixtureShapes, prepareFixture } from './fixture-drivers.js';
+import { NativeStdin } from './native-stdin.js';
 import { intValue, isNodeType, nodeInput, nodePrelude, type NodeType } from './structures.js';
 import { weightedPlan, weightedSampleCount, weightedSampling, type WeightedPlan } from './weighted-sampling.js';
 
@@ -48,8 +49,8 @@ export const nativeSignature = z.object({
   }
 });
 type NativeSignature = z.infer<typeof nativeSignature>;
-type ValueType = z.infer<typeof argumentType>;
-type Value = z.infer<ReturnType<typeof z.json>>;
+export type ValueType = z.infer<typeof argumentType>;
+export type Value = z.infer<ReturnType<typeof z.json>>;
 const methodSignature = z.object({ args: z.array(argumentType).max(16), returns: returnType });
 export const designContract = z.object({
   className: identifier,
@@ -77,11 +78,12 @@ const validators = {
 export type Suite = {
   functionName: string;
   parameterOrder: string[];
-  comparisonMode: 'EXACT' | 'UNORDERED';
+  comparisonMode: 'EXACT' | 'UNORDERED' | 'UNORDERED_NESTED';
+  checker?: string | null;
   nativeSignature?: unknown;
   designContract?: unknown;
 };
-type NativeLanguage = 'java' | 'cpp' | 'c';
+export type NativeLanguage = 'java' | 'cpp' | 'c';
 type DynamicLanguage = Exclude<PracticeLanguage, NativeLanguage>;
 type Argument = { type: ValueType; value: Value; treeRoot?: number };
 
@@ -161,72 +163,37 @@ function literal(language: 'java' | 'cpp', type: ValueType, value: Value): strin
 
 const findTreeNode = { java: 'PracticeTree.find', cpp: 'practice_nodes::find', c: '_practice_tree_find' } as const;
 
-/**
- * Large inputs travel on stdin instead of inside the program, so a generated program stays within the
- * judge's source-size limit (Codebox accepts at most 65,536 base64 characters). Native drivers spill
- * int[] arguments longer than this; dynamic drivers spill the whole argument list past spillChars.
- */
+// Leave headroom under the provider's base64 source limit, including UTF-8.
+const sourceBudget = 40_000;
 export const spillItems = 1000;
 export const spillChars = 8000;
+const exceedsBudget = (source: string) => Buffer.byteLength(source) >= sourceBudget;
 
-const nativeInput = {
-  java: `
-class PracticeInput {
-  static final java.io.InputStream in = new java.io.BufferedInputStream(System.in, 1 << 16);
-  static int next() {
-    try {
-      int b = in.read();
-      while (b != '-' && (b < '0' || b > '9')) { if (b < 0) return 0; b = in.read(); }
-      boolean negative = b == '-';
-      if (negative) b = in.read();
-      int value = 0;
-      while (b >= '0' && b <= '9') { value = value * 10 + (b - '0'); b = in.read(); }
-      return negative ? -value : value;
-    } catch (java.io.IOException error) { throw new RuntimeException(error); }
-  }
-  static int[] ints() { int n = next(); int[] values = new int[n]; for (int i = 0; i < n; i++) values[i] = next(); return values; }
-}
-`,
-  cpp: `
-namespace practice_input {
-inline std::vector<int> ints() { int n = 0; if (!(std::cin >> n)) n = 0; std::vector<int> values(n); for (int& value : values) std::cin >> value; return values; }
-}
-`,
-  c: `
-static int* _practice_read_ints(void) {
-    int n = 0;
-    if (scanf("%d", &n) != 1 || n < 0) n = 0;
-    int* values = (int*)malloc(sizeof(int) * (n > 0 ? n : 1));
-    for (int i = 0; i < n; i++) if (scanf("%d", &values[i]) != 1) values[i] = 0;
-    return values;
-}
-`,
-} as const;
-
-function spillInts(input: string[], values: number[]) {
-  input.push(values.length + '\n' + values.join(' '));
+function spillIfShorter(inline: string, input: string[], build: () => string) {
+  if (!exceedsBudget(inline)) return inline;
+  const spilled = build();
+  // Large learner source can dominate the program even after moving its arguments.
+  if (Buffer.byteLength(spilled) < Buffer.byteLength(inline)) return spilled;
+  input.length = 0;
+  return inline;
 }
 
-function nativeArguments(language: NativeLanguage, args: Argument[], prefix: string, input?: string[]) {
+function nativeArguments(language: NativeLanguage, args: Argument[], prefix: string, input?: NativeStdin, writeInput = true) {
   const declarations: string[] = [];
   const names = args.map((_, i) => prefix + i);
   const references: string[] = [];
   const pass = args.flatMap(({ type, value, treeRoot }, i) => {
     const name = names[i]!;
     if (treeRoot !== undefined) {
+      if (input) declarations.push(...input.bind('int', value, name + '_value', 'int', writeInput).declarations);
       references.push((language === 'java' ? 'TreeNode ' : 'TreeNode* ') + name + ' = ' +
-        findTreeNode[language] + '(' + names[treeRoot] + ', ' + JSON.stringify(value) + ');');
+        findTreeNode[language] + '(' + names[treeRoot] + ', ' + (input ? name + '_value' : JSON.stringify(value)) + ');');
       return [name];
     }
-    if (input && type === 'int[]' && (value as number[]).length > spillItems) {
-      spillInts(input, value as number[]);
-      if (language === 'c') {
-        declarations.push('int* ' + name + ' = _practice_read_ints();');
-        return [name, String((value as number[]).length)];
-      }
-      declarations.push((language === 'java' ? 'int[] ' : 'std::vector<int> ') + name + ' = ' +
-        (language === 'java' ? 'PracticeInput.ints();' : 'practice_input::ints();'));
-      return [name];
+    if (input) {
+      const bound = input.bind(type, value, name, language === 'java' ? javaType(type) : cppType(type), writeInput);
+      declarations.push(...bound.declarations);
+      return bound.pass;
     }
     if (language === 'java' || language === 'cpp') {
       declarations.push((language === 'java' ? javaType(type) : cppType(type)) + ' ' + name + ' = ' + literal(language, type, value) + ';');
@@ -400,6 +367,11 @@ function nativeProgram(language: NativeLanguage, code: string, className: string
     ') {\n    ' + statements + '\n    ' + (cpp ? 'std::cout << char(10);' : 'putchar(10);') + '\n    return 0;\n}\n';
 }
 
+// CommonJS drivers have require; ES-module drivers (TypeScript ending in `export {}`) use
+// process.getBuiltinModule (Node 20.16+). eval keeps both working without @types/node.
+const readDynamicArgs = 'JSON.parse(eval(\'typeof require === "function" ? require("fs") : process.getBuiltinModule("fs")\').readFileSync(0, \'utf8\'))';
+const readPythonArgs = '__import__(\'sys\').stdin.read()';
+
 const dynamicHelper = (type: NodeType) => ({
   ListNode: '_practice_list', TreeNode: '_practice_tree', GraphNode: '_practice_graph',
 })[type];
@@ -410,28 +382,27 @@ function dynamicInput(language: DynamicLanguage, type: ValueType | undefined, li
   return type && isNodeType(type) ? dynamicHelper(type) + '(' + literal + ')' : literal;
 }
 
-function dynamicFunction(language: DynamicLanguage, code: string, fn: string, args: Value[], signature?: NativeSignature, typed: Argument[] = [], boundary?: number, input: string[] = []) {
+function dynamicFunction(language: DynamicLanguage, code: string, fn: string, args: Value[], signature?: NativeSignature, typed: Argument[] = [], boundary?: number, input: string[] = [], forceSpill = false) {
   const output = signature?.outputArgument;
   const returns = output === undefined ? signature?.returns : typed[output]!.type;
   const nodes = nodeTypes([...(signature?.args ?? []), returns ?? '']);
   const python = language === 'python';
   const encoded = JSON.stringify(args);
-  const spilled = encoded.length > spillChars;
-  if (spilled) input.push(encoded);
+  const spilled = forceSpill || encoded.length > spillChars;
+  if (spilled) input.push(encoded + '\n');
   // eval('require') reaches CommonJS require from TypeScript without @types/node.
-  const readArgs = 'JSON.parse(eval(\'require\')(\'fs\').readFileSync(0, \'utf8\'))';
   if (!python && !nodes.size && output === undefined && !signature?.fixture && !signature?.treeCodec) {
     if (spilled) {
       // Indexed arguments, not a spread: TypeScript rejects spreading an untyped array into fixed parameters.
-      return code + '\n;{\nconst _practice_args = ' + readArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
+      return code + '\n;{\nconst _practice_args = ' + readDynamicArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
         args.map((_, i) => '_practice_args[' + i + ']').join(', ') + ')));\n}\n';
     }
     return code + '\n;console.log(JSON.stringify(' + fn + '(' + args.map((value) => JSON.stringify(value)).join(', ') + ')));\n';
   }
   const lines: string[] = [];
   const references: string[] = [];
-  if (python) lines.push('_practice_args = _practice_json.loads(' + (spilled ? '__import__(\'sys\').stdin.read()' : JSON.stringify(encoded)) + ')');
-  else if (spilled) lines.push('const _practice_args = ' + readArgs + ';');
+  if (python) lines.push('_practice_args = _practice_json.loads(' + (spilled ? readPythonArgs : JSON.stringify(encoded)) + ')');
+  else if (spilled) lines.push('const _practice_args = ' + readDynamicArgs + ';');
   const names = args.map((_, i) => '_practice_arg_' + i);
   args.forEach((value, i) => {
     const literal = python || spilled ? '_practice_args[' + i + ']' : JSON.stringify(value);
@@ -504,7 +475,7 @@ class PracticeLists {
   static List<Double> of(double[] a) { List<Double> r = new ArrayList<>(); for (double v : a) r.add(v); return r; }
 }`;
 
-function nativeFunction(language: NativeLanguage, code: string, fn: string, args: Argument[], signature: NativeSignature, boundary?: number, input: string[] = []) {
+function nativeFunction(language: NativeLanguage, code: string, fn: string, args: Argument[], signature: NativeSignature, boundary?: number, input?: NativeStdin) {
   const { returns, outputArgument: output, treeCodec, treeResult } = signature;
   const { declarations, pass, names } = nativeArguments(language, args, '_practice_arg_', input);
   const className = treeCodec?.className ?? 'Solution';
@@ -556,10 +527,10 @@ function nativeFunction(language: NativeLanguage, code: string, fn: string, args
     declarations.push(...cArrayReturn(resultType, fn, pass, '_practice_result'));
   } else declarations.push(nativeEmit(language, resultType, call));
   return nativeProgram(language, code, className, declarations, nodeTypes([...args.map(({ type }) => type), resultType]),
-    (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + listHelpers + (input.length ? nativeInput[language] : ''));
+    (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + listHelpers + (input?.prelude() ?? ''));
 }
 
-function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null) {
+function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null, input?: string[]) {
   const python = language === 'python';
   const keepVoid = design.resultMode === 'all';
   const constructorResult = !sample && keepVoid && design.includeConstructor !== false;
@@ -567,11 +538,15 @@ function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<
   const types = signatures && nodeTypes([...signatures.constructorArgs, ...Object.values(signatures.methods).flatMap(({ args, returns }) => [...args, returns])]);
   const invoke = (i: number) => args[i]!.map((value, j) => {
     const type = i === 0 ? signatures?.constructorArgs[j] : signatures?.methods[operations[i]!]?.args[j];
-    const literal = python ? '_practice_values[' + i + '][' + j + ']' : JSON.stringify(value);
+    const literal = input && i !== 0 ? '_practice_values[_practice_i][' + j + ']'
+      : python || input ? '_practice_values[' + i + '][' + j + ']' : JSON.stringify(value);
     return dynamicInput(language, type, literal);
   }).join(', ');
   const operationLine = (name: string, i: number) => {
-    const call = '_practice_obj.' + name + '(' + invoke(i + 1) + ')';
+    const target = '_practice_obj.' + name;
+    const parameters = input && !signatures ? '_practice_values[_practice_i]' : undefined;
+    const call = parameters && !python ? target + '.apply(_practice_obj, ' + parameters + ')'
+      : target + '(' + (parameters ? '*' + parameters : invoke(i + 1)) + ')';
     const type = signatures?.methods[name]?.returns;
     if (type === 'void') return call + (python ? keepVoid ? '\n_practice_items.append(None)' : '' : keepVoid ? ';\n_practice_items.push(null);' : ';');
     const result = type && isNodeType(type) ? dynamicHelper(type) + '_json(' + call + ')' : call;
@@ -584,25 +559,40 @@ function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<
     ? [python
       ? 'for _practice_draw in range(' + weightedSampleCount + '): _practice_items.append(_practice_obj.' + sample.method + '())'
       : 'for (let _practice_draw = 0; _practice_draw < ' + weightedSampleCount + '; _practice_draw++) _practice_items.push(_practice_obj.' + sample.method + '());']
-    : operations.slice(1).map(operationLine);
+    : input ? [] : operations.slice(1).map(operationLine);
+  if (input) input.push(JSON.stringify([operations, args]) + '\n');
+  if (input && !sample && operations.length > 1) {
+    const names = [...new Set(operations.slice(1))];
+    const dispatch = names.map((name, index) => {
+      const statements = operationLine(name, operations.indexOf(name, 1) - 1);
+      if (python) return '    ' + (index ? 'elif' : 'if') + ' _practice_ops[_practice_i] == ' + JSON.stringify(name) + ':\n' +
+        statements.split('\n').map((line) => '        ' + line).join('\n');
+      return '    case ' + JSON.stringify(name) + ': { ' + statements + ' break; }';
+    });
+    if (python) lines.push('for _practice_i in range(1, len(_practice_ops)):', ...dispatch);
+    else lines.push('for (let _practice_i = 1; _practice_i < _practice_ops.length; _practice_i++) {',
+      '  switch (_practice_ops[_practice_i]) {', ...dispatch, '  }', '}');
+  }
   const prelude = nodePrelude(language, types ?? new Set());
   if (python) {
     const result = signatures || keepVoid ? '_practice_items' : '[item for item in _practice_items if item is not None]';
     return (types?.size ? 'from __future__ import annotations\n' : '') + code +
-      '\nimport json as _practice_json\n' + prelude + '\n_practice_values = _practice_json.loads(' + JSON.stringify(JSON.stringify(args)) + ')\n' +
+      '\nimport json as _practice_json\n' + prelude + '\n' + (input
+        ? '_practice_ops, _practice_values = _practice_json.loads(' + readPythonArgs + ')\n'
+        : '_practice_values = _practice_json.loads(' + JSON.stringify(JSON.stringify(args)) + ')\n') +
       '_practice_obj = ' + design.className + '(' + invoke(0) + ')\n_practice_items = ' + (constructorResult ? '[None]' : '[]') + '\n' +
       lines.join('\n') + '\nprint(_practice_json.dumps(' + result + '))\n';
   }
-  return code + '\n;' + prelude + '\n{ const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
+  return code + '\n;' + prelude + '\n{\n' + (input ? 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
     'const _practice_items' + (language === 'typescript' ? ': unknown[]' : '') + ' = ' +
     (constructorResult ? '[null]' : '[]') + ';\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(_practice_items)); }\n' + (language === 'typescript' && types?.has('GraphNode') ? 'export {};\n' : '');
 }
 
-function nativeDesign(language: NativeLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null) {
+function nativeDesign(language: NativeLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null, input?: NativeStdin) {
   const { className, resultMode, signatures } = design;
   if (!signatures) invalid();
-  const ctor = nativeArguments(language, typedArguments(signatures.constructorArgs, args[0]!), '_practice_ctor_');
+  const ctor = nativeArguments(language, typedArguments(signatures.constructorArgs, args[0]!), '_practice_ctor_', input);
   const call = ctor.pass.join(', ');
   const initialize = language === 'java' ? className + ' instance = new ' + className + '(' + call + ');'
     : language === 'cpp' ? className + ' instance{' + call + '};'
@@ -621,28 +611,48 @@ function nativeDesign(language: NativeLanguage, code: string, design: z.infer<ty
     const draw = language === 'c' ? className + '_' + sample.method + '(instance)' : 'instance.' + sample.method + '()';
     body.push('for (int _practice_draw = 0; _practice_draw < ' + weightedSampleCount + '; _practice_draw++) {',
       'if (_practice_draw != 0) ' + print(','), nativeEmit(language, 'int', draw), '}', print(']'));
-    return nativeProgram(language, code, className, body, used);
+    return nativeProgram(language, code, className, body, used, input?.prelude());
   }
   let separator = constructorResult;
-  operations.slice(1).forEach((name, i) => {
+  const operationBody = (name: string, i: number, argsForCall: ReturnType<typeof nativeArguments>) => {
+    const statements = [...argsForCall.declarations];
     const signature = signatures.methods[name]!;
-    const argsForCall = nativeArguments(language, typedArguments(signature.args, args[i + 1]!), '_practice_op_' + i + '_');
     for (const type of nodeTypes([...signature.args, signature.returns])) used.add(type);
     const method = language === 'c' ? className + '_' + name : 'instance.' + name;
     const pass = language === 'c' ? ['instance', ...argsForCall.pass] : argsForCall.pass;
     const nativeCall = method + '(' + pass.join(', ') + ')';
-    body.push(...argsForCall.declarations);
-    if (signature.returns === 'void') body.push(nativeCall + ';');
+    if (signature.returns === 'void') statements.push(nativeCall + ';');
     if (signature.returns !== 'void' || all) {
-      if (separator) body.push(print(','));
+      if (input) statements.push('if (_practice_separator) ' + print(','), '_practice_separator = true;');
+      else if (separator) statements.push(print(','));
       if (language === 'c' && isCArray(signature.returns)) {
-        body.push(...cArrayReturn(signature.returns, method, pass, '_practice_result_' + i));
-      } else body.push(signature.returns === 'void' ? print('null') : nativeEmit(language, signature.returns, nativeCall));
+        statements.push(...cArrayReturn(signature.returns, method, pass, '_practice_result_' + i));
+      } else statements.push(signature.returns === 'void' ? print('null') : nativeEmit(language, signature.returns, nativeCall));
       separator = true;
     }
+    return statements;
+  };
+  const methods = operations.slice(1);
+  if (input && methods.length) {
+    const indexes = new Map([...new Set(methods)].map((name, index) => [name, index]));
+    const dispatch: string[] = [];
+    for (const [name, index] of indexes) {
+      const argsForCall = nativeArguments(language, typedArguments(signatures.methods[name]!.args,
+        args[methods.indexOf(name) + 1]!), '_practice_op_', input, false);
+      dispatch.push('case ' + index + ': {', ...operationBody(name, index, argsForCall), 'break;', '}');
+    }
+    body.push((language === 'java' ? 'boolean' : 'bool') + ' _practice_separator = ' + constructorResult + ';',
+      'for (int i = 0; i < ' + methods.length + '; i++) {', 'switch (' + input.expression('int') + ') {', ...dispatch, '}', '}');
+    methods.forEach((name, i) => {
+      input.value(indexes.get(name)!);
+      for (const value of args[i + 1]!) input.value(value);
+    });
+  } else methods.forEach((name, i) => {
+    const argsForCall = nativeArguments(language, typedArguments(signatures.methods[name]!.args, args[i + 1]!), '_practice_op_' + i + '_');
+    body.push(...operationBody(name, i, argsForCall));
   });
   body.push(print(']'));
-  return nativeProgram(language, code, className, body, used);
+  return nativeProgram(language, code, className, body, used, input?.prelude());
 }
 
 export type Program = { source: string; stdin: string };
@@ -651,7 +661,7 @@ export type Program = { source: string; stdin: string };
 export function buildProgram(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson?: string): Program {
   const input: string[] = [];
   const source = driverSource(language, suite, inputJson, code, expectedOutputJson, input);
-  return { source, stdin: input.length ? input.join('\n') + '\n' : '' };
+  return { source, stdin: input.join('') };
 }
 
 export function buildDriver(language: PracticeLanguage, suite: Suite, inputJson: string, code: string, expectedOutputJson?: string): string {
@@ -679,7 +689,13 @@ function driverSource(language: PracticeLanguage, suite: Suite, inputJson: strin
       });
     }
     const sample = weightedPlan(design.data, inputJson, expectedOutputJson);
-    return native ? nativeDesign(language, code, design.data, operations, args, sample) : dynamicDesign(language, code, design.data, operations, args, sample);
+    if (native) {
+      const inline = nativeDesign(language, code, design.data, operations, args, sample);
+      return spillIfShorter(inline, input, () => nativeDesign(language, code, design.data, operations, args, sample, new NativeStdin(language, input)));
+    }
+    if (inputJson.length > spillChars) return dynamicDesign(language, code, design.data, operations, args, sample, input);
+    const inline = dynamicDesign(language, code, design.data, operations, args, sample);
+    return spillIfShorter(inline, input, () => dynamicDesign(language, code, design.data, operations, args, sample, input));
   }
   if (!identifier.safeParse(suite.functionName).success) invalid();
   const args = suite.parameterOrder.map((name) => {
@@ -698,9 +714,20 @@ function driverSource(language: PracticeLanguage, suite: Suite, inputJson: strin
       const types: ValueType[] = contract.fixture === 'sharedListTail' ? ['ListNode', 'ListNode', 'ListNode'] : contract.args;
       typed = typedArguments(types.slice(0, prepared.inputs.length), prepared.inputs as Value[]);
     }
-    if (native) return nativeFunction(language, code, suite.functionName, typed, contract, boundary, input);
-    return dynamicFunction(language, code, suite.functionName, typed.map(({ value }) => value), contract, typed, boundary, input);
+    if (native) {
+      if (!typed.some(({ type, value }) => type === 'int[]' && (value as Value[]).length > spillItems)) {
+        const inline = nativeFunction(language, code, suite.functionName, typed, contract, boundary);
+        return spillIfShorter(inline, input, () => nativeFunction(language, code, suite.functionName, typed, contract, boundary, new NativeStdin(language, input)));
+      }
+      return nativeFunction(language, code, suite.functionName, typed, contract, boundary, new NativeStdin(language, input));
+    }
+    const values = typed.map(({ value }) => value);
+    const inline = dynamicFunction(language, code, suite.functionName, values, contract, typed, boundary, input);
+    return input.length ? inline : spillIfShorter(inline, input,
+      () => dynamicFunction(language, code, suite.functionName, values, contract, typed, boundary, input, true));
   }
   if (native) invalid();
-  return dynamicFunction(language, code, suite.functionName, args, undefined, [], undefined, input);
+  const inline = dynamicFunction(language, code, suite.functionName, args, undefined, [], undefined, input);
+  return input.length ? inline : spillIfShorter(inline, input,
+    () => dynamicFunction(language, code, suite.functionName, args, undefined, [], undefined, input, true));
 }

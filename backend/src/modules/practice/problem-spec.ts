@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { buildDriver, designContract, nativeSignature } from './drivers.js';
+import { checkerName } from './checkers.js';
 import { languageKey, startersSchema } from './languages.js';
 
 export const problemSlug = z.string().min(3).max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -14,7 +15,8 @@ export const problemSpec = z.object({
   editorial: z.string().trim().max(12000).optional(),
   functionName: identifier, parameterOrder: z.array(identifier).max(16),
   nativeSignature: nativeSignature.optional(), designContract: designContract.optional(),
-  comparisonMode: z.enum(['EXACT', 'UNORDERED']).default('EXACT'),
+  comparisonMode: z.enum(['EXACT', 'UNORDERED', 'UNORDERED_NESTED']).default('EXACT'),
+  checker: checkerName.optional(),
   contestOnly: z.boolean().optional(),
   starters: startersSchema.refine((value) => Object.keys(value).length > 0),
   visible: z.array(testcase).min(1).max(10), hidden: z.array(testcase).min(1).max(15),

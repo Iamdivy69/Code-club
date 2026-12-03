@@ -29,6 +29,7 @@ describe.skipIf(!connection)('teacher problems with PostgreSQL', () => {
     app = createApp(db, {
       NODE_ENV: 'test', PORT: 5010, DATABASE_URL: connection!, JWT_SECRET: 'local-teacher-import-test-signing-key',
     }, async (source) => {
+      if (source.startsWith('/* memory fixture */')) return { status: 11, stdout: '', stderr: '', compileOutput: '', time: .1, memory: 250_000 };
       let stdout = '';
       runInNewContext(source, { console: { log(value: string) { stdout = String(value); } } }, { timeout: 1000 });
       return { status: 3, stdout, stderr: '', compileOutput: '', time: .01, memory: 900 };
@@ -116,6 +117,35 @@ describe.skipIf(!connection)('teacher problems with PostgreSQL', () => {
     expect(conflict.statusCode).toBe(409);
     expect(conflict.json().problems[1]).toMatchObject({ ok: false, code: 'SLUG_USED', status: 409 });
     expect(await db.problem.findUnique({ where: { slug: another.meta.slug } })).toBeNull();
+  });
+
+  it('persists an imported checker and uses it and the memory verdict in Run and Submit', async () => {
+    const item = bundle('answer-checker');
+    item.meta.functionName = 'findPeak';
+    item.meta.checker = 'find-peak-element';
+    item.starter = {
+      java: 'class Solution {\n  public int findPeak(int[] nums) { return 0; }\n}',
+      javascript: 'function findPeak(nums) { return 0; }',
+    };
+    item.testcases = [{ input: { nums: [1, 2, 1, 6, 3] }, expectedOutput: 3 }];
+    item.hiddenTestcases = [{ input: { nums: [0, 4, 1, 5, 2] }, expectedOutput: 3 }];
+    const slug = item.meta.slug;
+    const imported = await upload([item]);
+    expect(imported.statusCode, imported.body).toBe(201);
+    const record = await db.problem.findUniqueOrThrow({ where: { slug }, include: { practiceContract: true } });
+    expect(record.practiceContract?.checker).toBe('find-peak-element');
+
+    const payload = { problemSlug: slug, language: 'javascript', code: 'function findPeak(nums) { return 1; }' };
+    const run = await request('POST', '/judge/run', teacher, payload);
+    expect(run.json().results).toEqual([expect.objectContaining({ passed: true })]);
+    const accepted = await request('POST', '/judge/submit', teacher, { ...payload, requestKey: randomUUID() });
+    expect(accepted.json().submission.verdict).toBe('Accepted');
+    const memory = { ...payload, code: '/* memory fixture */ ' + payload.code };
+    const failedRun = await request('POST', '/judge/run', teacher, memory);
+    expect(failedRun.json().results[0]).toMatchObject({ passed: false, error: 'Memory Limit Exceeded' });
+    const failedSubmit = await request('POST', '/judge/submit', teacher, { ...memory, requestKey: randomUUID() });
+    expect(failedSubmit.json().submission.verdict).toBe('Memory Limit Exceeded');
+    expect(await db.practiceSubmission.count({ where: { problemId: record.id, verdict: 'MEMORY_LIMIT_EXCEEDED' } })).toBe(1);
   });
 
   it('rolls back the rest of a batch when concurrent imports collide', async () => {

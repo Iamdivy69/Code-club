@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { judge0 } from '../src/modules/practice/judge.js';
 import { buildDriver } from '../src/modules/practice/drivers.js';
 import { languages } from '../src/modules/practice/languages.js';
-import { evaluate, outputsMatch } from '../src/modules/practice/evaluation.js';
+import { evaluate, executionVerdict, outputsMatch, publicDiagnostic } from '../src/modules/practice/evaluation.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,8 +20,8 @@ describe('Judge0 contract', () => {
     expect(url.searchParams.get('wait')).toBe('true');
     expect(options).toMatchObject({ method: 'POST', redirect: 'error', headers: { 'X-Auth-Token': 'test-key' } });
     expect(JSON.parse(String(options.body))).toMatchObject({
-      source_code: Buffer.from(source).toString('base64'), language_id: 63, cpu_time_limit: 2,
-      wall_time_limit: 5, memory_limit: 256_000, max_processes_and_or_threads: 60, max_file_size: 1024,
+      source_code: Buffer.from(source).toString('base64'), language_id: 63, cpu_time_limit: 3,
+      wall_time_limit: 7.5, memory_limit: 256_000, max_processes_and_or_threads: 60, max_file_size: 1024,
     });
   });
 
@@ -90,16 +90,18 @@ it('maps all six production language IDs and builds function drivers with typed 
   const fetchMock = vi.fn<(url: URL, options: RequestInit) => Promise<Response>>().mockImplementation(async () =>
     new Response(JSON.stringify({ status: { id: 3 }, stdout: Buffer.from('2').toString('base64') })));
   vi.stubGlobal('fetch', fetchMock);
-  const ids = [];
+  const payloads = [];
   for (const language of Object.values(languages)) {
     const source = buildDriver(language.key, { functionName: 'countAbove', parameterOrder: ['values', 'threshold'],
       comparisonMode: 'EXACT', nativeSignature: { args: ['int[]', 'int'], returns: 'int' },
     }, '{"values":[5,6],"threshold":4}', '/* exercise source */');
     expect(source).toContain('countAbove');
     await judge0('http://127.0.0.1:2358/submissions')(source, language.key);
-    ids.push(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1].body)).language_id);
+    const { language_id, cpu_time_limit, wall_time_limit, memory_limit } = JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1].body));
+    payloads.push([language_id, cpu_time_limit, wall_time_limit, memory_limit]);
   }
-  expect(ids).toEqual([71, 63, 62, 54, 50, 74]);
+  expect(payloads).toEqual([[71, 6, 15, 256_000], [63, 3, 7.5, 256_000], [62, 3, 7.5, 256_000],
+    [54, 2, 5, 256_000], [50, 2, 5, 256_000], [74, 3, 7.5, 256_000]]);
 });
 
 it('generates constructor and operation calls in order', () => {
@@ -118,6 +120,14 @@ describe('judge behavior', () => {
     expect(outputsMatch('a\r\nb', 'a\nb', 'EXACT')).toBe(true);
   });
 
+  it('compares inner arrays as multisets only in the nested mode', () => {
+    expect(outputsMatch('[[1,2,2],[3],[3]]', '[[3],[2,1,2],[3]]', 'UNORDERED_NESTED')).toBe(true);
+    expect(outputsMatch('[[1,2,2],[3],[3]]', '[[3],[2,1,2]]', 'UNORDERED_NESTED')).toBe(false);
+    expect(outputsMatch('[[1,2,2],[3]]', '[[3],[1,1,2]]', 'UNORDERED_NESTED')).toBe(false);
+    expect(outputsMatch('[[[1,2],3]]', '[[3,[2,1]]]', 'UNORDERED_NESTED')).toBe(false);
+    expect(outputsMatch('[[1,2],[3]]', '[[3],[2,1]]', 'EXACT')).toBe(false);
+  });
+
   it('invokes the function in the authored parameter order and recognizes failed engine statuses', async () => {
     const suite = { functionName: 'countAbove', parameterOrder: ['values', 'threshold'], comparisonMode: 'EXACT' as const };
     const test = { position: 0, hidden: false, inputJson: '{"threshold":4,"values":[5,6]}', expectedOutputJson: '2' };
@@ -125,4 +135,32 @@ describe('judge behavior', () => {
     expect((await evaluate(execute, suite, test, 'function countAbove(){}')).verdict).toBe('TIME_LIMIT_EXCEEDED');
     expect(execute.mock.calls[0]?.[0]).toContain('countAbove([5,6], 4)');
   });
+});
+
+
+it('distinguishes the runtime memory threshold, SIGKILL, and ordinary runner failures', () => {
+  const result = { stdout: '', stderr: 'runtime failure', compileOutput: '', time: null };
+  expect(executionVerdict({ ...result, status: 11, memory: 243_199 })).toBe('RUNTIME_ERROR');
+  const execution = { ...result, status: 11, memory: 243_200 };
+  const verdict = executionVerdict(execution);
+  expect(verdict).toBe('MEMORY_LIMIT_EXCEEDED');
+  expect(publicDiagnostic({ verdict, execution })).toBe('Memory Limit Exceeded');
+  expect(executionVerdict({ ...execution, status: 5, exitSignal: 9 })).toBe('MEMORY_LIMIT_EXCEEDED');
+  expect(executionVerdict({ ...execution, status: 5 })).toBe('TIME_LIMIT_EXCEEDED');
+  expect(executionVerdict({ ...execution, status: 3 })).toBe('ACCEPTED');
+  expect(executionVerdict({ ...execution, status: 6 })).toBe('COMPILATION_ERROR');
+  expect(executionVerdict({ ...execution, status: 12, memory: null })).toBe('RUNTIME_ERROR');
+  expect(() => executionVerdict({ ...execution, status: 13 })).toThrow(/did not return a verdict/);
+});
+
+it('uses explicit provider memory diagnostics without relying on learner stderr', async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({
+    status: { id: 5, description: 'Time Limit Exceeded' }, message: 'Memory limit exceeded.', memory: null, exit_signal: 9,
+  })).mockResolvedValueOnce(Response.json({
+    status: { id: 11 }, stderr: Buffer.from('Memory limit exceeded').toString('base64'), memory: 10,
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  const execute = judge0('http://127.0.0.1:3000/submissions');
+  expect(executionVerdict(await execute('source'))).toBe('MEMORY_LIMIT_EXCEEDED');
+  expect(executionVerdict(await execute('source'))).toBe('RUNTIME_ERROR');
 });
