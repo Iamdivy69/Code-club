@@ -12,6 +12,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY shared ./shared
 COPY backend ./backend
+COPY scripts/catalogue-publish.mts ./scripts/
 RUN npm run db:generate && npm run build -w @codeclub/backend
 WORKDIR /app/backend
 USER node

@@ -20,7 +20,8 @@
 **/*.sqlite
 **/*.sqlite3
 integration
-scripts
+scripts/*
+!scripts/catalogue-publish.mts
 *.md
 .idea
 .vscode
