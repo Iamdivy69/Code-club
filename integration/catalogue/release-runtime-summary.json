@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-02T10:23:16.016Z",
+  "generatedAt": "2026-12-03T06:57:24.093Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 111,
@@ -912,7 +912,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-02T10:23:16.016Z",
+  "updatedAt": "2026-12-03T06:57:24.093Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -954,6 +954,13 @@
     },
     {
       "generatedAt": "2026-12-02T10:23:16.016Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "accounts-merge"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T06:57:24.093Z",
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "accounts-merge"

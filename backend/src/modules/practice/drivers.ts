@@ -396,6 +396,45 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
     '\nconsole.log(JSON.stringify(' + converted + '));\n}\n' + (language === 'typescript' && nodes.has('GraphNode') ? 'export {};\n' : '');
 }
 
+/** Splits a Java parameter list at top-level commas (commas inside generics stay). */
+function javaParameters(list: string) {
+  const parts: string[] = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '<') depth++;
+    else if (list[i] === '>') depth--;
+    else if (list[i] === ',' && depth === 0) { parts.push(list.slice(start, i)); start = i + 1; }
+  }
+  if (list.trim()) parts.push(list.slice(start));
+  return parts.map((part) => part.replace(/@\w+(\([^)]*\))?/g, '').replace(/\bfinal\b/g, '').trim());
+}
+
+/**
+ * Catalogue starters may declare Java collection parameters (List<String>, List<List<Integer>>)
+ * where the judge holds arrays. Returns, per parameter, whether the learner's declaration of `fn`
+ * takes a collection, so the harness converts the array before the call.
+ */
+function javaCollectionParameters(code: string, fn: string, count: number): boolean[] {
+  const declaration = new RegExp('[\\w>\\]]\\s+' + fn.replaceAll('$', '\\$') + '\\s*\\(([^)]*)\\)\\s*(?:throws[^{;]*)?\\{').exec(code);
+  if (!declaration) return Array(count).fill(false);
+  const params = javaParameters(declaration[1]!);
+  if (params.length !== count) return Array(count).fill(false);
+  return params.map((param) => /^(?:java\.util\.)?(?:List|ArrayList|Collection|Iterable)\s*</.test(param));
+}
+
+const javaLists = `
+class PracticeLists {
+  static List<String> of(String[] a) { return new ArrayList<>(Arrays.asList(a)); }
+  static List<List<String>> of(String[][] a) { List<List<String>> r = new ArrayList<>(); for (String[] row : a) r.add(of(row)); return r; }
+  static List<Integer> of(int[] a) { List<Integer> r = new ArrayList<>(); for (int v : a) r.add(v); return r; }
+  static List<List<Integer>> of(int[][] a) { List<List<Integer>> r = new ArrayList<>(); for (int[] row : a) r.add(of(row)); return r; }
+  static List<Long> of(long[] a) { List<Long> r = new ArrayList<>(); for (long v : a) r.add(v); return r; }
+  static List<Character> of(char[] a) { List<Character> r = new ArrayList<>(); for (char v : a) r.add(v); return r; }
+  static List<List<Character>> of(char[][] a) { List<List<Character>> r = new ArrayList<>(); for (char[] row : a) r.add(of(row)); return r; }
+  static List<Boolean> of(boolean[] a) { List<Boolean> r = new ArrayList<>(); for (boolean v : a) r.add(v); return r; }
+  static List<Double> of(double[] a) { List<Double> r = new ArrayList<>(); for (double v : a) r.add(v); return r; }
+}`;
+
 function nativeFunction(language: NativeLanguage, code: string, fn: string, args: Argument[], signature: NativeSignature, boundary?: number) {
   const { returns, outputArgument: output, treeCodec, treeResult } = signature;
   const { declarations, pass, names } = nativeArguments(language, args, '_practice_arg_');
@@ -403,7 +442,15 @@ function nativeFunction(language: NativeLanguage, code: string, fn: string, args
   if (language === 'java') declarations.push(className + ' solution = new ' + className + '();');
   if (language === 'cpp') declarations.push(className + ' solution;');
   const target = language !== 'c' ? 'solution.' : '';
-  const fixturePass = fixtureCallArguments(language, signature.fixture, pass);
+  let fixturePass = fixtureCallArguments(language, signature.fixture, pass);
+  let listHelpers = '';
+  if (language === 'java' && !signature.fixture && output === undefined) {
+    const collections = javaCollectionParameters(code, fn, fixturePass.length);
+    if (collections.some((flag, i) => flag && args[i]?.type.endsWith('[]'))) {
+      fixturePass = fixturePass.map((name, i) => collections[i] && args[i]?.type.endsWith('[]') ? 'PracticeLists.of(' + name + ')' : name);
+      listHelpers = javaLists;
+    }
+  }
   const call = target + fn + '(' + fixturePass.join(', ') + ')';
   const resultType = returns === 'void' ? args[output!]!.type : returns;
   if (treeCodec) {
@@ -431,7 +478,7 @@ function nativeFunction(language: NativeLanguage, code: string, fn: string, args
     declarations.push(...cArrayReturn(resultType, fn, pass, '_practice_result'));
   } else declarations.push(nativeEmit(language, resultType, call));
   return nativeProgram(language, code, className, declarations, nodeTypes([...args.map(({ type }) => type), resultType]),
-    boundary === undefined ? '' : boundaryPrelude(language, boundary));
+    (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + listHelpers);
 }
 
 function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<typeof designContract>, operations: string[], args: Value[][], sample: WeightedPlan | null) {

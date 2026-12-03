@@ -68,6 +68,25 @@ describe('advanced execution contracts', () => {
     expect(javaSource).not.toContain('java.lang.reflect');
     expect(javaSource).toContain('static Object[] boxed(Object v)');
   });
+
+  it('converts arrays for Java parameters the learner declares as List, and leaves arrays alone', () => {
+    const suite: Suite = {
+      functionName: 'accountsMerge', parameterOrder: ['accounts', 'limit'], comparisonMode: 'EXACT',
+      nativeSignature: { args: ['string[][]', 'int'], returns: 'int' },
+    };
+    const input = JSON.stringify({ accounts: [['John', 'a@x']], limit: 1 });
+    const asList = buildDriver('java', suite, input,
+      'class Solution {\n  public int accountsMerge(List<List<String>> accounts, final int limit) { return accounts.size(); }\n}');
+    expect(asList).toContain('solution.accountsMerge(PracticeLists.of(_practice_arg_0), _practice_arg_1)');
+    expect(asList).toContain('static List<List<String>> of(String[][] a)');
+    const generic = buildDriver('java', suite, input,
+      'class Solution {\n  public int accountsMerge(java.util.List<java.util.List<String>> accounts, int limit) { return 0; }\n}');
+    expect(generic).toContain('PracticeLists.of(_practice_arg_0)');
+    const asArray = buildDriver('java', suite, input,
+      'class Solution {\n  public int accountsMerge(String[][] accounts, int limit) { return accounts.length; }\n}');
+    expect(asArray).toContain('solution.accountsMerge(_practice_arg_0, _practice_arg_1)');
+    expect(asArray).not.toContain('class PracticeLists');
+  });
 });
 
 
