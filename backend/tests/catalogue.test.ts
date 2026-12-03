@@ -11,6 +11,7 @@ import { persistCatalogue } from '../src/modules/practice/catalogue-store.js';
 import { loadCatalogueSolutions, solutionManifest, verifyCatalogue } from '../src/modules/practice/catalogue-verification.js';
 import { getProblem, listProblems } from '../src/modules/practice/repository.js';
 import { practiceService } from '../src/modules/practice/service.js';
+import { executionPolicy } from '../src/modules/practice/execution-policy.js';
 
 const temporary: string[] = [];
 const scalar = { title: 'Batch total', topic: 'Arrays', difficulty: 'Easy', functionName: 'total', comparisonMode: 'exact' };
@@ -211,6 +212,14 @@ describe.skipIf(!connection)('catalogue apply on PostgreSQL', () => {
       await expect(service.submit(actor, { ...input, requestKey: randomUUID() })).rejects.toMatchObject({ code: 'CATALOGUE_EXECUTION_PENDING', statusCode: 409 });
       expect(executionCalls).toBe(0);
       expect(await service.list(actor)).toContainEqual(expect.objectContaining({ ...target, status: 'SOLVED' }));
+
+      const release = executionPolicy(new Map([[slug, { contentDigest: published.contract.catalogue!.contentDigest, languages: new Set(['python']) }]]));
+      const released = practiceService(db, async () => { throw new Error('Catalogue reads must not execute code'); }, false, release);
+      expect(await released.list(actor)).toContainEqual(expect.objectContaining({ ...target, languages: ['python'] }));
+      const releasedDetail = await released.detail(actor, target.slug);
+      expect(releasedDetail.executionPending).toBeUndefined();
+      expect(releasedDetail.languages.map(({ key }) => key)).toEqual(['python']);
+      expect((await service.detail(actor, target.slug)).languages.map(({ key }) => key)).toContain('javascript');
 
       await writeFile(join(path, 'testcases.json'), JSON.stringify([{ input: { values: [4] }, expectedOutput: 4 }]));
       const stale = await review(root, slug, { target, expectedContentVersion: 2 }, 'r2');

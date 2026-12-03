@@ -54,6 +54,7 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   scope: 'practice' | 'solver' = 'solver', billingEnabled = false, policy: ExecutionPolicy = executionPolicy()): Promise<ProblemDetail> {
   const item = await getProblem(db, slug, userId, false, scope);
   const starter = startersSchema.parse(item.starterCode);
+  const listedLanguages = new Set(policy.listed(item.contract.catalogue, Object.keys(starter)));
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
   const activeContest = item.contract.contestOnly && Boolean(await db.practiceCompetitionProblem.findFirst({
     where: { problemId: item.id, competition: { ...openCompetitions(), hostId: { not: userId } } }, select: { problemId: true },
@@ -63,7 +64,7 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
     id: item.id, slug: item.slug, title: item.title, topic: item.topic, difficulty: item.difficulty,
     status: status(exclusiveStatus, item.practiceProgress[0]?.status, item.progress[0]?.status), starterCode: starter,
     ...(item.contract.contestOnly && { contestOnly: true as const }),
-    languages: Object.values(languages).filter(({ key }) => starter[key]).map(({ key, label, editor, indentSize }) => ({ key, label, editor, indentSize })),
+    languages: Object.values(languages).filter(({ key }) => listedLanguages.has(key)).map(({ key, label, editor, indentSize }) => ({ key, label, editor, indentSize })),
     ...(policy.pending(item.contract.catalogue) && { executionPending: true }),
     saved: item.practiceStudyItems[0]?.saved ?? false, note: item.practiceStudyItems[0]?.note ?? '', editorial: editorialLocked ? null : item.contract.editorial,
     ...(editorialLocked && { editorialLocked: true }),
