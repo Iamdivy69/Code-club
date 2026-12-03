@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T10:34:00.368Z",
+  "generatedAt": "2026-12-03T10:39:20.414Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 1058,
@@ -8609,7 +8609,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T10:34:00.368Z",
+  "updatedAt": "2026-12-03T10:39:20.414Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -9056,6 +9056,22 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "path-sum-ii"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T10:39:20.414Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "palindrome-partitioning",
+        "palindromic-substrings",
+        "partition-equal-subset-sum",
+        "partition-labels",
+        "path-sum-ii",
+        "path-with-minimum-effort",
+        "peak-index-mountain-array",
+        "perfect-squares",
+        "permutation-in-string",
+        "permutations"
       ]
     }
   ]
