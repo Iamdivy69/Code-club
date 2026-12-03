@@ -2,10 +2,10 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T06:57:24.093Z",
+  "generatedAt": "2026-12-03T07:22:05.722Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
-  "checkedPairs": 111,
+  "checkedPairs": 171,
   "entries": [
     {
       "slug": "3sum-closest",
@@ -527,6 +527,490 @@
       ]
     },
     {
+      "slug": "binary-search",
+      "status": "passed",
+      "contentDigest": "38c1399335c8748e9a0ec12c89ccade74da949f06e055fa88ff3db22a08a5682",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
+        }
+      ]
+    },
+    {
+      "slug": "binary-search-tree-iterator",
+      "status": "failed",
+      "contentDigest": "5d26c226542f44e67b31269ad86f62b46ff7685f61d99829364baa5327cd5665",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "binary-tree-level-order-traversal",
+      "status": "passed",
+      "contentDigest": "b4b83282471aa3acda9724418536abf3be1327add0ba485b2c4048cdbe7d06c4",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "binary-tree-right-side-view",
+      "status": "passed",
+      "contentDigest": "070bacf73e523060fdd68c71687511847d15123e80734606c445e10610337fef",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "bitwise-and-numbers-range",
+      "status": "passed",
+      "contentDigest": "87f678082c03af0a58db8763b48e3a9f340bf4cde0c69ffd54c7c4520d0c9cd6",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "boats-to-save-people",
+      "status": "passed",
+      "contentDigest": "655780f485d69938c658554291eab529bcb20ede6a79f1d1b09486c6bee61d3b",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "burst-balloons",
+      "status": "passed",
+      "contentDigest": "25f82916b2da01c5bdf1fd6f2645b0644c7c0c4c23a5b9cccb4cef5d0396ba5b",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "candy",
+      "status": "passed",
+      "contentDigest": "17a441521f81d56629ff15bae2bd54bf563b1f7ad1a77551fff6effe72feb932",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "car-fleet",
+      "status": "passed",
+      "contentDigest": "cf742360eab7dd6e545be0f5613177021995b64c749125c7277a913152697a4c",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "cheapest-flights-within-k-stops",
+      "status": "passed",
+      "contentDigest": "556118ef1da32bee3495d2d7f3b79a280ee9f53429394d9739c193222f4eee18",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 3,
+          "totalCases": 3
+        }
+      ]
+    },
+    {
       "slug": "clone-graph",
       "status": "passed",
       "contentDigest": "4dd42154f96f053051e1d10fe6fef1d355c71e764e36b2258129c34cddc3104b",
@@ -912,7 +1396,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T06:57:24.093Z",
+  "updatedAt": "2026-12-03T07:22:05.722Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -964,6 +1448,59 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "accounts-merge"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:16:03.981Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search",
+        "binary-search-tree-iterator",
+        "binary-tree-level-order-traversal",
+        "binary-tree-right-side-view",
+        "bitwise-and-numbers-range",
+        "boats-to-save-people",
+        "burst-balloons",
+        "candy",
+        "car-fleet",
+        "cheapest-flights-within-k-stops"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:17:09.451Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:17:38.156Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:18:21.676Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T07:22:05.722Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "binary-search",
+        "binary-search-tree-iterator",
+        "binary-tree-level-order-traversal",
+        "binary-tree-right-side-view",
+        "bitwise-and-numbers-range",
+        "boats-to-save-people",
+        "burst-balloons",
+        "candy",
+        "car-fleet",
+        "cheapest-flights-within-k-stops"
       ]
     }
   ]
