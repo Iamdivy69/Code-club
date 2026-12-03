@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T18:41:57.652Z",
+  "generatedAt": "2026-12-03T18:50:22.732Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
@@ -486,49 +486,49 @@
     {
       "slug": "best-time-to-buy-sell-stock-iii",
       "status": "passed",
-      "contentDigest": "e2a56ae8e625dc9a42c937df6b6e6e9f1742c9dd487ef4dd383e07ffb8e7e2f3",
+      "contentDigest": "ae116fcafcd655ee80cf37d4089f770933bf9354b9dccf8a7a5016e2332b4ba2",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
@@ -731,294 +731,294 @@
     {
       "slug": "bitwise-and-numbers-range",
       "status": "passed",
-      "contentDigest": "87f678082c03af0a58db8763b48e3a9f340bf4cde0c69ffd54c7c4520d0c9cd6",
+      "contentDigest": "4afec84484abec6fa07f0392d9c223faf505005f844fe1b25b13022e1309079d",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "boats-to-save-people",
       "status": "passed",
-      "contentDigest": "655780f485d69938c658554291eab529bcb20ede6a79f1d1b09486c6bee61d3b",
+      "contentDigest": "01d679858ce62dc6e9cacfe275b8f632045a9c4575c6baa00bb61e291f8e2adb",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 3,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "burst-balloons",
       "status": "passed",
-      "contentDigest": "25f82916b2da01c5bdf1fd6f2645b0644c7c0c4c23a5b9cccb4cef5d0396ba5b",
+      "contentDigest": "37835a3c592154cb328dbf811a1008e1c4f4ab0a10206aecb7fdaf9f44f8215f",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "candy",
       "status": "passed",
-      "contentDigest": "17a441521f81d56629ff15bae2bd54bf563b1f7ad1a77551fff6effe72feb932",
+      "contentDigest": "6557a12d61d8874001fe1d7a27a52e0b37f919d3a43c242591015909a99b68b5",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 1,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "car-fleet",
       "status": "passed",
-      "contentDigest": "cf742360eab7dd6e545be0f5613177021995b64c749125c7277a913152697a4c",
+      "contentDigest": "7de36d6dd937a812ecde991ef3a1004a13e8176d7b900859387e39305bf060aa",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "cheapest-flights-within-k-stops",
       "status": "passed",
-      "contentDigest": "556118ef1da32bee3495d2d7f3b79a280ee9f53429394d9739c193222f4eee18",
+      "contentDigest": "9fa4a554b436fe8ee14194304f4c4e2c9541154dbf77bb2af8e741bf60cbb844",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 3,
+          "acceptedCases": 4,
           "rejectedCases": 3,
-          "totalCases": 3
+          "totalCases": 4
         }
       ]
     },
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T18:41:57.652Z",
+  "updatedAt": "2026-12-03T18:50:22.732Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13399,6 +13399,19 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "basic-calculator-ii"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T18:50:22.732Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "best-time-to-buy-sell-stock-iii",
+        "bitwise-and-numbers-range",
+        "boats-to-save-people",
+        "burst-balloons",
+        "candy",
+        "car-fleet",
+        "cheapest-flights-within-k-stops"
       ]
     }
   ]
