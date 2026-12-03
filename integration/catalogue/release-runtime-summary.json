@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T08:11:10.539Z",
+  "generatedAt": "2026-12-03T08:14:12.559Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
   "checkedPairs": 343,
@@ -2118,43 +2118,49 @@
     },
     {
       "slug": "diameter-of-binary-tree",
-      "status": "failed",
+      "status": "passed",
       "contentDigest": "13d2ec700fd96728009e1cc5121d55087ffdca72dabec8e0e93a9419a5c1f061",
       "languages": [
         {
           "language": "javascript",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         },
         {
           "language": "typescript",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         },
         {
           "language": "python",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         },
         {
           "language": "java",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         },
         {
           "language": "cpp",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         },
         {
           "language": "c",
-          "status": "accepted-fixture-failed",
-          "acceptedCases": 4,
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 5,
           "totalCases": 5
         }
       ]
@@ -2785,7 +2791,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T08:11:10.539Z",
+  "updatedAt": "2026-12-03T08:14:12.559Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -2963,6 +2969,13 @@
         "diameter-of-binary-tree",
         "dungeon-game",
         "encode-and-decode-strings"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T08:14:12.559Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "diameter-of-binary-tree"
       ]
     }
   ]
