@@ -430,7 +430,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
     : returns && isNodeType(returns) ? dynamicHelper(returns) + '_json(' + result + ')' : result;
   if (python) {
     return (nodes.size ? 'from __future__ import annotations\n' : '') + code + '\nimport json as _practice_json\n' +
-      nodePrelude(language, nodes) + '\n' + (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + lines.join('\n') + '\nprint(_practice_json.dumps(' + converted + '))\n';
+      nodePrelude(language, nodes) + '\n' + (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + lines.join('\n') + '\nprint(_practice_json.dumps(' + converted + ', separators=(",", ":")))\n';
   }
   return code + '\n;' + nodePrelude(language, nodes) + '\n{\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(' + converted + '));\n}\n' + (language === 'typescript' && nodes.has('GraphNode') ? 'export {};\n' : '');
@@ -581,7 +581,7 @@ function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<
         ? '_practice_ops, _practice_values = _practice_json.loads(' + readPythonArgs + ')\n'
         : '_practice_values = _practice_json.loads(' + JSON.stringify(JSON.stringify(args)) + ')\n') +
       '_practice_obj = ' + design.className + '(' + invoke(0) + ')\n_practice_items = ' + (constructorResult ? '[None]' : '[]') + '\n' +
-      lines.join('\n') + '\nprint(_practice_json.dumps(' + result + '))\n';
+      lines.join('\n') + '\nprint(_practice_json.dumps(' + result + ', separators=(",", ":")))\n';
   }
   return code + '\n;' + prelude + '\n{\n' + (input ? 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
     'const _practice_items' + (language === 'typescript' ? ': unknown[]' : '') + ' = ' +
