@@ -5,6 +5,7 @@ import Community from '../platform/Community';
 import { Notifications } from '../platform/Notifications';
 import { LeaderboardView } from '../platform/Leaderboard';
 import Competitions, { CompetitionDetail } from '../platform/Competitions';
+import { TeacherProblems } from '../platform/TeacherProblems';
 import Placement from '../platform/Placement';
 import Study, { PublicProfile } from '../platform/Study';
 import Editions from '../platform/Editions';
@@ -39,6 +40,7 @@ export function WorkspaceRoutes({ privatePage, publicPage = (page) => page, lega
     <Route path="compiler" element={privatePage(<Suspense fallback={<Loading>Loading the compiler…</Loading>}><Compiler /></Suspense>)} />
     <Route path="interviews/*" element={privatePage(<Suspense fallback={<Loading>Loading interviews…</Loading>}><MockInterviews /></Suspense>)} />
     <Route path="competitions" element={privatePage(<Competitions />)} />
+    <Route path="competitions/my-problems" element={privatePage(<TeacherProblems />)} />
     <Route path="competitions/:id" element={privatePage(<CompetitionDetail />)} />
     <Route path="placement" element={privatePage(<Placement />)} />
     <Route path="notifications" element={privatePage(<Notifications />)} />

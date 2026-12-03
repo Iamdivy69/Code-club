@@ -704,6 +704,7 @@ model PracticeProblemContract {
   comparisonMode  PracticeComparison @default(EXACT) @map("comparison_mode")
   hiddenSetEnabled Boolean           @default(true) @map("hidden_set_enabled")
   contestOnly      Boolean           @default(false) @map("contest_only")
+  teacherPrivate   Boolean           @default(false) @map("teacher_private")
   enabled         Boolean            @default(false)
   problem         Problem            @relation(fields: [problemId], references: [id], onDelete: Cascade)
   cases           PracticeTestCase[]

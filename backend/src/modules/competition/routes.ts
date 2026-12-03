@@ -1,17 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
-import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { isUniqueViolation } from '../../unique-violation.js';
-import { contestProblem, publishedPractice } from '../practice/visibility.js';
+import { organizerContestProblem, publishedPractice } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { registerBattleLobby } from './battle-lobby.js';
 import { competitionPhase, lockCompetition, openCompetitions } from './lifecycle.js';
+import { organizer } from './organizer.js';
 
 const ids = z.object({ id: z.uuid() });
-const organizer = { emailVerified: true, role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] } } satisfies Prisma.UserWhereInput;
 const code = z.string().trim().toUpperCase().regex(/^(?:[0-9A-F]{6}|[0-9A-F]{12})$/);
 const problemSlugs = z.array(z.string().trim().min(1).max(200)).min(1);
 const input = z.union([
@@ -39,16 +38,19 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
   app.get('/problem-options', async (request) => {
     const { id } = await authenticate(request);
     const { kind } = z.object({ kind: z.enum(['CONTEST', 'BATTLE']).default('CONTEST') }).parse(request.query);
-    const canUseExclusive = kind === 'CONTEST' && Boolean(await db.user.findFirst({ where: { id, ...organizer }, select: { id: true } }));
+    const host = kind === 'CONTEST' && await db.user.findFirst({ where: { id, ...organizer }, select: { role: true } });
     const problems = await db.problem.findMany({
       where: {
         practiceContract: { hiddenSetEnabled: true, catalogue: { is: null } },
-        OR: canUseExclusive ? [publishedPractice, contestProblem] : [publishedPractice],
+        OR: host ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
       },
-      select: { slug: true, title: true, practiceContract: { select: { contestOnly: true } } },
+      select: { slug: true, title: true, createdByUserId: true, practiceContract: { select: { contestOnly: true, teacherPrivate: true } } },
       orderBy: { title: 'asc' }, take: 500,
     });
-    return { problems: problems.map(({ slug, title, practiceContract }) => ({ slug, title, contestOnly: practiceContract?.contestOnly ?? false })) };
+    return { problems: problems.map(({ slug, title, createdByUserId, practiceContract }) => ({
+      slug, title, contestOnly: practiceContract?.contestOnly ?? false,
+      ...(practiceContract?.teacherPrivate && { mine: createdByUserId === id }),
+    })) };
   });
   app.get('/', async (request) => {
     const { id } = await authenticate(request);
@@ -94,7 +96,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       const problems = await tx.problem.findMany({
         where: {
           slug: { in: data.problemSlugs }, practiceContract: { hiddenSetEnabled: true, catalogue: { is: null } },
-          OR: data.kind === 'CONTEST' && isOrganizer ? [publishedPractice, contestProblem] : [publishedPractice],
+          OR: data.kind === 'CONTEST' && isOrganizer ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
         },
         select: { id: true, slug: true, practiceContract: { select: { contentVersion: true } } },
       });

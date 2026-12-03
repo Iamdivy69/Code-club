@@ -6,6 +6,7 @@ import type { ProblemSummary } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { slugUrl, useResource } from './resource';
+import { teacherProblemsPage } from './TeacherProblems';
 
 type Event = { id: string; title: string; description: string; kind: 'CONTEST' | 'BATTLE'; isPrivate: boolean;
   startsAt: string | null; endsAt: string | null; status: 'Lobby' | 'Upcoming' | 'Active' | 'Ended';
@@ -31,7 +32,7 @@ function localInput(value: number) {
 function CreateEvent({ cancelled }: { cancelled(): void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [kind, setKind] = useState<'CONTEST' | 'BATTLE'>('CONTEST');
-  const catalogue = useResource<{ problems: Array<{ slug: string; title: string; contestOnly: boolean }> }>('/practice/competitions/problem-options?kind=' + kind);
+  const catalogue = useResource<{ problems: Array<{ slug: string; title: string; contestOnly: boolean; mine?: boolean }> }>('/practice/competitions/problem-options?kind=' + kind);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
@@ -77,7 +78,7 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
     <fieldset className="problem-picker"><legend>Problems ({selected.length}/{problemLimit})</legend>
       {catalogue.error && <p role="alert" className="error">{catalogue.error}</p>}
       {catalogue.data?.problems.filter((item) => !battle || !item.contestOnly).map((item) => <label className="check-label" key={item.slug}><input type="checkbox"
-        checked={selected.includes(item.slug)} disabled={!selected.includes(item.slug) && selected.length >= problemLimit} onChange={(event) => setSelected((slugs) => event.target.checked ? [...slugs, item.slug] : slugs.filter((slug) => slug !== item.slug))} />{item.title}{item.contestOnly && <span className="muted">(Contest only)</span>}</label>)}
+        checked={selected.includes(item.slug)} disabled={!selected.includes(item.slug) && selected.length >= problemLimit} onChange={(event) => setSelected((slugs) => event.target.checked ? [...slugs, item.slug] : slugs.filter((slug) => slug !== item.slug))} />{item.title}{item.contestOnly && <span className="muted">{item.mine ? '(Mine)' : '(Contest only)'}</span>}</label>)}
     </fieldset>
     {notice && <p className="error" role="alert">{notice}</p>}
     <div className="inline-controls"><button className="button primary" disabled={busy || !selected.length || selected.length > problemLimit}>{battle ? 'Create battle room' : 'Create competition'}</button><button className="button" type="button" onClick={cancelled}>Cancel</button></div>
@@ -86,6 +87,7 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
 
 export default function Competitions() {
   const list = useResource<{ events: Event[] }>('/practice/competitions');
+  const { user } = useSession();
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
@@ -104,6 +106,7 @@ export default function Competitions() {
     <header className="catalogue-header">
       <div><h1>Competitions</h1><p className="muted">Solve problems in timed contests or compete in teams.</p></div>
       <div className="inline-controls">
+        {user && user.role !== 'STUDENT' && <Link className="button" to={teacherProblemsPage}>My problems</Link>}
         <Link className="button" to="/practice/leaderboard">Leaderboard</Link>
         <button className="button primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</button>
       </div>

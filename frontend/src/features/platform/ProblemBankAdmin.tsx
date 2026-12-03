@@ -5,6 +5,10 @@ import { ActionForm } from './ActionForm';
 import { useResource } from './resource';
 
 const path = '/practice/admin/problems';
+type BankProblem = {
+  title: string; slug: string; topic: string; isPublished: boolean; contestOnly: boolean;
+  teacherPrivate: boolean; owner?: { name: string; email: string } | null;
+};
 const template = {
   slug: 'example-problem', title: 'Example problem', topic: 'Arrays', difficulty: 'EASY',
   description: 'Return the first element of a nonempty array.', contestOnly: false,
@@ -14,15 +18,21 @@ const template = {
 };
 
 export function ProblemBankAdmin() {
-  const bank = useResource<{ problems: Array<{ title: string; slug: string; topic: string; isPublished: boolean; contestOnly: boolean }> }>(path);
+  const bank = useResource<{ problems: BankProblem[] }>(path);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState<string>();
-  async function publish(slug: string, published: boolean) {
+  async function update(row: BankProblem) {
     if (pending) return;
-    setPending(slug); setError(''); setMessage('');
-    try { await api.put(path + '/' + encodeURIComponent(slug) + '/publish', { published }); bank.reload(); setMessage('Catalogue updated.'); }
-    catch (error) { setError(errorMessage(error, 'Could not update publishing state.')); }
+    setPending(row.slug); setError(''); setMessage('');
+    const target = path + '/' + encodeURIComponent(row.slug);
+    try {
+      if (row.teacherPrivate) await api.put(target + '/approve');
+      else await api.put(target + '/publish', { published: !row.isPublished });
+      bank.reload();
+      setMessage(row.teacherPrivate ? 'Teacher problem approved.' : 'Catalogue updated.');
+    }
+    catch (error) { setError(errorMessage(error, row.teacherPrivate ? 'Could not approve this problem.' : 'Could not update publishing state.')); }
     finally { setPending(undefined); }
   }
 
@@ -30,8 +40,10 @@ export function ProblemBankAdmin() {
     <section className="feature-card">
       <h2><Code2 size={18} /> Problem catalogue</h2>
       {bank.data?.problems.map((row) => <div className="feature-row" key={row.slug}>
-        <div><strong>{row.title}</strong><p className="muted">{row.topic} · {row.isPublished ? 'Published' : 'Draft'}{row.contestOnly ? ' · Contest only' : ''}</p></div>
-        <button className="button" disabled={!!pending} onClick={() => void publish(row.slug, !row.isPublished)}>{row.isPublished ? 'Unpublish' : 'Publish'}</button>
+        <div><strong>{row.title}</strong><p className="muted">{row.topic} · {row.teacherPrivate ? 'Pending approval' : row.isPublished ? 'Published' : 'Draft'}{row.contestOnly ? ' · Contest only' : ''}</p>
+          {row.owner && <p className="muted">{row.owner.name} ({row.owner.email})</p>}
+        </div>
+        <button className="button" disabled={!!pending} onClick={() => void update(row)}>{row.teacherPrivate ? 'Approve' : row.isPublished ? 'Unpublish' : 'Publish'}</button>
       </div>)}
       {!bank.data && !bank.error && <p role="status">Loading problem catalogue...</p>}
       {(error || bank.error) && <p className="error" role="alert">{error || bank.error}</p>}

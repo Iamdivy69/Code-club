@@ -13,6 +13,8 @@ const actions = {
   practice_settings_updated: ['accounts', 'Operational settings updated'],
   practice_progress_reset: ['accounts', 'Practice progress reset'],
   practice_problem_created: ['catalogue', 'Problem draft created'],
+  practice_problem_approved: ['catalogue', 'Teacher problem approved'],
+  practice_problem_deleted: ['catalogue', 'Private teacher problem deleted'],
   practice_problem_published: ['catalogue', 'Problem published'],
   practice_problem_unpublished: ['catalogue', 'Problem unpublished'],
   practice_ambassador_claimed: ['community', 'Ambassador milestone claimed'],

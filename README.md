@@ -107,6 +107,8 @@ Set `PRACTICE_PROFILE_SIGN_SECRET` to the same stable secret of at least 32 char
 
 ## Import a problem catalogue
 
+Teachers can use **Competitions → My problems** to import their own JSON bundles. See [teacher problem import](docs/TEACHER-PROBLEM-IMPORT.md) for the downloadable template, supported signatures and approval workflow.
+
 An offline preview scans the folder layout used by Code Club and prints JSON with source digests, convertible languages, and review gaps.
 
 ```powershell
