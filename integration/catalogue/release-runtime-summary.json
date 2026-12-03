@@ -2,10 +2,10 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T11:48:01.537Z",
+  "generatedAt": "2026-12-03T11:54:08.272Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
-  "checkedPairs": 1476,
+  "checkedPairs": 1488,
   "entries": [
     {
       "slug": "3sum-closest",
@@ -11993,9 +11993,107 @@
           "totalCases": 3
         }
       ]
+    },
+    {
+      "slug": "word-search",
+      "status": "passed",
+      "contentDigest": "7d2572faa9d331141baf3cdc3fff1d3860ffd90d8e9472146823a63d761beffb",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "word-search-ii",
+      "status": "passed",
+      "contentDigest": "9902e01f4b82a08456478a5033120d17d37318329f4cbc6e95aece533000f463",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 3,
+          "rejectedCases": 2,
+          "totalCases": 3
+        }
+      ]
     }
   ],
-  "updatedAt": "2026-12-03T11:48:01.537Z",
+  "updatedAt": "2026-12-03T11:54:08.272Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -12614,6 +12712,14 @@
       "slugs": [
         "validate-binary-search-tree",
         "word-break"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T11:54:08.272Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "word-search",
+        "word-search-ii"
       ]
     }
   ]
