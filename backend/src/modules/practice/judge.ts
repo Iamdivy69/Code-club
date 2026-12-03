@@ -66,11 +66,21 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
       max_file_size: 1024,
     });
     async function submit(target: URL) {
-      const response = await fetch(target, {
-        method: 'POST', redirect: 'error', signal, headers: { 'content-type': 'application/json', ...headers }, body,
-      });
-      const data: unknown = await response.json().catch(() => null);
-      return { status: response.status, ok: response.ok, data };
+      // A judge that is shedding load answers 429; wait as it asks (bounded) and retry until the
+      // overall timeout, instead of reporting the runner as unavailable.
+      for (;;) {
+        const response = await fetch(target, {
+          method: 'POST', redirect: 'error', signal, headers: { 'content-type': 'application/json', ...headers }, body,
+        });
+        if (response.status === 429) {
+          await response.body?.cancel();
+          const seconds = Number(response.headers.get('retry-after'));
+          await delay(Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 10) * 1000 : 1000, undefined, { signal });
+          continue;
+        }
+        const data: unknown = await response.json().catch(() => null);
+        return { status: response.status, ok: response.ok, data };
+      }
     }
     try {
       let submitted = await submit(url);

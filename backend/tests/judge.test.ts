@@ -25,6 +25,17 @@ describe('Judge0 contract', () => {
     });
   });
 
+  it('waits and resubmits when the judge sheds load with 429, instead of reporting it unavailable', async () => {
+    const fetchMock = vi.fn<(url: URL, options?: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json({ error: 'Too many requests' }, { status: 429, headers: { 'retry-after': '1' } }))
+      .mockResolvedValueOnce(Response.json({ status: { id: 3 }, stdout: Buffer.from('ok\n').toString('base64') }, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const started = Date.now();
+    expect(await judge0('http://127.0.0.1:3000/submissions', 'k')('print(1)', 'python')).toMatchObject({ status: 3, stdout: 'ok\n' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(900);
+  });
+
   it('polls the same Judge0 origin after an explicit wait rejection', async () => {
     const token = '11111111-1111-4111-8111-111111111111';
     const fetchMock = vi.fn<(url: URL, options?: RequestInit) => Promise<Response>>()
