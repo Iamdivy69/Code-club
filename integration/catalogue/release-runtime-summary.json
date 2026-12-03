@@ -2,10 +2,10 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T07:56:36.381Z",
+  "generatedAt": "2026-12-03T08:11:10.539Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r1",
   "passed": false,
-  "checkedPairs": 284,
+  "checkedPairs": 343,
   "entries": [
     {
       "slug": "3sum-closest",
@@ -2026,6 +2026,471 @@
       ]
     },
     {
+      "slug": "design-hashmap",
+      "status": "passed",
+      "contentDigest": "9fa5ec1830f98f66ef88900f3410633e5dd19488b93af61f3adc50023c74998b",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 2,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "design-twitter",
+      "status": "passed",
+      "contentDigest": "a97b1238adbae6ddb0d70198577eb3c9c452298bd39216cbdc1017b4f15b16b6",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 2,
+          "rejectedCases": 1,
+          "totalCases": 2
+        }
+      ]
+    },
+    {
+      "slug": "diameter-of-binary-tree",
+      "status": "failed",
+      "contentDigest": "13d2ec700fd96728009e1cc5121d55087ffdca72dabec8e0e93a9419a5c1f061",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 4,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "distinct-subsequences",
+      "status": "passed",
+      "contentDigest": "d9a2ca8fde2c40f0f2384a30bc11b91eaa4976b42081745ba81e13da1af9694e",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 4,
+          "rejectedCases": 1,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "dungeon-game",
+      "status": "failed",
+      "contentDigest": "8427bf4717ff92b3bcafc997cb8bb567cb214b67ef09fd819c39cbcda8381d89",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "typescript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "python",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "java",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "cpp",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        },
+        {
+          "language": "c",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 3,
+          "totalCases": 4
+        }
+      ]
+    },
+    {
+      "slug": "edit-distance",
+      "status": "passed",
+      "contentDigest": "cecc600211ec9130d118a53c091fa0ae00d78ed6032f048538b0a6991e47d2de",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "encode-and-decode-strings",
+      "status": "failed",
+      "contentDigest": "4b1b28e0b641d80ef7196f5695270c2b289e657fd12fba5d07cd969e31905470",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "accepted-fixture-failed",
+          "acceptedCases": 0,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "evaluate-reverse-polish-notation",
+      "status": "passed",
+      "contentDigest": "244fc6b963da7383d8813a7df51db2e21acc2e8b2a62a880fc156d32f7ab49de",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 5,
+          "rejectedCases": 1,
+          "totalCases": 5
+        }
+      ]
+    },
+    {
+      "slug": "excel-sheet-column-number",
+      "status": "passed",
+      "contentDigest": "9fe1dfd04068e19e9e9deb8e2c461fd90eab4dc3b30c2824cc6bf1bad4ae87d0",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        }
+      ]
+    },
+    {
+      "slug": "fibonacci-number",
+      "status": "passed",
+      "contentDigest": "5fa65b1eee8897dc7b77c143986ea25e8890ceaa2e59de2c90afac81b2ef2861",
+      "languages": [
+        {
+          "language": "javascript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "typescript",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "python",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "java",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "cpp",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        },
+        {
+          "language": "c",
+          "status": "passed",
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
+        }
+      ]
+    },
+    {
       "slug": "first-bad-version",
       "status": "passed",
       "contentDigest": "38eec82f90dcf308be9563a0cbf6bee5725b9f0937f67717ab71d7badeeef5ae",
@@ -2320,7 +2785,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T07:56:36.381Z",
+  "updatedAt": "2026-12-03T08:11:10.539Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -2473,6 +2938,31 @@
         "decode-ways",
         "design-add-search-words",
         "design-circular-queue"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T08:07:36.623Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "design-hashmap",
+        "design-twitter",
+        "diameter-of-binary-tree",
+        "distinct-subsequences",
+        "dungeon-game",
+        "edit-distance",
+        "encode-and-decode-strings",
+        "evaluate-reverse-polish-notation",
+        "excel-sheet-column-number",
+        "fibonacci-number"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-03T08:11:10.539Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "diameter-of-binary-tree",
+        "dungeon-game",
+        "encode-and-decode-strings"
       ]
     }
   ]
