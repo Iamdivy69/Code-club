@@ -135,6 +135,7 @@ describe.skipIf(!connection)('Roadmap with PostgreSQL', () => {
     await app?.close();
     if (db) {
       await db.roadmapChapter.deleteMany({ where: { id: { in: [chapterId, secondChapter, hiddenChapter] } } });
+      await db.practiceExam.deleteMany({ where: { ownerId: { in: accounts } } });
       await db.class.deleteMany({ where: { id: { in: [classId, otherClass, crossClass] } } });
       await db.auditLog.deleteMany({ where: { userId: { in: accounts } } });
       await db.problem.deleteMany({ where: { slug: { startsWith: prefix } } });
@@ -161,10 +162,12 @@ describe.skipIf(!connection)('Roadmap with PostgreSQL', () => {
     return request('POST', '/judge/submit', actor, { problemSlug: problem(name).slug, code, language: 'javascript', requestKey: randomUUID() });
   }
 
-  function history(userId: string, problemId: string, verdict: PracticeVerdict, createdAt: Date): Prisma.PracticeSubmissionCreateManyInput {
+  function history(userId: string, problemId: string, verdict: PracticeVerdict, createdAt: Date,
+    examId?: string): Prisma.PracticeSubmissionCreateManyInput {
     const passed = verdict === 'ACCEPTED' ? 1 : 0;
     return { userId, problemId, createdAt, verdict, code: passCode, language: 'javascript', problemVersion: 1,
-      passed: passed * 2, total: 2, visiblePassed: passed, hiddenPassed: passed, requestKey: randomUUID(), requestDigest: digest };
+      passed: passed * 2, total: 2, visiblePassed: passed, hiddenPassed: passed, requestKey: randomUUID(), requestDigest: digest,
+      ...(examId && { examId, hiddenTotal: 2 }) };
   }
 
   it('includes only judged problems visible to the caller and calculates filtered chapter totals', async () => {
@@ -239,6 +242,23 @@ describe.skipIf(!connection)('Roadmap with PostgreSQL', () => {
     expect(stats.solvedByDifficulty.EASY).toBeGreaterThanOrEqual(2);
     expect(stats.streak.current).toBeGreaterThanOrEqual(2);
     expect(stats.percentage).toBe(Math.round(100 * stats.solved / stats.total));
+  });
+
+  it('does not backfill exam submissions into roadmap progress', async () => {
+    const { id, itemId } = problem('historical');
+    const examId = randomUUID();
+    await db.practiceExam.create({ data: {
+      id: examId, ownerId: teacher.id, universityId, classIds: [classId], title: prefix + '-exam',
+      instructions: '', startsAt: new Date(Date.now() - 3_600_000), endsAt: new Date(Date.now() + 3_600_000),
+      durationMinutes: 60, lateJoinMinutes: 10, requireFullscreen: false, blockPaste: false,
+      maxFocusLosses: 3, allowedLanguages: ['javascript'], status: 'ENDED',
+    } });
+    await db.practiceSubmission.create({ data: history(unenrolled.id, id, 'ACCEPTED', new Date(), examId) });
+    const backfill = () => db.$transaction(async (tx) => { await lockRoadmap(tx, true); return backfillRoadmapProgress(tx, [itemId!]); });
+    expect(await backfill()).toBe(0);
+    expect(await db.roadmapProgress.findUnique({ where: { studentId_roadmapProblemId: {
+      studentId: unenrolled.id, roadmapProblemId: itemId!,
+    } } })).toBeNull();
   });
 
   it('requires a live eligible role for personal progress and rejects staff edits to learner state', async () => {

@@ -42,7 +42,7 @@ export function backfillRoadmapProgress(tx: Prisma.TransactionClient, itemIds?: 
         MIN(s.created_at) FILTER (WHERE s.verdict = 'ACCEPTED') AS solved_at,
         MAX(s.created_at) AS last_attempt
       FROM roadmap_problems item
-      JOIN practice_submissions s ON s.problem_id = item.problem_id
+      JOIN practice_submissions s ON s.problem_id = item.problem_id AND s.exam_id IS NULL
       JOIN students student ON student.user_id = s.user_id
       JOIN users u ON u.id = student.user_id AND u.role = 'STUDENT'
       ${itemIds ? Prisma.sql`WHERE item.id IN (${Prisma.join(itemIds.map(id => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
