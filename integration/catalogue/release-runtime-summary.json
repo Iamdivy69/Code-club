@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-03T21:57:18.980Z",
+  "generatedAt": "2026-12-04T00:20:24.971Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
@@ -5988,147 +5988,147 @@
     {
       "slug": "maximum-width-of-binary-tree",
       "status": "passed",
-      "contentDigest": "b9a4c9caade495e7f3b9e89217845346ce7581633992ee510810f152c5e093b9",
+      "contentDigest": "4663f7c332e0cedd06d5db475c6436bc15660053ca4a6edf3b6163577e81bc40",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "maximum-width-ramp",
       "status": "passed",
-      "contentDigest": "d97584435c0c4cb886b294f10bb6960509b8461e1b371ea960bb0e6cd3acc110",
+      "contentDigest": "7d23db73158070408fa656d6765caea77a7ab63647a0a86ed47120020237b48d",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
+          "acceptedCases": 5,
           "rejectedCases": 1,
-          "totalCases": 4
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "maximum-xor-of-two-numbers",
       "status": "passed",
-      "contentDigest": "cdd3ba2a2380622965d24bad4787d6a0dd8b08c22c68df67e98cc8b29b0f0201",
+      "contentDigest": "ae869724c05d36ee4c0d522b1ec377ef24008dfa2107c4449ec120ead91b2601",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 2,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 3,
+          "totalCases": 5
         }
       ]
     },
@@ -6184,140 +6184,140 @@
     {
       "slug": "meeting-rooms",
       "status": "passed",
-      "contentDigest": "3ce8c35587d58047a5b91e0c4bc9966ca6b87935dfba3608f000bdbd10041639",
+      "contentDigest": "6232c222be43243de2735618dd8dbfdb87b0527426985384431403d3de16fd91",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "merge-intervals",
       "status": "passed",
-      "contentDigest": "6275cb2d89b0fca0e912378137997fa5539c05ea0100ad8a8a5be14b86f5fa2a",
+      "contentDigest": "0edab060749d6d2468c232426e9ac47c956f2bbc35db12100428fa61e993b9e0",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "merge-k-sorted-lists",
       "status": "passed",
-      "contentDigest": "44a1a4480ee93cec372cf3945463b84cf4aeeb7f9f1dc385dad068c8f8536f3d",
+      "contentDigest": "977cf8b0e47582bd841f992fe6a0e2ca280c5231c6536b715c459859d2213391",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 1,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 2,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         }
       ]
     },
@@ -6422,49 +6422,49 @@
     {
       "slug": "min-cost-climbing-stairs",
       "status": "passed",
-      "contentDigest": "f7bf50ffd2a09b0e4ff96749af758f357f63a39bef5ba3746cab6b8546571e8c",
+      "contentDigest": "1f9f30608c7f29041c75dc04743c1e2b7755ca971208d94332ada7becdc95092",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 3,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 4,
+          "totalCases": 6
         }
       ]
     },
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-03T21:57:18.980Z",
+  "updatedAt": "2026-12-04T00:20:24.971Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13811,6 +13811,19 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "maximum-subarray"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-04T00:20:24.971Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "maximum-width-of-binary-tree",
+        "maximum-width-ramp",
+        "maximum-xor-of-two-numbers",
+        "meeting-rooms",
+        "merge-intervals",
+        "merge-k-sorted-lists",
+        "min-cost-climbing-stairs"
       ]
     }
   ]
