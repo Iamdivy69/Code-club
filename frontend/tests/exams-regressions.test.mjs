@@ -45,6 +45,7 @@ test('exam and contest builders expose the server-enforced submit grace', () => 
   const competitions = read('features/platform/Competitions.tsx');
   assert.match(builder, /submitGraceSeconds/);
   assert.match(builder, /min=\{0\} max=\{300\}/);
+  assert.match(builder, /A new\s+submission received after the deadline is refused/);
   assert.match(competitions, /name="grace" min=\{0\} max=\{300\} defaultValue=\{5\}/);
   assert.match(competitions, /submitGraceSeconds: Number\(form\.get\('grace'\)\)/);
 });
@@ -62,6 +63,6 @@ test('exam progress is a separate section on every progress view', () => {
   assert.match(progress, /Exam scores are kept separate from practice and roadmap progress/);
   assert.match(read('features/platform/Study.tsx'), /<ExamProgressSection exams=\{data\.exams\} \/>/);
   assert.match(read('features/platform/LearnerAnalytics.tsx'), /<ExamProgressSection exams=\{exams\} \/>/);
-  assert.match(read('features/roadmap/TeacherRoadmap.tsx'), /<ExamProgressSection exams=\{data\.exams\} \/>/);
+  assert.match(read('features/roadmap/TeacherRoadmap.tsx'), /ExamProgressSection exams=\{data\.exams\} resultPath=/);
   assert.match(read('features/platform/AdminAnalytics.tsx'), /data\.exams\.results/);
 });

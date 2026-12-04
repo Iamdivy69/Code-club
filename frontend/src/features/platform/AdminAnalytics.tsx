@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PracticeAnalytics, PracticeAnalyticsTrend } from '../../../../shared/src/types/practice';
 import { slugUrl, useResource } from './resource';
@@ -33,8 +33,9 @@ function TrendChart({ title, periods, field }: {
   </figure>;
 }
 
-function Trends({ bucket }: { bucket: PracticeAnalyticsTrend['bucket'] }) {
-  const { data, error } = useResource<PracticeAnalyticsTrend>(base + '/trend?bucket=' + bucket);
+function Trends({ bucket, universityId }: { bucket: PracticeAnalyticsTrend['bucket']; universityId: string }) {
+  const query = (universityId ? '&universityId=' + encodeURIComponent(universityId) : '');
+  const { data, error } = useResource<PracticeAnalyticsTrend>(base + '/trend?bucket=' + bucket + query);
   if (error) return <p className="error" role="alert">{error}</p>;
   if (!data) return <p role="status">Loading trends…</p>;
   return <>
@@ -69,24 +70,49 @@ function ProblemRanks({ title, rows }: { title: string; rows: PracticeAnalytics[
 }
 
 export function AdminAnalytics() {
-  const { data, error } = useResource<PracticeAnalytics>(base);
+  const [universityId, setUniversityId] = useState('');
+  const [universities, setUniversities] = useState<PracticeAnalytics['scope']['universities']>([]);
+  const query = universityId ? '?universityId=' + encodeURIComponent(universityId) : '';
+  const { data, error } = useResource<PracticeAnalytics>(base + query);
   const [bucket, setBucket] = useState<PracticeAnalyticsTrend['bucket']>('daily');
+  useEffect(() => {
+    if (data?.scope.universities.length) setUniversities(data.scope.universities);
+  }, [data]);
+  const platformWide = Boolean(data?.scope.platform && !data.scope.universityId);
+  const overviewMetrics: Array<[string, number | string]> = data ? [
+    ['Student accounts', data.accounts.students], ['Active student accounts', data.accounts.activeStudents],
+    ['Teacher accounts', data.accounts.teachers], ['Active teacher accounts', data.accounts.activeTeachers],
+    ['Classes', data.classes.total], ['Active classes', data.classes.active],
+    ['Registered today (UTC)', data.accounts.registrationsToday], ['Published problems', data.practice.published],
+    ['Submissions', data.practice.submissions], ['Accepted submissions', data.practice.accepted],
+    ['Acceptance rate', percent(data.practice.acceptanceRate)], ['Problems never solved', data.problems.neverSolved],
+    ['Teachers awaiting approval', data.approvals.teachers],
+    ...(platformWide ? [
+      ['Recruiter accounts', data.accounts.recruiters] as [string, number | string],
+      ['Active recruiters', data.accounts.activeRecruiters] as [string, number | string],
+      ['Placement team members', data.accounts.members] as [string, number | string],
+      ['Active placement members', data.accounts.activeMembers] as [string, number | string],
+      ['Pending recruiter reviews', data.approvals.recruiters] as [string, number | string],
+      ['Pending officer reviews', data.approvals.officers] as [string, number | string],
+    ] : []),
+  ] : [];
   return <>
     {error && <p className="error" role="alert">{error}</p>}
-    {!data && !error && <p role="status">Loading analytics…</p>}
+    <section className="feature-card">
+      <h2>{data?.scope.universityName ?? 'Analytics overview'}</h2>
+      {universities.length > 0 && <label>University
+        <select value={universityId} onChange={(event) => setUniversityId(event.target.value)}>
+          <option value="">All universities</option>
+          {universities.map((school) => <option value={school.id} key={school.id}>{school.name}</option>)}
+        </select>
+      </label>}
+      {data ? <p className="muted">{data.scope.universityName
+        ? 'This page only includes students, teachers, classes, practice activity, roadmap progress and exams at this university.'
+        : 'Platform-wide totals. Choose a university to inspect its scoped analytics.'}</p>
+        : !error && <p role="status">Loading analytics…</p>}
+      {data && <Totals metrics={overviewMetrics} />}
+    </section>
     {data && <>
-      <section className="feature-card">
-        <h2>Practice overview</h2>
-        <Totals metrics={[
-          ['Student accounts', data.accounts.students], ['Active student accounts', data.accounts.activeStudents],
-          ['Recruiter accounts', data.accounts.recruiters], ['Active recruiters', data.accounts.activeRecruiters],
-          ['Placement team members', data.accounts.members], ['Active placement members', data.accounts.activeMembers],
-          ['Registered today (UTC)', data.accounts.registrationsToday], ['Published problems', data.practice.published],
-          ['Submissions', data.practice.submissions], ['Accepted submissions', data.practice.accepted],
-          ['Acceptance rate', percent(data.practice.acceptanceRate)], ['Problems never solved', data.problems.neverSolved],
-          ['Pending recruiter reviews', data.approvals.recruiters], ['Pending officer reviews', data.approvals.officers],
-        ]} />
-      </section>
       <section className="feature-card">
         <h2>Engagement</h2>
         <p className="muted">Counts distinct accounts with at least one Practice submission in each window.</p>
@@ -97,19 +123,37 @@ export function AdminAnalytics() {
         ]} />
       </section>
       <section className="feature-card">
+        <h2>Roadmap progress</h2>
+        <Totals metrics={[
+          ['Roadmap items', data.roadmap.items], ['Students with progress', data.roadmap.students],
+          ['Solved', data.roadmap.solved], ['Attempted', data.roadmap.attempted], ['In progress', data.roadmap.inProgress],
+          ['Average completion', percent(data.roadmap.completionPercent)],
+        ]} />
+        {data.roadmap.chapters.length > 0 && <table className="analytics-table">
+          <thead><tr><th scope="col">Chapter</th><th scope="col">Items</th><th scope="col">Solved</th></tr></thead>
+          <tbody>{data.roadmap.chapters.map((chapter) => <tr key={chapter.id}>
+            <th scope="row">{chapter.title}</th><td>{number.format(chapter.items)}</td><td>{number.format(chapter.solved)}</td>
+          </tr>)}</tbody>
+        </table>}
+      </section>
+      <section className="feature-card">
         <h2>Exams</h2>
         <p className="muted">Exam scores stay separate from practice and roadmap progress. Only released results are counted.</p>
         <Totals metrics={[
-          ['Exam candidates started', data.exams.taken], ['Released exams', data.exams.released],
+          ['Exams held', data.exams.held], ['Participants', data.exams.participants],
+          ['Candidates started', data.exams.taken], ['Released exams', data.exams.released],
+          ['Passed', data.exams.passed], ['Failed', data.exams.failed],
           ['Average released score', percent(data.exams.averagePercent)],
         ]} />
         {data.exams.results.length === 0 ? <p className="muted">No released exam results yet.</p>
           : <table className="analytics-table">
-            <thead><tr><th scope="col">Exam</th><th scope="col">Released</th><th scope="col">Candidates</th><th scope="col">Average</th></tr></thead>
+            <thead><tr><th scope="col">Exam</th><th scope="col">Released</th><th scope="col">Candidates</th>
+              <th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Average</th></tr></thead>
             <tbody>{data.exams.results.map((row) => <tr key={row.id}>
               <th scope="row">{row.title}</th>
               <td>{row.resultsReleasedAt ? row.resultsReleasedAt.slice(0, 10) : '—'}</td>
-              <td>{number.format(row.candidates)}</td><td>{percent(row.averagePercent)}</td>
+              <td>{number.format(row.candidates)}</td><td>{number.format(row.passed)}</td>
+              <td>{number.format(row.failed)}</td><td>{percent(row.averagePercent)}</td>
             </tr>)}</tbody>
           </table>}
       </section>
@@ -119,7 +163,7 @@ export function AdminAnalytics() {
       <div className="inline-controls analytics-intervals" role="group" aria-label="Trend intervals">{Object.entries(buckets).map(([key, label]) =>
         <button className="button" type="button" key={key} aria-pressed={bucket === key}
           onClick={() => setBucket(key as PracticeAnalyticsTrend['bucket'])}>{label}</button>)}</div>
-      <Trends key={bucket} bucket={bucket} />
+      <Trends key={bucket + universityId} bucket={bucket} universityId={universityId} />
     </section>
     {data && <>
       <div className="feature-grid">

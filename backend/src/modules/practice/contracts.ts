@@ -128,11 +128,31 @@ export type ExamProgressEntry = {
   decision: ExamDecision | null; releasedAt: string | null;
 };
 export type ExamProgress = { taken: number; released: ExamProgressEntry[] };
+export type AnalyticsScope = {
+  platform: boolean;
+  universityId: string | null;
+  universityName: string | null;
+  universities: Array<{ id: string; name: string }>;
+};
 export type ExamAnalytics = {
+  held: number;
+  participants: number;
   taken: number;
   released: number;
   averagePercent: number | null;
-  results: Array<{ id: string; title: string; startsAt: string; resultsReleasedAt: string | null; candidates: number; averagePercent: number }>;
+  passed: number;
+  failed: number;
+  results: Array<{ id: string; title: string; startsAt: string; resultsReleasedAt: string | null; candidates: number;
+    averagePercent: number; passed: number; failed: number }>;
+};
+export type RoadmapAnalytics = {
+  items: number;
+  students: number;
+  solved: number;
+  attempted: number;
+  inProgress: number;
+  completionPercent: number | null;
+  chapters: Array<{ id: string; title: string; order: number; items: number; solved: number }>;
 };
 
 export type LearnerAnalytics = {
@@ -146,12 +166,16 @@ export type LearnerAnalytics = {
 };
 
 export type PracticeAnalytics = {
+  scope: AnalyticsScope;
   generatedAt: string;
-  accounts: { students: number; activeStudents: number; recruiters: number; activeRecruiters: number; members: number; activeMembers: number; registrationsToday: number };
-  approvals: { recruiters: number; officers: number };
+  accounts: { students: number; activeStudents: number; teachers: number; activeTeachers: number;
+    recruiters: number; activeRecruiters: number; members: number; activeMembers: number; registrationsToday: number };
+  classes: { total: number; active: number };
+  approvals: { recruiters: number; officers: number; teachers: number };
   practice: { published: number; submissions: number; accepted: number; acceptanceRate: number | null };
   engagement: { active7Days: number; active30Days: number; previous7Days: number; retained: number; retentionPercent: number | null };
   problems: { published: number; neverSolved: number; mostSolved: AnalyticsProblem[]; leastSolved: AnalyticsProblem[] };
+  roadmap: RoadmapAnalytics;
   languages: Array<{ language: string; submissions: number; accepted: number }>;
   exams: ExamAnalytics;
 };

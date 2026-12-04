@@ -103,9 +103,11 @@ describe.skipIf(!connection)('university RBAC with PostgreSQL', () => {
       expect((await request('GET', path)).statusCode, path).toBe(401);
       for (const actor of [student, teacher, noScope]) expect((await request('GET', path, actor)).statusCode, path).toBe(403);
     }
-    for (const path of ['/settings', '/analytics', '/problems', '/universities', '/admins']) {
+    for (const path of ['/settings', '/problems', '/universities', '/admins']) {
       expect((await request('GET', path, manager)).statusCode, path).toBe(403);
     }
+    expect((await request('GET', '/analytics', manager)).statusCode).toBe(200);
+    expect((await request('GET', '/analytics', noScope)).statusCode).toBe(403);
     expect((await request('POST', '/universities', manager, { name: 'Denied' })).statusCode).toBe(403);
     expect((await request('POST', '/admins', manager, {})).statusCode).toBe(403);
     await expect(requireTeacherOrAdmin(db, manager.id)).resolves.toEqual({ universityId: schoolA });

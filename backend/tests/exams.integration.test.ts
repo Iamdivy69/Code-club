@@ -25,8 +25,12 @@ it('bounds grace to requests already received when the deadline passed', () => {
   expect(touchesDeadline(deadline, new Date(+deadline - 1), new Date(+deadline + submissionGraceMs - 1))).toBe(true);
   expect(touchesDeadline(deadline, deadline, deadline)).toBe(false);
   expect(touchesDeadline(deadline, new Date(+deadline - 1), new Date(+deadline + submissionGraceMs))).toBe(false);
+  // A brand-new request received after the deadline is refused even with the maximum configured grace.
+  expect(touchesDeadline(deadline, new Date(+deadline + 1), new Date(+deadline + 1), 300_000)).toBe(false);
 });
 
+// Grading and sweep polling can exceed Vitest's 5s default when the full DB suite runs, so every
+// DB-backed test below declares an explicit 30s timeout instead of relying on the default.
 describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
   let db: ReturnType<typeof createDatabase>;
   let app: ReturnType<typeof createApp>;
@@ -221,7 +225,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
       { disqualified: true, reason: 'test' })).statusCode).toBe(200);
     expect((await request('GET', manage(examId, 'live'), admin)).json().counts.enrolled).toBe(3);
     expect((await request('GET', studentPath(platformExamId, 'lobby'), wrongSchool)).statusCode).toBe(404);
-  });
+  }, 30_000);
 
   it('lets the primary teacher run, extend, end and release an admin-created exam for their class', async () => {
     const id = await create({ classIds: [classId] }, admin);
@@ -261,16 +265,17 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect((await request('GET', studentPath(id, 'lobby'), first)).json().deadline).toBe(new Date(+knownEnd + 7 * 60_000).toISOString());
     expect((await request('POST', studentPath(id, 'finish'), first)).statusCode).toBe(200);
     expect((await request('POST', studentPath(id, 'finish'), first)).json().status).toBe('SUBMITTED');
-  });
+  }, 30_000);
 
   it('auto-enrols late class additions until the cut-off and lets staff add a candidate with an extension after it', async () => {
     const id = await create({ startsAt: time(-10_000).toISOString(), endsAt: time(300_000).toISOString(), lateJoinMinutes: 1 });
     expect((await request('GET', studentPath(id, 'lobby'), late)).statusCode).toBe(404);
     await db.classStudent.create({ data: { classId, studentId: late.id } });
+    // A direct lobby request must enrol the newly added student without needing the exam list first.
+    expect((await request('GET', studentPath(id, 'lobby'), late)).json().canStart).toBe(true);
     const mine = await request('GET', api + '/mine', late);
     expect(mine.statusCode, mine.body).toBe(200);
     expect(mine.json().exams).toEqual(expect.arrayContaining([expect.objectContaining({ id, candidateStatus: 'NOT_STARTED' })]));
-    expect((await request('GET', studentPath(id, 'lobby'), late)).json().canStart).toBe(true);
     expect((await request('POST', studentPath(id, 'start'), late)).statusCode).toBe(200);
     expect((await request('POST', studentPath(id, 'finish'), late)).statusCode).toBe(200);
 
@@ -365,6 +370,14 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect(accepted.statusCode, accepted.body + ' ' + JSON.stringify({ relaxedState, relaxedExam })).toBe(202);
     await waitForGrade(relaxed, accepted.json().id);
     moveDeadline = undefined;
+
+    // Even the maximum grace cannot admit a brand-new request that arrived after the deadline.
+    const generous = await create({ submitGraceSeconds: 300 });
+    expect((await request('POST', studentPath(generous, 'start'), first)).statusCode).toBe(200);
+    await db.practiceExamCandidate.update({ where: { examId_userId: { examId: generous, userId: first.id } },
+      data: { deadline: time(-1) } });
+    expect((await send(generous, first, 'brand new after deadline')).statusCode).toBe(404);
+    expect(await db.practiceExamAttempt.count({ where: { examId: generous, userId: first.id } })).toBe(0);
 
     const contest = async (grace: number) => {
       const created = await request('POST', '/competitions', teacher, {
@@ -490,7 +503,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
       expect((await send(id, first, 'received late')).statusCode).toBe(404);
       expect(await db.practiceExamAttempt.count({ where: { examId: id, userId: first.id } })).toBe(2);
     } finally { unblock(); held = undefined; moveDeadline = undefined; }
-  });
+  }, 30_000);
 
   it('auto-finalizes closed browsers and grades only the latest draft for never-submitted problems', async () => {
     const id = await create({ problems: [{ slug: problem.slug, marks: 9 }, { slug: extra.slug, marks: 5 }] });
@@ -540,5 +553,5 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     const result = await request('POST', manage(auto, 'candidates/' + first.id + '/status'), teacher, { disqualified: false, reason: 'Reviewed event' });
     expect(result.json()).toEqual({ status: 'IN_PROGRESS' });
     expect(await db.auditLog.count({ where: { resourceId: auto, eventType: { in: ['practice_exam_disqualified', 'practice_exam_reinstated'] } } })).toBe(2);
-  });
+  }, 30_000);
 });

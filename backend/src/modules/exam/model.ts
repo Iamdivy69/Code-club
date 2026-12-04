@@ -94,6 +94,7 @@ export function requireWork(exam: PracticeExam, candidate: PracticeExamCandidate
   if (!canWork(exam, candidate, now)) missing('Exam problem');
 }
 
+/** A submission may use the grace window only when its request arrived before the deadline. */
 export function touchesDeadline(deadline: Date | null, receivedAt: Date, now: Date, grace = submissionGraceMs) {
   return deadline !== null && receivedAt < deadline && +now < +deadline + grace;
 }

@@ -52,52 +52,67 @@ export async function examProgress(db: Prisma.TransactionClient, userId: string)
   };
 }
 
-/** University-wide exam usage for the admin analytics page. Only released exams expose scores. */
-export async function examAnalytics(db: Prisma.TransactionClient): Promise<ExamAnalytics> {
-  const [totals] = await db.$queryRaw<Array<{ taken: number; released: number }>>(Prisma.sql`
-    SELECT COUNT(*) FILTER (WHERE c.started_at IS NOT NULL)::int AS taken,
-      COUNT(DISTINCT c.exam_id) FILTER (WHERE e.status = 'RESULTS_RELEASED')::int AS released
-    FROM practice_exam_candidates c
-    JOIN practice_exams e ON e.id = c.exam_id
+/** Exam usage for the admin analytics page, scoped to a university when supplied. Only released exams expose scores. */
+export async function examAnalytics(db: Prisma.TransactionClient, universityId: string | null = null): Promise<ExamAnalytics> {
+  const scope = universityId ? Prisma.sql`AND e.university_id = ${universityId}::uuid` : Prisma.empty;
+  const now = new Date();
+  const [totals] = await db.$queryRaw<Array<{ held: number; participants: number; taken: number; released: number;
+    passed: number; failed: number }>>(Prisma.sql`
+    SELECT COUNT(DISTINCT e.id) FILTER (WHERE e.status <> 'DRAFT' AND e.starts_at <= ${now}::timestamptz)::int AS held,
+      COUNT(c.user_id) FILTER (WHERE e.status <> 'DRAFT')::int AS participants,
+      COUNT(c.user_id) FILTER (WHERE c.started_at IS NOT NULL)::int AS taken,
+      COUNT(DISTINCT e.id) FILTER (WHERE e.status = 'RESULTS_RELEASED')::int AS released,
+      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results AND c.decision = 'PASS')::int AS passed,
+      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results AND c.decision = 'FAIL')::int AS failed
+    FROM practice_exams e
     JOIN universities u ON u.id = e.university_id AND u.is_active
+    LEFT JOIN practice_exam_candidates c ON c.exam_id = e.id
+    WHERE TRUE ${scope}
   `);
   const results = await db.$queryRaw<Array<{ id: string; title: string; startsAt: Date; resultsReleasedAt: Date | null;
-    candidates: number; averagePercent: number }>>(Prisma.sql`
+    candidates: number; averagePercent: number; passed: number; failed: number }>>(Prisma.sql`
     WITH best AS (
       SELECT DISTINCT ON (s.exam_id, s.user_id, s.problem_id)
         s.exam_id, s.user_id, s.problem_id, s.hidden_passed, s.hidden_total
       FROM practice_submissions s
-      JOIN practice_exams e ON e.id = s.exam_id AND e.status = 'RESULTS_RELEASED' AND e.show_results
+      JOIN practice_exams e ON e.id = s.exam_id AND e.status = 'RESULTS_RELEASED' AND e.show_results ${scope}
       ORDER BY s.exam_id, s.user_id, s.problem_id, s.hidden_passed DESC, s.created_at, s.id
     ), scored AS (
-      SELECT c.exam_id, c.user_id,
+      SELECT c.exam_id, c.user_id, c.decision,
         SUM(COALESCE(m.marks, CASE WHEN b.hidden_total > 0
           THEN p.marks::numeric * b.hidden_passed / b.hidden_total END, 0)) AS final_score,
         SUM(p.marks) AS max_score
       FROM practice_exam_candidates c
-      JOIN practice_exams e ON e.id = c.exam_id AND e.status = 'RESULTS_RELEASED' AND e.show_results
+      JOIN practice_exams e ON e.id = c.exam_id AND e.status = 'RESULTS_RELEASED' AND e.show_results ${scope}
       JOIN practice_exam_problems p ON p.exam_id = c.exam_id
       LEFT JOIN best b ON b.exam_id = c.exam_id AND b.user_id = c.user_id AND b.problem_id = p.problem_id
       LEFT JOIN practice_exam_marks m ON m.exam_id = c.exam_id AND m.user_id = c.user_id AND m.problem_id = p.problem_id
       WHERE c.submitted_at IS NOT NULL AND c.status <> 'DISQUALIFIED'
-      GROUP BY c.exam_id, c.user_id
+      GROUP BY c.exam_id, c.user_id, c.decision
     )
     SELECT e.id, e.title, e.starts_at AS "startsAt", e.results_released_at AS "resultsReleasedAt",
       COUNT(s.user_id)::int AS candidates,
+      COUNT(s.user_id) FILTER (WHERE s.decision = 'PASS')::int AS passed,
+      COUNT(s.user_id) FILTER (WHERE s.decision = 'FAIL')::int AS failed,
       COALESCE(AVG(s.final_score / NULLIF(s.max_score, 0) * 100), 0)::float8 AS "averagePercent"
     FROM practice_exams e
     JOIN scored s ON s.exam_id = e.id
+    WHERE TRUE ${scope}
     GROUP BY e.id
     ORDER BY e.results_released_at DESC NULLS LAST, e.starts_at DESC
     LIMIT 10
   `);
   const candidates = results.reduce((sum, row) => sum + row.candidates, 0);
   return {
+    held: totals?.held ?? 0,
+    participants: totals?.participants ?? 0,
     taken: totals?.taken ?? 0,
     released: totals?.released ?? 0,
+    passed: totals?.passed ?? 0,
+    failed: totals?.failed ?? 0,
     averagePercent: candidates ? Math.round(1000 * results.reduce((sum, row) => sum + row.averagePercent * row.candidates, 0) / candidates) / 1000 : null,
     results: results.map((row) => ({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString(),
       resultsReleasedAt: row.resultsReleasedAt?.toISOString() ?? null, candidates: row.candidates,
-      averagePercent: Math.round(row.averagePercent * 10) / 10 })),
+      passed: row.passed, failed: row.failed, averagePercent: Math.round(row.averagePercent * 10) / 10 })),
   };
 }

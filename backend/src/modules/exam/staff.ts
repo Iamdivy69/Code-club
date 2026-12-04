@@ -24,7 +24,7 @@ const addCandidateInput = z.strictObject({
 });
 const gradeInput = z.strictObject({
   marks: z.array(z.strictObject({ problemId: uuid, marks: z.number().min(0).max(1000).nullable() })).max(50)
-    .refine((rows) => new Set(rows.map(({ problemId }) => problemId)).size === rows.length),
+    .refine((rows) => new Set(rows.map(({ problemId }) => problemId)).size === rows.length).optional(),
   decision: z.enum(['PASS', 'FAIL']).nullable().optional(),
   comment: z.string().trim().max(2000).optional(),
 });
@@ -136,12 +136,12 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       }
       const allowedClassIds = scope.ownedClassIds ?? scope.exam.classIds;
       const memberships = await tx.classStudent.findMany({
-        where: { studentId: body.studentId, classId: { in: allowedClassIds },
+        where: { studentId: body.studentId, classId: { in: scope.exam.classIds },
           class: { ...openPracticeClass, universityId: scope.exam.universityId },
           student: { universityId: scope.exam.universityId, user: eligibleStudent } },
         select: { classId: true, class: { select: { name: true } } },
       });
-      if (!memberships.length) return missing('Student');
+      if (!memberships.some(({ classId }) => allowedClassIds.includes(classId))) return missing('Student');
       const existing = await tx.practiceExamCandidate.findUnique({
         where: { examId_userId: { examId, userId: body.studentId } }, select: { userId: true },
       });
@@ -241,6 +241,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const { id } = await authenticate(request);
     const { examId, candidateId } = candidateInput.parse(request.params);
     const input = gradeInput.parse(request.body);
+    const marks = input.marks ?? [];
     return db.$transaction(async (tx) => {
       await lockExam(tx, examId, true);
       const scope = await staffExam(tx, examId, id);
@@ -248,7 +249,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       if (scope.exam.showResults) throw new AppError(409, 'EXAM_RESULTS_RELEASED', 'Unrelease results before changing final marks.');
       const problems = await tx.practiceExamProblem.findMany({ where: { examId }, select: { problemId: true, marks: true } });
       const byProblem = new Map(problems.map((row) => [row.problemId, row.marks]));
-      for (const row of input.marks) {
+      for (const row of marks) {
         const total = byProblem.get(row.problemId);
         if (total === undefined) throw new AppError(400, 'EXAM_MARK_PROBLEM', 'That problem is not part of this exam.');
         if (row.marks !== null && row.marks > total) {
@@ -256,7 +257,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
         }
       }
       const now = new Date();
-      for (const row of input.marks) {
+      for (const row of marks) {
         const key = { examId_userId_problemId: { examId, userId: candidateId, problemId: row.problemId } };
         if (row.marks === null) await tx.practiceExamMark.deleteMany({ where: { examId, userId: candidateId, problemId: row.problemId } });
         else await tx.practiceExamMark.upsert({ where: key, create: { ...key.examId_userId_problemId, marks: row.marks, updatedBy: id },
@@ -267,10 +268,10 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
         ...(input.decision !== undefined && { decision: input.decision }),
         ...(input.comment !== undefined && { comment: input.comment || null }),
       } });
-      const state = input.marks.map((row) => row.problemId + '=' + (row.marks === null ? 'suggested' : row.marks)).join(', ');
+      const state = marks.map((row) => row.problemId + '=' + (row.marks === null ? 'suggested' : row.marks)).join(', ');
       await auditExam(tx, id, 'practice_exam_graded', scope.exam, candidateId,
         [state, input.decision && 'decision ' + input.decision].filter(Boolean).join('; ').slice(0, 2000) || 'Review saved');
-      return { reviewedAt: now.toISOString(), marks: input.marks };
+      return { reviewedAt: now.toISOString(), marks };
     }, { isolationLevel: 'Serializable' });
   });
 

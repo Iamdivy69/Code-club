@@ -5,7 +5,9 @@ const examRoot = '/practice/exams';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const marks = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
-export function ExamProgressSection({ exams }: { exams?: ExamProgress }) {
+export function ExamProgressSection({ exams, resultPath = (id: string) => examRoot + '/' + id + '/results' }: {
+  exams?: ExamProgress; resultPath?: (id: string) => string;
+}) {
   const data = exams ?? { taken: 0, released: [] };
   return <section className="feature-card exam-progress">
     <div className="feature-row">
@@ -22,7 +24,7 @@ export function ExamProgressSection({ exams }: { exams?: ExamProgress }) {
           <td>{exam.releasedAt ? date.format(new Date(exam.releasedAt)) : '—'}</td>
           <td>{marks.format(exam.score)} / {exam.maxScore} <span className="muted">({exam.percentage}%)</span></td>
           <td>{exam.decision ?? '—'}</td>
-          <td><Link className="inline-link" to={examRoot + '/' + exam.id + '/results'}>Results</Link></td>
+          <td><Link className="inline-link" to={resultPath(exam.id)}>Results</Link></td>
         </tr>)}</tbody>
       </table></div>}
   </section>;

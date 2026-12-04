@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useSession } from '../../app/session';
+import { AdminAnalytics } from '../platform/AdminAnalytics';
 import { AdminAudit } from '../platform/AdminAudit';
 import { AdminUsersPage, UserDetails } from './Users';
 import { AdminClassesPage, ClassDetails } from './Classes';
@@ -21,7 +22,8 @@ export default function AdminConsole() {
       <NavLink to={problemBankPage}>Problem Bank</NavLink>
     </nav>
     <Routes>
-      <Route index element={<Navigate replace to="/practice/admin/users" />} />
+      <Route index element={<Navigate replace to="/practice/admin/analytics" />} />
+      <Route path="analytics" element={<AdminAnalytics />} />
       <Route path="users" element={<AdminUsersPage key="users" platform={platform} />} />
       <Route path="users/:id" element={<UserDetails actorId={user!.id} />} />
       <Route path="teachers" element={<AdminUsersPage key="teachers" approvals platform={platform} />} />
@@ -32,7 +34,7 @@ export default function AdminConsole() {
       <Route path="roadmap" element={<AdminRoadmap />} />
       {platform && <Route path="universities" element={<Universities />} />}
       {platform && <Route path="admins" element={<UniversityAdmins />} />}
-      <Route path="*" element={<Navigate replace to="/practice/admin/users" />} />
+      <Route path="*" element={<Navigate replace to="/practice/admin/analytics" />} />
     </Routes>
   </main>;
 }

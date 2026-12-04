@@ -63,7 +63,7 @@ function StudentProgress({ classId, studentId }: { classId: string; studentId: s
       : !data ? <p role="status">Loading student progress...</p>
       : <><section className="feature-card"><h2>Overall completion</h2>
         <RoadmapMeter solved={data.stats.solved} total={data.stats.total} label="Student roadmap completion" /></section>
-        <ExamProgressSection exams={data.exams} />
+        <ExamProgressSection exams={data.exams} resultPath={(id) => '/practice/exams/staff/' + id + '/results'} />
         <RoadmapChapters chapters={data.roadmap.chapters} linkProblems={false} /></>}
   </main>;
 }

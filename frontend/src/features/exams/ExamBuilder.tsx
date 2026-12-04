@@ -81,8 +81,9 @@ function Builder({ data }: { data?: ExamDashboard }) {
           <label>Submit grace (seconds)<input required type="number" min={0} max={300} value={form.submitGraceSeconds}
             onChange={(event) => set('submitGraceSeconds', Number(event.target.value))} /></label>
         </div>
-        <p className="muted">Submit grace keeps a submission that was already in flight when time expired. It is enforced by
-          the server and shown to candidates as part of the deadline.</p>
+        <p className="muted">Submit grace only lets a submission that was already in flight when time expired finish. A new
+          submission received after the deadline is refused, even within the grace. It is enforced by the server and shown
+          to candidates as part of the deadline.</p>
       </section>
       <section className="exam-panel">
         <h2>Classes</h2>
