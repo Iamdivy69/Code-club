@@ -7,6 +7,7 @@ import { BulkAccounts } from './BulkAccounts';
 import { Universities, UniversityAdmins } from './Universities';
 import { problemBankPage } from '../practice/problem-bank-input';
 import { adminPages } from './admin-pages';
+import AdminRoadmap from '../roadmap/AdminRoadmap';
 
 export default function AdminConsole() {
   const { user } = useSession();
@@ -28,6 +29,7 @@ export default function AdminConsole() {
       <Route path="classes/:id" element={<ClassDetails />} />
       <Route path="imports" element={<BulkAccounts platform={platform} />} />
       <Route path="audit" element={<AdminAudit />} />
+      <Route path="roadmap" element={<AdminRoadmap />} />
       {platform && <Route path="universities" element={<Universities />} />}
       {platform && <Route path="admins" element={<UniversityAdmins />} />}
       <Route path="*" element={<Navigate replace to="/practice/admin/users" />} />

@@ -16,6 +16,7 @@ import { languageKey, languages, startersSchema } from './languages.js';
 import { requireAssessmentProblem } from '../placement/assessment.js';
 import { requireCompetitionAttempt } from '../competition/access.js';
 import { existingSubmission, getProblem, listProblems, saveSubmission, submissionProblemScope, toSubmission, toSubmissionResult } from './repository.js';
+import { roadmapProblemForUser } from '../roadmap/roadmap.js';
 
 const sourceInput = z.object({ problemSlug: z.string().min(1).max(200), language: languageKey, code: z.string().max(50_000).refine((value) => value.trim().length > 0) });
 const eventFields = { competitionId: z.uuid().optional(), assessmentId: z.uuid().optional(), assignmentId: z.uuid().optional() };
@@ -95,7 +96,14 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         };
       });
     },
-    detail: (userId: string, slug: string, event: ProblemEvent) => practiceProblemDetail(db, userId, slug, 'solver', billingEnabled, policy, event),
+    async detail(userId: string, slug: string, event: ProblemEvent): Promise<ProblemDetail> {
+      const problem = await practiceProblemDetail(db, userId, slug, 'solver', billingEnabled, policy, event);
+      if (problem.executionPending || problem.contestOnly) return problem;
+      const items = await db.roadmapProblem.findMany({
+        where: { problemId: problem.id, problem: roadmapProblemForUser(userId, policy) }, select: { id: true },
+      });
+      return items.length ? { ...problem, roadmapProblemIds: items.map(({ id }) => id) } : problem;
+    },
     async run(userId: string, input: z.infer<typeof runInput>): Promise<RunResult> {
       const { contract, starterCode } = await getProblem(db, input.problemSlug, userId, false, 'judge', input);
       policy.require(contract.catalogue, input.language);

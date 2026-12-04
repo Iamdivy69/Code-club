@@ -14,6 +14,8 @@ import { ProblemBank } from './ProblemBank';
 import { Catalogue } from './Catalogue';
 import { VerifyProfile } from '../platform/ProfileProof';
 import PracticePlans from '../platform/PracticePlans';
+import RoadmapPage from '../roadmap/Roadmap';
+import TeacherRoadmap from '../roadmap/TeacherRoadmap';
 
 const Compiler = lazy(() => import('./Compiler'));
 const Solver = lazy(() => import('./Solver'));
@@ -34,6 +36,9 @@ export function WorkspaceRoutes({ privatePage, publicPage = (page) => page, lega
   return <Routes>
     <Route index element={privatePage(<Catalogue />)} />
     <Route path="dashboard" element={privatePage(<Study />)} />
+    <Route path="roadmap" element={privatePage(<RoadmapPage />)} />
+    <Route path="roadmap/classes/:id" element={privatePage(<TeacherRoadmap />)} />
+    <Route path="roadmap/classes/:id/students/:studentId" element={privatePage(<TeacherRoadmap />)} />
     <Route path="editions" element={privatePage(<Editions />)} />
     <Route path="plans" element={privatePage(<PracticePlans />)} />
     <Route path="certifications" element={privatePage(<CertificationsView />)} />

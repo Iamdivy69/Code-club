@@ -21,7 +21,7 @@ const { importResultsCsv } = (await compile('../src/features/admin/import-result
 
 test('administration navigation follows the university and platform role boundary', () => {
   const paths = role => Array.from(adminPages(role), page => page[0]);
-  assert.deepEqual(paths('ADMIN'), ['users', 'teachers', 'classes', 'imports', 'audit']);
+  assert.deepEqual(paths('ADMIN'), ['users', 'teachers', 'classes', 'imports', 'audit', 'roadmap']);
   assert.deepEqual(paths('SUPER_ADMIN'), [...paths('ADMIN'), 'universities', 'admins']);
   for (const role of ['STUDENT', 'TEACHER', undefined]) assert.deepEqual(paths(role), []);
 });

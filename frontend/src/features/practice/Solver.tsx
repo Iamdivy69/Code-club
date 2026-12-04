@@ -102,6 +102,11 @@ function Result({ run, submission, error, busy }: { run: RunResult | null; submi
 
 function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemEvent }) {
   const { user } = useSession();
+  useEffect(() => {
+    if (user?.role !== 'STUDENT' || !initial.roadmapProblemIds?.length) return;
+    void Promise.allSettled(initial.roadmapProblemIds.map((id) => api.patch('/practice/roadmap/problems/' + id + '/status',
+      { status: 'IN_PROGRESS' })));
+  }, [initial.roadmapProblemIds, user?.role]);
   const { theme } = useTheme();
   const desktop = useDesktop();
   const { competitionId, assessmentId, assignmentId } = event;

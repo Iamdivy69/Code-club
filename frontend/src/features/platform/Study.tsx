@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import { Activity, ArrowRight, ArrowUpRight, Award, BookOpen, Flame, ListPlus, Target, Trash2 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../../app/api';
+import { useSession } from '../../app/session';
+import { RoadmapWidget } from '../roadmap/Roadmap';
 import { slugUrl, useResource } from './resource';
 import { Leaderboard } from './Leaderboard';
 import { LearnerAnalytics } from './LearnerAnalytics';
@@ -188,6 +190,7 @@ function PublicSettings({ initial, onSaved }: { initial: Overview['profile']; on
 }
 
 export default function Study() {
+  const { user } = useSession();
   const { data, error, reload } = useResource<Overview>('/practice/study/overview');
   const [params, setParams] = useSearchParams();
   const active = params.get('tab') ?? 'overview';
@@ -210,6 +213,7 @@ export default function Study() {
             return <div className="stat-card" key={String(label)}><Symbol size={18} className="accent" /><span className="muted">{String(label)}</span><strong>{String(value)}</strong></div>;
           })}
         </div>
+        {user?.role === 'STUDENT' && <RoadmapWidget />}
         <section className="feature-card"><h2>Activity</h2><p className="muted">First solves over the past 28 days · Best streak {data.streak.best} days</p>
           <div className="activity-grid">{data.activity.map((cell) => <span className={cell.solved ? 'activity-on' : ''} title={cell.day + ': ' + cell.solved + ' solved'} key={cell.day} />)}</div>
         </section>

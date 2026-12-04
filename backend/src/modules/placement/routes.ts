@@ -131,7 +131,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   async function scopedCohort(database: Prisma.TransactionClient, userId: string, id: string, scope: Awaited<ReturnType<typeof teachingScope>>) {
     return await database.class.findFirst({
       where: { ...visiblePracticeClass, id, universityId: scope.universityId, ...(!scope.member && { primaryTeacherId: userId }) },
-      select: { ...cohortSummary, universityId: true, maxStudents: true, university: { select: { emailDomains: true } },
+      select: { ...cohortSummary, universityId: true, primaryTeacherId: true, maxStudents: true, university: { select: { emailDomains: true } },
         practiceCohortArchive: archiveSelect },
     }) ?? missing('Cohort');
   }
@@ -193,7 +193,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
         totalStudents: assignmentAudience.length, completed: assignmentAudience.filter((id) => (accepted.get(id)?.size ?? 0) === total).length };
     }));
     return { cohort: { id: cohort.id, name: cohort.name, code: cohort.code, degree: cohort.degree, batch: cohort.batch,
-      archivedAt: cohort.practiceCohortArchive?.archivedAt ?? null }, invites, roster: roster.map(({ student }) => ({
+      archivedAt: cohort.practiceCohortArchive?.archivedAt ?? null }, canViewRoadmap: cohort.primaryTeacherId === id, invites, roster: roster.map(({ student }) => ({
       id: student.userId, name: student.user.name, email: student.user.email, registerNumber: student.registerNumber,
       solved: solved.get(student.userId) ?? 0,
     })), assignments: scored };

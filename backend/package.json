@@ -10,6 +10,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:roadmap:seed": "tsx prisma/roadmap-cli.ts seed",
+    "db:roadmap:backfill": "tsx prisma/roadmap-cli.ts backfill",
     "catalogue:import": "tsx src/catalogue-cli.ts",
     "admin:create": "node dist/create-admin.js",
     "weekly-review": "node dist/weekly-review.js",

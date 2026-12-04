@@ -3,7 +3,7 @@ import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { lazy, Suspense, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, BriefcaseBusiness, Code2, ListChecks, LogOut, Moon, ShieldCheck, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { Activity, ArrowRight, BriefcaseBusiness, Code2, ListChecks, LogOut, Moon, Route as RouteIcon, ShieldCheck, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { useSession } from './session';
 import { useTheme } from './theme';
 import { api, errorMessage } from './api';
@@ -65,6 +65,7 @@ function Shell({ children }: { children: ReactNode }) {
         <Brand />
         <NavLink end to="/practice" className="rail-link" title="Practice Problems" aria-label="Practice Problems"><ListChecks size={20} /></NavLink>
         <NavLink to="/practice/dashboard" className="rail-link" title="Your practice" aria-label="Your practice"><Activity size={19} /></NavLink>
+        {(user?.role === 'STUDENT' || user?.role === 'TEACHER') && <NavLink to="/practice/roadmap" className="rail-link" title="Roadmap" aria-label="Roadmap"><RouteIcon size={19} /></NavLink>}
         <NavLink to="/practice/competitions" className="rail-link" title="Competitions" aria-label="Competitions"><Trophy size={19} /></NavLink>
         <NavLink to="/practice/placement" className="rail-link" title="Placement" aria-label="Placement"><BriefcaseBusiness size={19} /></NavLink>
         <NavLink to="/practice/community" className="rail-link" title="Community" aria-label="Community"><UsersRound size={19} /></NavLink>

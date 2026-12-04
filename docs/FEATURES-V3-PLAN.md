@@ -304,5 +304,5 @@ Tests:
 ## Status
 - Phase 1 RBAC: done (4 Dec 2026)
 - Phase 2 Bulk problems / publish: done (4 Dec 2026)
-- Phase 3 Roadmap: planned
+- Phase 3 Roadmap: done (4 Dec 2026)
 - Phase 4 Live exams: planned

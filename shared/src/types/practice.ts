@@ -241,6 +241,7 @@ export type ProblemBankTests = {
 
 export type ProblemDetail = Omit<ProblemSummary, 'languages'> & {
   publicReading?: false;
+  roadmapProblemIds?: string[];
   examples?: Array<{ input: string; output: string; explanation?: string }>;
   description: string;
   contestOnly?: true;
@@ -253,6 +254,39 @@ export type ProblemDetail = Omit<ProblemSummary, 'languages'> & {
   editorialLocked?: boolean;
   visualizerPath?: string;
   cases: PracticeCase[];
+};
+
+export type RoadmapStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'ATTEMPTED' | 'SOLVED';
+export type RoadmapItem = {
+  id: string; chapterId: string; order: number; title: string; topic: string; difficulty: ProblemSummary['difficulty'];
+  problemId: string; problem: { slug: string }; myStatus: RoadmapStatus; solvedAt: string | null;
+  leetcodeUrl: string | null; createdAt: string;
+};
+export type RoadmapChapter = {
+  id: string; order: number; title: string; createdAt: string; totalProblems: number; solvedCount: number; problems: RoadmapItem[];
+};
+export type Roadmap = {
+  chapters: RoadmapChapter[]; next: { id: string; chapterId: string; slug: string; title: string } | null;
+};
+export type RoadmapChapterSummary = { id: string; order: number; title: string; total: number; solved: number };
+export type RoadmapStats = {
+  chapters: RoadmapChapterSummary[]; total: number; solved: number; percentage: number;
+  streak: { current: number; best: number }; solvedByDifficulty: Record<ProblemSummary['difficulty'], number>; next: Roadmap['next'];
+};
+export type RoadmapStudent = { id: string; name: string; registerNumber: string };
+export type RoadmapClassProgress = {
+  cohort: { id: string; name: string }; chapters: Array<Omit<RoadmapChapterSummary, 'solved'>>;
+  students: Array<RoadmapStudent & { chapters: Array<Pick<RoadmapChapterSummary, 'id' | 'total' | 'solved'>> }>;
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+};
+export type RoadmapStudentProgress = {
+  cohort: RoadmapClassProgress['cohort']; student: RoadmapStudent; roadmap: Roadmap; stats: RoadmapStats;
+};
+export type RoadmapProblemOption = Pick<ProblemSummary, 'id' | 'slug' | 'title' | 'topic' | 'difficulty'>;
+export type RoadmapAdminView = {
+  canReorderChapters: boolean; chapters: Array<Pick<RoadmapChapter, 'id' | 'order' | 'title'> & {
+    problems: Array<{ id: string; order: number; chapterId: string; problem: RoadmapProblemOption }>;
+  }>;
 };
 export type RunResult = { results: PracticeCaseResult[]; compileFailed: boolean; error: string | null };
 export type PracticeReflectionRating = 'easy' | 'manageable' | 'challenging' | 'reallyDifficult';

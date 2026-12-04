@@ -2,7 +2,7 @@ import type { SessionUser } from '../../../../shared/src/types/practice';
 
 const universityPages = [
   ['users', 'Users'], ['teachers', 'Teacher approvals'], ['classes', 'Classes'],
-  ['imports', 'Bulk import'], ['audit', 'Audit log'],
+  ['imports', 'Bulk import'], ['audit', 'Audit log'], ['roadmap', 'Roadmap'],
 ] as const;
 const platformPages = [['universities', 'Universities'], ['admins', 'Admins']] as const;
 

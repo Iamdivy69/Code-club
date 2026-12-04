@@ -9,6 +9,7 @@ import { importedDisplay } from './problem-spec.js';
 import { awardAssessmentSolve } from '../placement/assessment.js';
 import { qualifyReferral } from '../community/credits.js';
 import { pinnedBankProblem } from './pinned-problems.js';
+import { lockRoadmap, recordRoadmapSubmission } from '../roadmap/progress.js';
 import { bankDraftOwner, contestSolverProblem, publishedPracticeForUser } from './visibility.js';
 
 const problemFields = { id: true, slug: true, title: true, topic: true, difficulty: true } as const;
@@ -81,6 +82,7 @@ export async function saveSubmission(db: PrismaClient, data: Prisma.PracticeSubm
   const { competitionId, assessmentId, contestOnly } = options;
   try {
     return await db.$transaction(async (tx) => {
+      await lockRoadmap(tx);
       await lockPracticeProgress(tx, data.userId);
       const reset = await tx.practiceProgressEpoch.findUnique({ where: { userId: data.userId }, select: { resetId: true } });
       const beforeReset = options.resetGeneration !== undefined && options.resetGeneration !== (reset?.resetId ?? null);
@@ -129,23 +131,10 @@ export async function saveSubmission(db: PrismaClient, data: Prisma.PracticeSubm
               where: { studentId: userId, problemId, OR: [{ bestTimeMs: null }, { bestTimeMs: { gt: record.runtimeMs } }] },
               data: { bestTimeMs: record.runtimeMs },
             });
-            const links = await tx.roadmapProblem.findMany({ where: { problemId }, select: { id: true }, orderBy: { id: 'asc' } });
-            const roadmapProblemIds = links.map(({ id }) => id);
-            if (roadmapProblemIds.length) {
-              await tx.roadmapProgress.createMany({
-                data: roadmapProblemIds.map((roadmapProblemId) => ({ studentId: userId, roadmapProblemId, status: 'SOLVED' as const, solvedAt: createdAt })),
-                skipDuplicates: true,
-              });
-              await tx.roadmapProgress.updateMany({
-                where: { studentId: userId, roadmapProblemId: { in: roadmapProblemIds } }, data: { status: 'SOLVED' },
-              });
-              await tx.roadmapProgress.updateMany({
-                where: { studentId: userId, roadmapProblemId: { in: roadmapProblemIds }, solvedAt: null }, data: { solvedAt: createdAt },
-              });
-            }
           }
         }
       }
+      await recordRoadmapSubmission(tx, record);
       const scoringOpen = competitionId && accepted ? await tx.practiceCompetition.findFirst({
         where: {
           id: competitionId, startsAt: { lte: createdAt }, endsAt: { gt: createdAt },

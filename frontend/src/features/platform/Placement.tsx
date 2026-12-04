@@ -175,6 +175,7 @@ function RosterReport({ result }: { result: CohortImportResult }) {
 function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
   const path = base + '/cohorts/' + id;
   const cohort = useResource<{ cohort: Omit<Cohort, '_count'>; roster: Array<{ id: string; name: string; email: string; solved: number }>;
+    canViewRoadmap: boolean;
     invites: Array<{ email: string; createdAt: string }>;
     assignments: Array<{ id: string; title: string; dueAt: string; total: number; completed: number; totalStudents: number; archived: boolean }> }>(path);
   const [editing, setEditing] = useState(false);
@@ -201,7 +202,7 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
 
   if (cohort.error) return <p className="error" role="alert">{cohort.error}</p>;
   if (!cohort.data) return <p role="status">Loading cohort…</p>;
-  const { cohort: details, invites, roster, assignments } = cohort.data;
+  const { cohort: details, canViewRoadmap, invites, roster, assignments } = cohort.data;
   const archived = Boolean(details.archivedAt);
   const shownAssignments = assignments.filter((item) => item.archived === assignmentHistory);
   return <>
@@ -216,7 +217,9 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
         </div>}
       </div>
       {failure && <p className="error" role="alert">{failure}</p>}
-      <h3>Enrolled students</h3>
+      <div className="feature-row"><h3>Enrolled students</h3>
+        {canViewRoadmap && <Link className="inline-link" to={'/practice/roadmap/classes/' + id}>View roadmap progress</Link>}
+      </div>
       {!roster.length && <p className="muted">No students are enrolled.</p>}
       {roster.map((student) => <div className="feature-row" key={student.id}>
         <div><strong>{student.name}</strong><p className="muted">{student.email}</p></div>

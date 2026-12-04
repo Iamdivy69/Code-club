@@ -24,6 +24,8 @@ import { adminUserRoutes } from './modules/admin/users.js';
 import { adminClassRoutes } from './modules/admin/classes.js';
 import { adminUniversityRoutes } from './modules/admin/universities.js';
 import { adminBulkRoutes } from './modules/admin/bulk-accounts.js';
+import { roadmapRoutes } from './modules/roadmap/routes.js';
+import { adminRoadmapRoutes } from './modules/roadmap/admin.js';
 
 export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authenticate'> & {
   authenticate: (request: FastifyRequest) => Promise<SessionUser>; proofSecret?: string; billingEnabled?: boolean;
@@ -52,6 +54,8 @@ export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authent
   await app.register(progressResetRoutes, { db, authenticate });
   app.get('/availability' , async () => ({ enabled: true }));
   await app.register(practiceRoutes, { db, execute, authenticate, billingEnabled, executionPolicy });
+  await app.register(roadmapRoutes, { db, authenticate, executionPolicy });
+  await app.register(adminRoadmapRoutes, { db, authenticate, executionPolicy });
   await app.register(solverHintRoutes, { db, authenticate, billingEnabled });
   await app.register(mockInterviewRoutes, { prefix: '/interviews', db, authenticate, billingEnabled });
   await app.register(studyRoutes, { prefix: '/study', db, authenticate, proofSecret, billingEnabled });
