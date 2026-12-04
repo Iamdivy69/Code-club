@@ -20,8 +20,8 @@ type Cohort = { id: string; name: string; code: string; degree: string; batch: s
 type Assessment = { id: string; title: string; author: boolean; status: string; deadline: string | null; minutes: number; tasks: Task[]; solved: number; total: number };
 const moment = (date: string) => new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-function ProblemPicker() {
-  const catalogue = useResource<{ problems: Task[] }>(base + '/problem-options');
+function ProblemPicker({ assignment = false }: { assignment?: boolean }) {
+  const catalogue = useResource<{ problems: Task[] }>(base + '/problem-options' + (assignment ? '?purpose=assignment' : ''));
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const matches = (item: Task) => item.title.toLowerCase().includes(query) || item.slug.includes(query);
@@ -73,7 +73,7 @@ function StudentWork() {
       {assignments.data?.assignments.map((item) => <div className="playlist" key={item.id}>
         <strong>{item.title}</strong><p className="muted">{item.cohort} · Due {moment(item.dueAt)}</p>
         {item.problems.map((task) => <div className="feature-row" key={task.slug}>
-          <Link className="inline-link" to={slugUrl(task.slug)}>{task.title}<ArrowRight size={15} /></Link>{task.solved && <span className="accepted">Complete</span>}
+          <Link className="inline-link" to={slugUrl(task.slug) + '?assignment=' + item.id}>{task.title}<ArrowRight size={15} /></Link>{task.solved && <span className="accepted">Complete</span>}
         </div>)}
       </div>)}
     </section>
@@ -304,7 +304,7 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
         await api.post(path + '/assignments', { title: form.get('title'), dueAt: new Date(String(form.get('due'))).toISOString(), problemSlugs: form.getAll('problem') });
       }}>
         <h2>New assignment</h2><label>Title<input name="title" required minLength={3} maxLength={100} /></label>
-        <label>Due date<input name="due" type="datetime-local" required /></label><ProblemPicker />
+        <label>Due date<input name="due" type="datetime-local" required /></label><ProblemPicker assignment />
       </ActionForm>
     </div>}
   </>;

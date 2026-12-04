@@ -7,7 +7,7 @@ import { AppError } from '../../errors.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { executionPolicy } from '../practice/execution-policy.js';
-import { gradedPracticeContract, publishedPractice } from '../practice/visibility.js';
+import { bankInstitution, gradedPracticeContract, hasUnavailableBankSelection, lockProblemPins, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import { assessmentDeadline } from './assessment.js';
 import { teamRoutes } from './team-routes.js';
@@ -37,7 +37,7 @@ const archiveSelect = { select: { archivedAt: true } } as const;
 function missing(subject: string): never { throw new AppError(404, 'NOT_FOUND', subject + ' not found.'); }
 
 export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate, executionPolicy: policy = executionPolicy() }) => {
-  const catalog = { ...publishedPractice, practiceContract: { ...publishedPractice.practiceContract, ...gradedPracticeContract(policy) } };
+  const catalog = (universityId: string | null) => ({ AND: [publishedPracticeFor(universityId), { practiceContract: gradedPracticeContract(policy) }] });
   app.addHook('onSend', async (_request, reply, payload) => { reply.header('Cache-Control', 'private, no-store'); return payload; });
   await app.register(teamRoutes, { db, authenticate });
   await app.register(reportRoutes, { db, authenticate });
@@ -62,19 +62,25 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     });
     return found ?? missing('Candidate');
   }
-  async function orderedProblems(ordered: string[], database: Prisma.TransactionClient = db) {
-    const rows = await database.problem.findMany({ where: { ...catalog, slug: { in: ordered } },
+  async function orderedProblems(ordered: string[], database: Prisma.TransactionClient, universityId: string | null = null) {
+    await lockProblemPins(database, ordered);
+    const rows = await database.problem.findMany({ where: { ...catalog(universityId), slug: { in: ordered } },
       select: { ...problemView, practiceContract: { select: { contentVersion: true } } },
     });
+    if (await hasUnavailableBankSelection(database, ordered, rows)) {
+      throw new AppError(404, 'PROBLEM_LIST', 'Choose available published problems.');
+    }
     if (rows.length !== ordered.length) throw new AppError(400, 'PROBLEM_LIST', 'Choose unique published problems.');
     const bySlug = new Map(rows.map((row) => [row.slug, row]));
     return ordered.map((slug) => bySlug.get(slug)!);
   }
 
   app.get('/problem-options', async (request) => {
-    await authenticate(request);
+    const { id } = await authenticate(request);
+    const { purpose } = z.object({ purpose: z.literal('assignment').optional() }).parse(request.query);
+    const universityId = purpose === 'assignment' ? await practiceUniversity(db, id) : null;
     return { problems: await db.problem.findMany({
-      where: catalog, select: problemView, orderBy: [{ title: 'asc' }, { slug: 'asc' }], take: 500,
+      where: catalog(universityId), select: problemView, orderBy: [{ title: 'asc' }, { slug: 'asc' }], take: 500,
     }) };
   });
 
@@ -232,9 +238,10 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const due = new Date(body.dueAt);
     if (+due <= Date.now()) throw new AppError(400, 'DUE_DATE', 'Choose a future due date.');
     const item = await changeCohort(id, cohortId, async (tx, cohort) => {
-      const problems = await orderedProblems(body.problemSlugs, tx);
+      const problems = await orderedProblems(body.problemSlugs, tx, cohort.universityId);
       const assignment = await tx.practiceAssignment.create({
-        data: { classId: cohortId, title: body.title, dueAt: due, problemIds: problems.map(({ id }) => id) }, select: { id: true },
+        data: { classId: cohortId, title: body.title, dueAt: due, problemIds: problems.map(({ id }) => id),
+          problemVersions: problems.map(({ practiceContract }) => practiceContract!.contentVersion) }, select: { id: true },
       });
       await publishAssignmentNotice(tx, { classId: cohortId, title: body.title, dueAt: due }, cohort.universityId);
       return assignment;
@@ -268,15 +275,26 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const rows = await db.practiceAssignment.findMany({ where: { archived: false, classroom: {
       ...openPracticeClass, universityId: student.universityId, enrollments: { some: { studentId: id } },
     } },
-      orderBy: { dueAt: 'asc' }, select: { id: true, title: true, dueAt: true, startsAt: true, problemIds: true, classroom: { select: { name: true } } },
+      orderBy: { dueAt: 'asc' }, select: { id: true, title: true, dueAt: true, startsAt: true, problemIds: true, problemVersions: true, classroom: { select: { name: true } } },
     });
-    const problems = await db.problem.findMany({ where: { ...catalog, id: { in: rows.flatMap((row) => row.problemIds) } }, select: problemView });
+    const now = new Date();
+    const problems = await db.problem.findMany({ where: {
+      id: { in: rows.flatMap((row) => row.problemIds) },
+      OR: [catalog(student.universityId), { practiceContract: {
+        enabled: true, publicationScope: 'DRAFT', AND: [bankInstitution(student.universityId)],
+        ...gradedPracticeContract(policy),
+      } }],
+    }, select: { ...problemView, practiceContract: { select: { publicationScope: true, contentVersion: true } } } });
     const lookup = new Map(problems.map((row) => [row.id, row]));
     return { assignments: await Promise.all(rows.map(async (row) => {
       const done = (await assignmentProgress(db, row, [id])).get(id);
-      return { id: row.id, title: row.title, dueAt: row.dueAt, cohort: row.classroom.name, problems: row.problemIds.flatMap((problemId) => {
+      return { id: row.id, title: row.title, dueAt: row.dueAt, cohort: row.classroom.name, problems: row.problemIds.flatMap((problemId, index) => {
         const item = lookup.get(problemId);
-        return item ? [{ ...item, solved: done?.has(problemId) ?? false }] : [];
+        if (!item) return [];
+        const { practiceContract, ...problem } = item;
+        if (practiceContract?.publicationScope === 'DRAFT' &&
+          (row.startsAt > now || row.dueAt <= now || row.problemVersions[index] !== practiceContract.contentVersion)) return [];
+        return [{ ...problem, solved: done?.has(problemId) ?? false }];
       }) };
     })) };
   });
@@ -410,10 +428,13 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   app.get('/tests', async (request) => {
     const { id } = await authenticate(request);
     const { assessment } = z.object({ assessment: z.uuid().optional() }).parse(request.query);
+    const universityId = await practiceUniversity(db, id);
     const rows = await db.practiceAssessment.findMany({
       where: { id: assessment, OR: [{ candidateId: id }, { recruiterId: id }] }, orderBy: { createdAt: 'desc' }, take: 100,
       select: { id: true, recruiterId: true, candidateId: true, title: true, startedAt: true, finishedAt: true, durationMinutes: true,
-        problems: { orderBy: { position: 'asc' }, select: { problem: { select: problemView } } }, _count: { select: { solves: true } },
+        problems: { where: { problem: { practiceContract: bankInstitution(universityId) } }, orderBy: { position: 'asc' }, select: {
+          version: true, problem: { select: { ...problemView, practiceContract: { select: { publicationScope: true, contentVersion: true } } } },
+        } }, _count: { select: { solves: true } },
       },
     });
     return { tests: rows.map((row) => {
@@ -421,7 +442,9 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       const author = row.recruiterId === id;
       const status = row.finishedAt ? 'Submitted' : !deadline ? 'Invited' : +deadline <= Date.now() ? 'Expired' : 'In progress';
       return { id: row.id, title: row.title, author, status, deadline, minutes: row.durationMinutes,
-        tasks: author || row.startedAt ? row.problems.map(({ problem }) => problem) : [],
+        tasks: author || row.startedAt ? row.problems.flatMap(({ problem: { practiceContract, ...problem }, version }) =>
+          practiceContract?.publicationScope !== 'DRAFT' ||
+            (version === practiceContract.contentVersion && (status === 'In progress' || (author && status === 'Invited'))) ? [problem] : []) : [],
         solved: row._count.solves, total: row.problems.length,
       };
     }) };

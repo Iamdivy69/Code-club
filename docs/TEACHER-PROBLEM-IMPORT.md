@@ -1,5 +1,17 @@
 # Import a teacher problem
 
+## Problem Bank
+
+Open **Competitions > Problem Bank** as an approved teacher with a verified email, or use **Administration > Problem Bank** as an administrator. [Download the JSON bundle template](../frontend/public/problem-bank-template.json). Upload a single problem or an array of up to 50 problems. The API accepts up to 2 MiB including the wrapper. Preview reports each row, and **Import valid problems** saves each valid row as an owner-only draft.
+
+Use the bundle fields below with at least five hidden tests per problem. Display examples use a JSON object or named arguments such as `word = "Blue sky"`. Their inputs and outputs must match public tests. You can include `referenceSolutions` as an optional object keyed by the languages for which you provide solution source.
+
+Select **Verify** to run the test drivers for each starter and judge every supplied reference solution against the full suite. The language results show the outcome and duration. Publishing requires a passing reference verification. Approved teachers and university administrators can publish their own drafts to their university. Super administrators can publish their own drafts platform-wide.
+
+**Edit tests** saves a new draft version and queues verification. It accepts revised examples, public tests and hidden tests, using the original signature. Unpublishing removes a problem from catalogues and pickers. Participants can still use the pinned version through an active contest, class assignment or skills test. To preserve that version, test edits are blocked while an event holds an open pin.
+
+## Earlier imports
+
 Open **Competitions → My problems** with a verified teacher or organizer account. Choose a UTF-8 `.json` file or paste its contents. **Check** previews the languages and test counts for each bundle. **Import** saves the whole batch when every bundle passes and every slug is available.
 
 Open an imported problem from **My problems** to Run the visible tests and Submit against the full suite. Your private problems appear as **Mine** in the scheduled contest picker. Contest participants can solve them through the contest. A super admin can approve a problem for public practice after any open competition or unfinished assessment using it has ended. You can delete a private problem until a competition or assessment uses it.

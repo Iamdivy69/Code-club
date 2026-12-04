@@ -26,6 +26,7 @@ model University {
   students      Student[]
   teachers      Teacher[]
   practicePlacementTeam PracticePlacementMember[]
+  practiceBankProblems PracticeProblemContract[]
   practiceOfficerApplications PracticeOfficerApplication[]
   practiceInstitutionApplications PracticeInstitutionApplication[]
 
@@ -693,6 +694,20 @@ model PracticeAccountRestriction {
   @@map("practice_account_restrictions")
 }
 
+enum PracticePublicationScope {
+  DRAFT
+  UNIVERSITY
+  PLATFORM
+}
+
+enum PracticeVerificationState {
+  NOT_RUN
+  PENDING
+  VERIFIED
+  UNVERIFIED
+  FAILED
+}
+
 model PracticeProblemContract {
   problemId       String             @id @map("problem_id") @db.Uuid
   functionName    String             @map("function_name")
@@ -707,11 +722,23 @@ model PracticeProblemContract {
   contestOnly      Boolean           @default(false) @map("contest_only")
   teacherPrivate   Boolean           @default(false) @map("teacher_private")
   enabled         Boolean            @default(false)
+  publicationScope PracticePublicationScope? @map("publication_scope")
+  bankUniversityId String? @map("bank_university_id") @db.Uuid
+  bankUniversity University? @relation(fields: [bankUniversityId], references: [id], onDelete: Restrict)
+  bankExamples    Json? @map("bank_examples")
+  referenceSolutions Json? @map("reference_solutions")
+  verificationState PracticeVerificationState? @map("verification_state")
+  verification     Json?
+  verificationRequestedAt DateTime? @map("verification_requested_at") @db.Timestamptz(3)
+  verificationLeaseUntil DateTime? @map("verification_lease_until") @db.Timestamptz(3)
+  verificationLease String? @map("verification_lease") @db.Uuid
   problem         Problem            @relation(fields: [problemId], references: [id], onDelete: Cascade)
   cases           PracticeTestCase[]
   catalogue       PracticeCatalogueEntry?
   hintCache       PracticeHintCache[]
 
+  @@index([publicationScope, bankUniversityId], map: "practice_bank_scope_idx")
+  @@index([verificationState, verificationRequestedAt], map: "practice_bank_verification_idx")
   @@map("practice_problem_contracts")
 }
 
@@ -1170,6 +1197,7 @@ model PracticeAssignment {
   classId     String   @map("class_id") @db.Uuid
   title       String   @db.VarChar(100)
   problemIds  String[] @map("problem_ids") @db.Uuid
+  problemVersions Int[] @default([]) @map("problem_versions")
   startsAt    DateTime @default(now()) @map("starts_at") @db.Timestamptz(3)
   dueAt       DateTime @map("due_at") @db.Timestamptz(3)
   archived    Boolean  @default(false)

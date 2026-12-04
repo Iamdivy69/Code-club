@@ -23,10 +23,13 @@ export const editionChapters: readonly EditionChapter[] = [
 ];
 
 type Binding = { id: string; problem: { id: string; slug: string; title: string; isPublished: boolean;
-  practiceContract: { enabled: boolean; contestOnly: boolean } | null } };
+  practiceContract: { enabled: boolean; contestOnly: boolean; publicationScope?: string | null } | null } };
 
 export function editionProgress(chapters: readonly EditionChapter[], bindings: readonly Binding[], solved: ReadonlySet<string>) {
-  const byMission = new Map(bindings.map((row) => [row.id, row.problem]));
+  const byMission = new Map(bindings.filter(({ problem }) => {
+    const scope = problem.practiceContract?.publicationScope;
+    return scope !== 'DRAFT' && scope !== 'UNIVERSITY';
+  }).map((row) => [row.id, row.problem]));
   let prerequisite = true;
   return chapters.map((chapter) => {
     const chapterOpen = prerequisite;
@@ -53,13 +56,13 @@ export async function editionOverview(db: PrismaClient, userId: string, chapters
   const missing = missions.filter((mission) => !existing.has(mission.id));
   if (missing.length) {
     const candidates = await db.problem.findMany({ where: { slug: { in: missing.map((mission) => mission.slug) }, isPublished: true,
-      practiceContract: { enabled: true, contestOnly: false } }, select: { id: true, slug: true } });
+      practiceContract: { enabled: true, contestOnly: false, OR: [{ publicationScope: null }, { publicationScope: 'PLATFORM' }] } }, select: { id: true, slug: true } });
     const bySlug = new Map(candidates.map((row) => [row.slug, row.id]));
     const data = missing.flatMap((mission) => { const problemId = bySlug.get(mission.slug); return problemId ? [{ id: mission.id, problemId }] : []; });
     if (data.length) await db.practiceEditionMission.createMany({ data, skipDuplicates: true });
   }
   const bindings = await db.practiceEditionMission.findMany({ where: { id: { in: missions.map((mission) => mission.id) } }, select: {
-    id: true, problem: { select: { id: true, slug: true, title: true, isPublished: true, practiceContract: { select: { enabled: true, contestOnly: true } } } },
+    id: true, problem: { select: { id: true, slug: true, title: true, isPublished: true, practiceContract: { select: { enabled: true, contestOnly: true, publicationScope: true } } } },
   } });
   const reset = await db.practiceProgressEpoch.findUnique({ where: { userId }, select: { resetId: true } });
   const accepted = await db.practiceSubmission.findMany({ where: { userId, problemId: { in: bindings.map((row) => row.problem.id) },

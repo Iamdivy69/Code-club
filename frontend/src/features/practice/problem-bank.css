@@ -1,0 +1,13 @@
+.problem-bank .feature-card { margin-bottom: 1rem; }
+.bank-import summary { font-weight: 700; cursor: pointer; }
+.bank-filters { display: flex; flex-wrap: wrap; gap: .75rem; }
+.bank-filters label { flex: 1 1 8rem; }
+.bank-actions { margin: 1rem 0; }
+.bank-table { overflow-x: auto; }
+.bank-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.bank-table th, .bank-table td { padding: .65rem; vertical-align: top; }
+.bank-table tbody tr { border-top: 1px solid var(--border); }
+.bank-table small { display: block; }
+.bank-table details { min-width: 9rem; }
+.bank-table details ul { padding-left: 1.25rem; }
+.bank-test-editor textarea { width: 100%; font-family: monospace; }

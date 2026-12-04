@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
-import { buildDriver, designContract, nativeSignature } from './drivers.js';
+import { buildDriver, designContract, nativeSignature, type Suite } from './drivers.js';
 import { checkerName } from './checkers.js';
 import { languageKey, startersSchema } from './languages.js';
 
@@ -22,10 +22,11 @@ export const problemSpec = z.object({
   visible: z.array(testcase).min(1).max(10), hidden: z.array(testcase).min(1).max(15),
 });
 export type ProblemSpec = z.infer<typeof problemSpec>;
+export type ProblemTestSuite = Pick<ProblemSpec, 'starters' | 'visible' | 'hidden'> & Suite;
 
 export const importedDisplay = problemSpec.pick({ description: true, constraints: true, hints: true, starters: true });
 
-export function testCases(spec: ProblemSpec) {
+export function testCases(spec: Pick<ProblemSpec, 'visible' | 'hidden'>) {
   return [
     ...spec.visible.map((test, position) => ({ ...test, position, hidden: false })),
     ...spec.hidden.map((test, position) => ({ ...test, position, hidden: true })),
@@ -34,7 +35,7 @@ export function testCases(spec: ProblemSpec) {
   }));
 }
 
-export function validateDrivers(spec: ProblemSpec) {
+export function validateDrivers(spec: ProblemTestSuite) {
   if (new Set(spec.parameterOrder).size !== spec.parameterOrder.length) {
     throw new AppError(400, 'PARAMETERS', 'Parameter names must be unique.');
   }

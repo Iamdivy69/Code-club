@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Redis } from 'ioredis';
 import { AppError } from '../../errors.js';
 
-export type Schedule = <Result>(job: (signal: AbortSignal) => Promise<Result>) => Promise<Result>;
+export type Schedule = <Result>(job: (signal: AbortSignal) => Promise<Result>, priority?: 'verification') => Promise<Result>;
 type RedisClient = Pick<Redis, 'eval' | 'zrem'>;
 type LeaseOptions = { key: string; concurrency?: number; leaseMs?: number; acquireTimeoutMs?: number };
 
@@ -19,28 +19,29 @@ export function unavailableCoordination() {
 
 export function boundedExecutionQueue(schedule?: Schedule, capacity = 8): Schedule {
   let active = 0;
-  const waiting = new Set<() => void>();
+  const waiting = new Map<() => void, boolean>();
   const localSignal = new AbortController().signal;
 
-  function acquire() {
+  function acquire(background: boolean) {
     if (active < capacity) { active++; return; }
-    if (waiting.size >= 32) throw busy();
+    const queued = [...waiting.values()];
+    if (background ? queued.includes(true) : queued.filter((item) => !item).length >= 32) throw busy();
     return new Promise<void>((resolve, reject) => {
       const grant = () => { clearTimeout(timeout); resolve(); };
       const timeout = setTimeout(() => {
         waiting.delete(grant);
         reject(busy());
       }, waitForCapacity);
-      waiting.add(grant);
+      waiting.set(grant, background);
     });
   }
 
-  return async (job) => {
-    await acquire();
+  return async (job, priority) => {
+    await acquire(priority === 'verification');
     try {
-      return await (schedule ? schedule(job) : job(localSignal));
+      return await (schedule ? schedule(job, priority) : job(localSignal));
     } finally {
-      const next = waiting.values().next().value;
+      const next = [...waiting].find(([, background]) => !background)?.[0] ?? waiting.keys().next().value;
       if (next) {
         waiting.delete(next);
         next();
@@ -71,11 +72,11 @@ return 1
 `;
 
 export function redisExecutionQueue(redis: RedisClient, { key, concurrency = 8, leaseMs = 30_000, acquireTimeoutMs = waitForCapacity }: LeaseOptions): Schedule {
-  async function acquire(token: string) {
+  async function acquire(token: string, limit: number) {
     const deadline = performance.now() + acquireTimeoutMs;
     do {
       try {
-        if (await redis.eval(claimLease, 1, key, token, leaseMs, concurrency) === 1) return;
+        if (await redis.eval(claimLease, 1, key, token, leaseMs, limit) === 1) return;
       } catch { throw unavailableCoordination(); }
       const remaining = deadline - performance.now();
       if (remaining <= 0) throw busy();
@@ -84,9 +85,9 @@ export function redisExecutionQueue(redis: RedisClient, { key, concurrency = 8, 
     throw busy();
   }
 
-  return async (job) => {
+  return async (job, priority) => {
     const token = randomUUID();
-    await acquire(token);
+    await acquire(token, priority === 'verification' ? Math.max(1, concurrency - 1) : concurrency);
     const controller = new AbortController();
     let pending: Promise<void> | undefined;
 

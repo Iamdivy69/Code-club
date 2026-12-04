@@ -1,4 +1,5 @@
 import { executionPolicy, type ExecutionPolicy } from './execution-policy.js';
+import { bankExamples } from './bank-bundle.js';
 import { importedDisplay } from './problem-spec.js';
 import { createHash } from 'node:crypto';
 import type { PracticeReflectionRating, Prisma, PrismaClient, ProgressStatus } from '@prisma/client';
@@ -6,7 +7,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { openCompetitions } from '../competition/lifecycle.js';
 import { editorialAccess } from '../billing/policy.js';
-import type { PracticeLanguage, ProblemDetail, RunResult, SubmitResult } from './contracts.js';
+import type { PracticeLanguage, ProblemDetail, ProblemEvent, RunResult, SubmitResult } from './contracts.js';
 import { evaluate, evaluateSource, publicDiagnostic, type CaseEvaluation, type TestCase } from './evaluation.js';
 import { buildProgram } from './drivers.js';
 import { isWeightedTest } from './weighted-sampling.js';
@@ -14,13 +15,17 @@ import type { Execute } from './judge.js';
 import { languageKey, languages, startersSchema } from './languages.js';
 import { requireAssessmentProblem } from '../placement/assessment.js';
 import { requireCompetitionAttempt } from '../competition/access.js';
-import { existingSubmission, getProblem, listProblems, saveSubmission, toSubmission, toSubmissionResult } from './repository.js';
+import { existingSubmission, getProblem, listProblems, saveSubmission, submissionProblemScope, toSubmission, toSubmissionResult } from './repository.js';
 
 const sourceInput = z.object({ problemSlug: z.string().min(1).max(200), language: languageKey, code: z.string().max(50_000).refine((value) => value.trim().length > 0) });
+const eventFields = { competitionId: z.uuid().optional(), assessmentId: z.uuid().optional(), assignmentId: z.uuid().optional() };
+const oneEvent = (input: ProblemEvent) => [input.competitionId, input.assessmentId, input.assignmentId].filter(Boolean).length <= 1;
+export const problemEventInput = z.object(eventFields).refine(oneEvent);
 export const runInput = sourceInput.extend({
+  ...eventFields,
   testcases: z.array(z.object({ input: z.record(z.string(), z.json()), expectedOutput: z.json() })).min(1).max(10).optional(),
-});
-export const submitInput = sourceInput.extend({ requestKey: z.uuid(), competitionId: z.uuid().optional(), assessmentId: z.uuid().optional() }).refine((value) => !(value.competitionId && value.assessmentId));
+}).refine(oneEvent);
+export const submitInput = sourceInput.extend({ requestKey: z.uuid(), ...eventFields }).refine(oneEvent);
 export const slugInput = z.object({ slug: z.string().min(1).max(200) });
 const stringList = z.array(z.string());
 
@@ -51,8 +56,8 @@ function available(value: unknown, language: PracticeLanguage) {
 }
 
 export async function practiceProblemDetail(db: Prisma.TransactionClient, userId: string, slug: string,
-  scope: 'practice' | 'solver' = 'solver', billingEnabled = false, policy: ExecutionPolicy = executionPolicy()): Promise<ProblemDetail> {
-  const item = await getProblem(db, slug, userId, false, scope);
+  scope: 'practice' | 'solver' = 'solver', billingEnabled = false, policy: ExecutionPolicy = executionPolicy(), event: ProblemEvent = {}): Promise<ProblemDetail> {
+  const item = await getProblem(db, slug, userId, false, scope, event);
   const starter = startersSchema.parse(item.starterCode);
   const listedLanguages = new Set(policy.listed(item.contract.catalogue, Object.keys(starter)));
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
@@ -60,12 +65,16 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
     where: { problemId: item.id, competition: { ...openCompetitions(), hostId: { not: userId } } }, select: { problemId: true },
   }));
   const editorialLocked = Boolean(item.contract.editorial && (activeContest || (billingEnabled && !await editorialAccess(db, userId, item.id))));
+  const examples = bankExamples.safeParse(item.contract.bankExamples).data;
   return {
     id: item.id, slug: item.slug, title: item.title, topic: item.topic, difficulty: item.difficulty,
     status: status(exclusiveStatus, item.practiceProgress[0]?.status, item.progress[0]?.status), starterCode: starter,
     ...(item.contract.contestOnly && { contestOnly: true as const }),
+    ...(['DRAFT', 'UNIVERSITY'].some((scope) => scope === item.contract.publicationScope) && { publicReading: false as const }),
+    ...(examples?.length && { examples }),
     languages: Object.values(languages).filter(({ key }) => listedLanguages.has(key)).map(({ key, label, editor, indentSize }) => ({ key, label, editor, indentSize })),
-    ...(policy.pending(item.contract.catalogue) && { executionPending: true }),
+    ...((policy.pending(item.contract.catalogue) ||
+      (item.contract.publicationScope === 'DRAFT' && !event.competitionId && !event.assessmentId && !event.assignmentId)) && { executionPending: true }),
     saved: item.practiceStudyItems[0]?.saved ?? false, note: item.practiceStudyItems[0]?.note ?? '', editorial: editorialLocked ? null : item.contract.editorial,
     ...(editorialLocked && { editorialLocked: true }),
     ...(item.contract.catalogue?.visualizerPath && { visualizerPath: item.contract.catalogue.visualizerPath }),
@@ -86,9 +95,9 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         };
       });
     },
-    detail: (userId: string, slug: string) => practiceProblemDetail(db, userId, slug, 'solver', billingEnabled, policy),
+    detail: (userId: string, slug: string, event: ProblemEvent) => practiceProblemDetail(db, userId, slug, 'solver', billingEnabled, policy, event),
     async run(userId: string, input: z.infer<typeof runInput>): Promise<RunResult> {
-      const { contract, starterCode } = await getProblem(db, input.problemSlug, userId, false, 'solver');
+      const { contract, starterCode } = await getProblem(db, input.problemSlug, userId, false, 'judge', input);
       policy.require(contract.catalogue, input.language);
       available(starterCode, input.language);
       const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
@@ -121,9 +130,12 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
     },
     async submit(userId: string, input: z.infer<typeof submitInput>): Promise<SubmitResult> {
       const resetGeneration = (await db.practiceProgressEpoch.findUnique({ where: { userId }, select: { resetId: true } }))?.resetId ?? null;
-      const digest = createHash('sha256').update(JSON.stringify([input.problemSlug, input.language, input.code, input.competitionId ?? null, input.assessmentId ?? null])).digest('hex');
+      const digest = createHash('sha256').update(JSON.stringify([input.problemSlug, input.language, input.code, input.competitionId ?? null, input.assessmentId ?? null, ...(input.assignmentId ? [input.assignmentId] : [])])).digest('hex');
       const replay = await existingSubmission(db, userId, input.requestKey, digest);
       if (replay) {
+        if (!await db.problem.findFirst({ where: { id: replay.problemId, ...await submissionProblemScope(db, userId, input) }, select: { id: true } })) {
+          throw new AppError(404, 'NOT_FOUND', 'Submission not found.');
+        }
         const [progress, previous] = await Promise.all([
           db.practiceProgress.findUnique({ where: { userId_problemId: { userId, problemId: replay.problemId } }, select: { status: true } }),
           db.studentProgress.findUnique({ where: { studentId_problemId: { studentId: userId, problemId: replay.problemId } }, select: { status: true } }),
@@ -132,7 +144,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         return { submission: await toSubmissionResult(db, replay), solved: status(progress?.status, previous?.status, saved) === 'SOLVED' };
       }
 
-      const { id, contract, starterCode, progress: previous } = await getProblem(db, input.problemSlug, userId, true, 'solver');
+      const { id, contract, starterCode, progress: previous } = await getProblem(db, input.problemSlug, userId, true, 'judge', input);
       policy.require(contract.catalogue, input.language);
       available(starterCode, input.language);
       if (input.competitionId) await requireCompetitionAttempt(db, input.competitionId, userId, id, contract.contentVersion);
@@ -168,28 +180,29 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         if (hidden) hiddenPassed++;
         else visiblePassed++;
       }
+      const contestOnly = contract.contestOnly || (contract.publicationScope === 'DRAFT' && !input.assignmentId);
       const submission = await saveSubmission(db, {
         userId, problemId: id, language: input.language, code: input.code,
         requestKey: input.requestKey, requestDigest: digest, problemVersion: contract.contentVersion,
         verdict: failure?.verdict ?? 'ACCEPTED', passed: visiblePassed + hiddenPassed, total: contract.cases.length,
         visiblePassed, hiddenPassed, runtimeMs, memoryKb,
         diagnostic: failure && !failedOnHidden ? publicDiagnostic(failure) : null,
-      }, { competitionId: input.competitionId, assessmentId: input.assessmentId, contestOnly: contract.contestOnly, resetGeneration });
-      const progress = contract.contestOnly
+      }, { competitionId: input.competitionId, assessmentId: input.assessmentId, contestOnly, resetGeneration });
+      const progress = contestOnly
         ? await submissionStatus(db, userId, id)
         : (await db.practiceProgress.findUnique({ where: { userId_problemId: { userId, problemId: id } } }))?.status;
       return { submission: await toSubmissionResult(db, submission), solved: status(progress, previous[0]?.status) === 'SOLVED' };
     },
-    async history(userId: string, slug: string) {
-      const { id } = await getProblem(db, slug, userId, false, 'solver');
+    async history(userId: string, slug: string, event: ProblemEvent) {
+      const { id } = await getProblem(db, slug, userId, false, 'solver', event);
       const records = await db.practiceSubmission.findMany({
         where: { userId, problemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30,
       });
       return records.map(toSubmission);
     },
-    async saveReflection(userId: string, id: string, rating: PracticeReflectionRating) {
+    async saveReflection(userId: string, id: string, rating: PracticeReflectionRating, event: ProblemEvent) {
       return db.$transaction(async (tx) => {
-        const owner = { id, userId };
+        const owner = { id, userId, problem: await submissionProblemScope(tx, userId, event) };
         const updated = await tx.practiceSubmission.updateMany({
           where: { ...owner, verdict: 'ACCEPTED', reflectionRating: null },
           data: { reflectionRating: rating, reflectedAt: new Date() },
@@ -205,8 +218,8 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         return record.reflectionRating;
       });
     },
-    async submission(userId: string, id: string) {
-      const record = await db.practiceSubmission.findFirst({ where: { id, userId } });
+    async submission(userId: string, id: string, event: ProblemEvent) {
+      const record = await db.practiceSubmission.findFirst({ where: { id, userId, problem: await submissionProblemScope(db, userId, event) } });
       if (!record) throw new AppError(404, 'NOT_FOUND', 'Submission not found.');
       return { ...await toSubmissionResult(db, record), code: record.code };
     },

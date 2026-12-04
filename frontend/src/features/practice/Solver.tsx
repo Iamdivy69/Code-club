@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, Check, Code2, FileText, FlaskConical, History, Play, RotateCcw, Send, Terminal } from 'lucide-react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import Editor from '@monaco-editor/react';
-import type { PracticeCase, PracticeLanguage, PracticeReflectionRating, ProblemDetail, RunResult, Submission, SubmissionDetail, SubmissionResult, SubmitResult } from '../../../../shared/src/types/practice';
+import type { PracticeCase, PracticeLanguage, PracticeReflectionRating, ProblemDetail, ProblemEvent, RunResult, Submission, SubmissionDetail, SubmissionResult, SubmitResult } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { useTheme } from '../../app/theme';
@@ -40,10 +40,15 @@ function Statement({ problem }: { problem: ProblemDetail }) {
   return <div className="statement">
     <div className="problem-heading"><span className="muted eyebrow">{problem.topic}</span><DifficultyBadge difficulty={problem.difficulty} />{problem.status === 'SOLVED' && <span className="solved-label accepted"><Check size={15} />Solved</span>}</div>
     <h1>{problem.title}</h1>
-    {!problem.contestOnly && <a className="inline-link" href={'/practice-reading/?slug=' + encodeURIComponent(problem.slug)} target="_blank" rel="noreferrer">Read public copy offline</a>}
+    {!problem.contestOnly && problem.publicReading !== false && <a className="inline-link" href={'/practice-reading/?slug=' + encodeURIComponent(problem.slug)} target="_blank" rel="noreferrer">Read public copy offline</a>}
     <p>{problem.description}</p>
     <h2>Examples</h2>
-    {problem.cases.map((item) => <div className="example" key={item.index}>
+    {problem.examples ? problem.examples.map((item, index) => <div className="example" key={index}>
+      <strong>Example {index + 1}</strong>
+      <div><span className="muted">Input</span><pre>{item.input}</pre></div>
+      <div><span className="muted">Output</span><pre>{item.output}</pre></div>
+      {item.explanation && <p>{item.explanation}</p>}
+    </div>) : problem.cases.map((item) => <div className="example" key={item.index}>
       <strong>Case {item.index + 1}</strong>
       <div><span className="muted">Input</span><pre>{item.input}</pre></div>
       <div><span className="muted">Output</span><pre>{expectedLabel(item)}</pre></div>
@@ -95,13 +100,11 @@ function Result({ run, submission, error, busy }: { run: RunResult | null; submi
   </li>)}</ul>;
 }
 
-function Workspace({ initial }: { initial: ProblemDetail }) {
+function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemEvent }) {
   const { user } = useSession();
   const { theme } = useTheme();
   const desktop = useDesktop();
-  const [params] = useSearchParams();
-  const competitionId = params.get('competition') ?? undefined;
-  const assessmentId = params.get('assessment') ?? undefined;
+  const { competitionId, assessmentId, assignmentId } = event;
   const draftRoot = 'practice:draft:' + user?.id + ':' + initial.id + ':';
   const [language, setLanguage] = useState<PracticeLanguage>(() => {
     const saved = fromStorage(draftRoot + 'selected', 'javascript');
@@ -132,14 +135,14 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get<{ submissions: Submission[] }>('/practice/submissions', { params: { slug: initial.slug }, signal: controller.signal })
+    api.get<{ submissions: Submission[] }>('/practice/submissions', { params: { slug: initial.slug, ...event }, signal: controller.signal })
       .then(({ data }) => setHistory((current) => [...current, ...data.submissions.filter((x) => !current.some((y) => y.id === x.id))]))
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) setHistoryError(errorMessage(failure, 'Could not load submission history.'));
       })
       .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
     return () => controller.abort();
-  }, [initial.slug]);
+  }, [initial.slug, event]);
 
   function changeDraft(value: string) {
     setCode(value);
@@ -191,13 +194,13 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
     setResultTab('results');
     setTab('results');
     try {
-      const body = { problemSlug: problem.slug, language, code };
+      const body = { problemSlug: problem.slug, language, code, ...event };
       if (action !== 'submit') {
         const { data } = await api.post<RunResult>('/practice/judge/run', { ...body, testcases }, { timeout: 180_000 });
         setRun(data);
       } else {
         if (pending.current?.code !== code || pending.current.language !== language) pending.current = { code, language, key: crypto.randomUUID() };
-        const { data } = await api.post<SubmitResult>('/practice/judge/submit', { ...body, requestKey: pending.current.key, competitionId, assessmentId }, { timeout: 180_000 });
+        const { data } = await api.post<SubmitResult>('/practice/judge/submit', { ...body, requestKey: pending.current.key }, { timeout: 180_000 });
         pending.current = null;
         setSubmission(data.submission);
         setProblem((value) => ({ ...value, status: data.solved ? 'SOLVED' : 'ATTEMPTED' }));
@@ -220,7 +223,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
     if (detail?.id === id) { setDetail(null); return; }
     setHistoryError('');
     try {
-      const { data } = await api.get<{ submission: SubmissionDetail }>('/practice/submissions/' + id);
+      const { data } = await api.get<{ submission: SubmissionDetail }>('/practice/submissions/' + id, { params: event });
       setDetail(data.submission);
     } catch (failure) {
       setHistoryError(errorMessage(failure, 'Could not open this submission.'));
@@ -251,7 +254,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
     <div className="result-body">
       {resultTab === 'results' ? <>
         <Result run={run} submission={submission} busy={busy} error={error} />
-        {submission?.verdict === 'Accepted' && <SubmissionReflection key={submission.id} submission={submission} onSaved={refreshRating} />}
+        {submission?.verdict === 'Accepted' && <SubmissionReflection key={submission.id} submission={submission} onSaved={refreshRating} event={event} />}
       </> : resultTab === 'custom' ?
         <form className="custom-test" onSubmit={(event) => { event.preventDefault(); void execute('custom'); }}>
           <div className="custom-test-fields">
@@ -268,7 +271,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
             {detail?.id === item.id && <>
               <SubmissionMetrics submission={detail} />
               <pre>{detail.code}</pre>
-              {detail.verdict === 'Accepted' && <SubmissionReflection key={detail.id} submission={detail} onSaved={refreshRating} />}
+              {detail.verdict === 'Accepted' && <SubmissionReflection key={detail.id} submission={detail} onSaved={refreshRating} event={event} />}
             </>}
           </li>)}
         </ul>}
@@ -278,7 +281,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
   return <main className="solver">
     {problem.executionPending && <p className="shell-message" role="status">Read &amp; edit · Code execution is not available for this problem yet.</p>}
     <header className="solver-header">
-      <Link className="back-link" to={competitionId ? '/practice/competitions/' + competitionId : assessmentId ? '/practice/placement' : '/practice'}><ArrowLeft size={18} /> <span>{competitionId ? 'Competition' : assessmentId ? 'Skills test' : 'Practice Problems'}</span></Link>
+      <Link className="back-link" to={competitionId ? '/practice/competitions/' + competitionId : assessmentId || assignmentId ? '/practice/placement' : '/practice'}><ArrowLeft size={18} /> <span>{competitionId ? 'Competition' : assessmentId ? 'Skills test' : assignmentId ? 'Class assignments' : 'Practice Problems'}</span></Link>
       <div className="solver-actions">
         {!problem.contestOnly && <button className="icon-button solver-bookmark" aria-label={problem.saved ? 'Remove bookmark' : 'Bookmark problem'} aria-pressed={problem.saved} disabled={studyBusy} onClick={() => void saveStudy({ saved: !problem.saved })}><Bookmark size={18} fill={problem.saved ? 'currentColor' : 'none'} /></button>}
         <button className="button" disabled={!code.trim() || Boolean(busy) || problem.executionPending} onClick={() => void execute('run')}><Play size={16} /> Run</button>
@@ -310,21 +313,29 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
 
 export default function Solver({ initial }: { initial?: ProblemDetail }) {
   const { slug } = useParams();
-  if (initial && initial.slug === slug) return <Workspace key={slug} initial={initial} />;
-  return <LoadProblem key={slug} slug={slug ?? ''} />;
+  const [params] = useSearchParams();
+  const competitionId = params.get('competition') ?? undefined;
+  const assessmentId = params.get('assessment') ?? undefined;
+  const assignmentId = params.get('assignment') ?? undefined;
+  const event = useMemo(() => ({ competitionId, assessmentId, assignmentId }), [competitionId, assessmentId, assignmentId]);
+  const key = JSON.stringify([slug, event]);
+  if (initial && initial.slug === slug && !competitionId && !assessmentId && !assignmentId) {
+    return <Workspace key={key} initial={initial} event={event} />;
+  }
+  return <LoadProblem key={key} slug={slug ?? ''} event={event} />;
 }
 
-function LoadProblem({ slug }: { slug: string }) {
+function LoadProblem({ slug, event }: { slug: string; event: ProblemEvent }) {
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    api.get<{ problem: ProblemDetail }>('/practice/problems/' + encodeURIComponent(slug), { signal: controller.signal })
+    api.get<{ problem: ProblemDetail }>('/practice/problems/' + encodeURIComponent(slug), { signal: controller.signal, params: event })
       .then(({ data }) => setProblem(data.problem))
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(errorMessage(reason, 'Could not load the practice problem.')); });
     return () => controller.abort();
-  }, [slug, retry]);
+  }, [slug, retry, event]);
   if (error) return <main className="screen-status"><p role="alert">{error}</p><div className="inline-actions"><Link to="/practice">Back to Practice</Link><button className="button" onClick={() => { setError(''); setRetry((value) => value + 1); }}>Try again</button></div></main>;
-  return problem ? <Workspace initial={problem} /> : <div className="screen-status" role="status">Loading problem…</div>;
+  return problem ? <Workspace initial={problem} event={event} /> : <div className="screen-status" role="status">Loading problem…</div>;
 }

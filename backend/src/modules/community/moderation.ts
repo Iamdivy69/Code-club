@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { requirePracticeAdmin } from '../admin/access.js';
 import { recordPracticeAudit } from '../admin/audit.js';
+import { publicReadingProblem } from '../practice/reading.js';
 import { problemSlug } from '../practice/problem-spec.js';
 import type { PracticeOptions } from '../practice/routes.js';
 
@@ -26,7 +27,7 @@ export const moderationRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute
     const { id } = await authenticate(request);
     const payload = contributionInput.parse(request.body);
     if (payload.type === 'testcase_improvement' && !await db.problem.findFirst({
-      where: { slug: payload.problemSlug, isPublished: true, practiceContract: { enabled: true, contestOnly: false } }, select: { id: true },
+      where: { slug: payload.problemSlug, ...publicReadingProblem }, select: { id: true },
     })) throw new AppError(404, 'NOT_FOUND', 'Published practice problem not found.');
     reply.header('Cache-Control', 'private, no-store');
     const entry = await db.practicePublication.create({ data: {

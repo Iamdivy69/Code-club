@@ -7,7 +7,7 @@ import { importedDisplay, problemSlug } from './problem-spec.js';
 // Deliberately stricter than publishedPractice: mapped legacy drafts are not public reading material.
 export const publicReadingProblem = {
   isPublished: true,
-  practiceContract: { enabled: true, contestOnly: false },
+  practiceContract: { enabled: true, contestOnly: false, OR: [{ publicationScope: null }, { publicationScope: 'PLATFORM' }] },
 } satisfies Prisma.ProblemWhereInput;
 
 export const readingRoutes: FastifyPluginAsync<{ db: PrismaClient; billingEnabled?: boolean }> = async (app, { db, billingEnabled = false }) => {

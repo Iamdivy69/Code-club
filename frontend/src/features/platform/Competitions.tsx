@@ -6,7 +6,7 @@ import type { ProblemSummary } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { slugUrl, useResource } from './resource';
-import { teacherProblemsPage } from './TeacherProblems';
+import { canOpenProblemBank, problemBankPage } from '../practice/problem-bank-input';
 
 type Event = { id: string; title: string; description: string; kind: 'CONTEST' | 'BATTLE'; isPrivate: boolean;
   startsAt: string | null; endsAt: string | null; status: 'Lobby' | 'Upcoming' | 'Active' | 'Ended';
@@ -113,7 +113,7 @@ export default function Competitions() {
     <header className="catalogue-header">
       <div><h1>Competitions</h1><p className="muted">Solve problems in timed contests or compete in teams.</p></div>
       <div className="inline-controls">
-        {user && user.role !== 'STUDENT' && <Link className="button" to={teacherProblemsPage}>My problems</Link>}
+        {canOpenProblemBank(user?.role) && <Link className="button" to={problemBankPage}>Problem Bank</Link>}
         <Link className="button" to="/practice/leaderboard">Leaderboard</Link>
         <button className="button primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</button>
       </div>

@@ -90,14 +90,19 @@ function describeIssues(error: z.ZodError, fieldNames: Record<string, string> = 
   }).join(' ');
 }
 
-export function convertProblemBundle(input: unknown) {
-  const checked = bundleSchema.safeParse(input);
+export function convertProblemBundle(input: unknown, bank = false) {
+  const checked = (bank ? bundleSchema.extend({
+    hiddenTestcases: cases.min(5),
+    examples: examples.max(10).refine((items) => items.every(({ input, output, explanation }) =>
+      input.length <= 20_000 && output.length <= 20_000 && (explanation?.length ?? 0) <= 1000), 'An example exceeds the size limit.'),
+  }) : bundleSchema).safeParse(input);
   if (!checked.success) throw new ProblemBundleError(describeIssues(checked.error));
   const { meta, starter, testcases, hiddenTestcases, description, editorial, constraints, hints } = checked.data;
   try {
-    return chooseSpec(meta.slug, { ...meta, visibility: 'contest' }, {
+    const converted = chooseSpec(meta.slug, { ...meta, visibility: 'contest' }, {
       description, editorial, constraints, hints, publicCases: testcases, privateCases: hiddenTestcases,
     }, starter);
+    return { ...converted, examples: checked.data.examples };
   } catch (error) {
     if (error instanceof FolderError) throw new ProblemBundleError(error.message);
     throw error;

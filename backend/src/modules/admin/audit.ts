@@ -17,6 +17,7 @@ const actions = {
   practice_problem_approved: ['catalogue', 'Teacher problem approved'],
   practice_problem_deleted: ['catalogue', 'Private teacher problem deleted'],
   practice_problem_published: ['catalogue', 'Problem published'],
+  practice_problem_tests_updated: ['catalogue', 'Problem tests updated'],
   practice_problem_unpublished: ['catalogue', 'Problem unpublished'],
   practice_ambassador_claimed: ['community', 'Ambassador milestone claimed'],
   practice_ambassador_activated: ['membership', 'Ambassador access activated'],

@@ -62,6 +62,7 @@ export async function institutionReadiness(db: PrismaClient, actor: string, inpu
         FROM practice_progress q JOIN visible v ON v.id = q.user_id
         JOIN practice_problem_contracts contract ON contract.problem_id = q.problem_id AND NOT contract.contest_only
         JOIN problems problem ON problem.id = q.problem_id WHERE q.status = 'SOLVED'
+          AND (contract.publication_scope IS NULL OR (contract.publication_scope = 'PLATFORM' AND problem.is_published))
       ),
       student_stats AS (
         SELECT v.id, v.name,

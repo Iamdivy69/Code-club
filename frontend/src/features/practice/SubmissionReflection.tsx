@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PracticeReflectionRating, Submission } from '../../../../shared/src/types/practice';
+import type { PracticeReflectionRating, ProblemEvent, Submission } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 
 const ratings = {
@@ -9,8 +9,8 @@ const ratings = {
   reallyDifficult: 'Really difficult',
 } satisfies Record<PracticeReflectionRating, string>;
 
-export function SubmissionReflection({ submission, onSaved }: {
-  submission: Submission; onSaved(id: string, rating: PracticeReflectionRating): void;
+export function SubmissionReflection({ submission, onSaved, event }:  {
+  submission: Submission; event?: ProblemEvent; onSaved(id: string, rating: PracticeReflectionRating): void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -20,7 +20,7 @@ export function SubmissionReflection({ submission, onSaved }: {
     setError('');
     try {
       const { data } = await api.post<{ rating: PracticeReflectionRating }>(
-        '/practice/submissions/' + submission.id + '/reflection', { rating },
+        '/practice/submissions/' + submission.id + '/reflection', { rating }, { params: event },
       );
       onSaved(submission.id, data.rating);
     } catch (failure) {

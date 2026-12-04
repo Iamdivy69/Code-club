@@ -208,7 +208,40 @@ export const weightedExpectation = { distribution: 'weighted-indices' } as const
 export type PracticeCase = { index: number; input: string; expected: string; comparison?: typeof weightedExpectation.distribution };
 export type PracticeCaseResult = PracticeCase & { actual: string; passed: boolean; error: string | null; time: number | null; memory: number | null };
 export type ProblemSummary = { id: string; slug: string; title: string; topic: string; difficulty: Difficulty; saved: boolean; languages?: PracticeLanguage[]; executionPending?: boolean; status: 'NOT_STARTED' | 'ATTEMPTED' | 'SOLVED' };
+export type ProblemEvent = { competitionId?: string; assessmentId?: string; assignmentId?: string };
+
+export type ProblemBankScope = 'DRAFT' | 'UNIVERSITY' | 'PLATFORM';
+export type ProblemBankStatus = 'NOT_RUN' | 'PENDING' | 'VERIFIED' | 'UNVERIFIED' | 'FAILED';
+export type ProblemBankVerification = {
+  contentVersion: number;
+  checkedAt: string;
+  languages: Array<{ language: PracticeLanguage; status: 'passed' | 'failed'; method: 'reference' | 'starter'; durationMs: number; reason?: string }>;
+};
+export type ProblemBankPage = {
+  page: number;
+  hasNext: boolean;
+  canPublishPlatform: boolean;
+  problems: Array<{
+    slug: string; title: string; topic: string; difficulty: ProblemSummary['difficulty']; owner: string | null;
+    scope: ProblemBankScope; status: ProblemBankStatus; languages: PracticeLanguage[];
+    verification: ProblemBankVerification | null; canManage: boolean;
+  }>;
+};
+export type ProblemBankImportReport = {
+  problems: Array<{ index: number; slug: string; ok: boolean; error?: string; imported?: boolean;
+    visibleCases?: number; hiddenCases?: number; languages?: PracticeLanguage[] }>;
+};
+export type ProblemBankActionReport = { problems: Array<{ slug: string; ok: boolean; error?: string }> };
+export type ProblemBankTests = {
+  contentVersion: number;
+  examples: Array<{ input: string; output: string; explanation?: string }>;
+  testcases: Array<{ input: Record<string, unknown>; expectedOutput: unknown }>;
+  hiddenTestcases: Array<{ input: Record<string, unknown>; expectedOutput: unknown }>;
+};
+
 export type ProblemDetail = Omit<ProblemSummary, 'languages'> & {
+  publicReading?: false;
+  examples?: Array<{ input: string; output: string; explanation?: string }>;
   description: string;
   contestOnly?: true;
   constraints: string[];

@@ -45,6 +45,8 @@ export async function rankedPage(db: Pick<PrismaClient, '$queryRaw'>, page: numb
       FROM eligible person
       LEFT JOIN practice_progress progress ON progress.user_id = person.id AND progress.status = 'SOLVED'
       LEFT JOIN practice_problem_contracts contract ON contract.problem_id = progress.problem_id AND contract.enabled AND NOT contract.contest_only
+        AND (contract.publication_scope IS NULL OR contract.publication_scope = 'PLATFORM'
+          OR (contract.publication_scope = 'UNIVERSITY' AND contract.bank_university_id = ${universityId ?? null}::uuid))
       LEFT JOIN problems problem ON problem.id = contract.problem_id AND (problem.is_published OR EXISTS (SELECT 1 FROM practice_catalogue_entries catalogue WHERE catalogue.problem_id = problem.id AND catalogue.mapped_legacy))
       GROUP BY person.id, person.handle, person.college
     ),
@@ -62,6 +64,8 @@ export async function rankedPage(db: Pick<PrismaClient, '$queryRaw'>, page: numb
       SELECT COALESCE(ARRAY_AGG(DISTINCT TO_CHAR(progress.first_solved_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')), '{}') AS days
       FROM practice_progress progress
       JOIN practice_problem_contracts contract ON contract.problem_id = progress.problem_id AND contract.enabled AND NOT contract.contest_only
+        AND (contract.publication_scope IS NULL OR contract.publication_scope = 'PLATFORM'
+          OR (contract.publication_scope = 'UNIVERSITY' AND contract.bank_university_id = ${universityId ?? null}::uuid))
       JOIN problems problem ON problem.id = contract.problem_id AND (problem.is_published OR EXISTS (SELECT 1 FROM practice_catalogue_entries catalogue WHERE catalogue.problem_id = problem.id AND catalogue.mapped_legacy))
       WHERE progress.user_id = board.id AND progress.status = 'SOLVED' AND progress.first_solved_at IS NOT NULL
     ) times ON board.id IS NOT NULL

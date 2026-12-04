@@ -9,7 +9,8 @@ import { problemSlug, problemSpec, testCases, validateDrivers, type ProblemSpec 
 import type { PracticeOptions } from './routes.js';
 import { versionTransaction } from './version-transaction.js';
 
-export async function createPracticeProblem(tx: Prisma.TransactionClient, userId: string, spec: ProblemSpec, teacherPrivate = false) {
+export async function createPracticeProblem(tx: Prisma.TransactionClient, userId: string, spec: ProblemSpec, teacherPrivate = false,
+  bank?: { universityId: string | null; examples: Prisma.InputJsonValue; solutions: Prisma.InputJsonValue }) {
   const problem = await tx.problem.create({
     data: {
       slug: spec.slug, title: spec.title, topic: spec.topic, difficulty: spec.difficulty, description: spec.description,
@@ -18,18 +19,22 @@ export async function createPracticeProblem(tx: Prisma.TransactionClient, userId
       practiceContract: { create: { functionName: spec.functionName, parameterOrder: spec.parameterOrder,
         nativeSignature: spec.nativeSignature, designContract: spec.designContract,
         comparisonMode: spec.comparisonMode, checker: spec.checker ?? null, editorial: spec.editorial, contestOnly: teacherPrivate || (spec.contestOnly ?? false),
-        enabled: teacherPrivate, teacherPrivate, cases: { create: testCases(spec) },
+        enabled: teacherPrivate || Boolean(bank), teacherPrivate,
+        ...(bank && { publicationScope: 'DRAFT', bankUniversityId: bank.universityId, bankExamples: bank.examples,
+          referenceSolutions: bank.solutions, verificationState: 'NOT_RUN', contestOnly: false }),
+        cases: { create: testCases(spec) },
       } },
     },
     select: { id: true, slug: true, isPublished: true },
   });
   await recordPracticeAudit(tx, userId, 'practice_problem_created', {
     type: 'problem', id: problem.id, label: problem.slug, ...(teacherPrivate && { state: 'private' }),
+    ...(bank && { state: 'DRAFT', universityId: bank.universityId ?? undefined }),
   });
   return problem;
 }
 
-async function requireNoActiveUse(tx: Prisma.TransactionClient, problemId: string) {
+export async function requireNoActiveUse(tx: Prisma.TransactionClient, problemId: string) {
   const contest = await tx.practiceCompetitionProblem.findFirst({ where: {
     problemId, competition: openCompetitions(),
   }, select: { problemId: true } });
@@ -51,7 +56,7 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   app.get('/', async (request) => {
     const { id } = await authenticate(request);
     await administrator(id);
-    const problems = await db.problem.findMany({ where: { practiceContract: { isNot: null } },
+    const problems = await db.problem.findMany({ where: { practiceContract: { is: { publicationScope: null } } },
       select: { title: true, slug: true, topic: true, difficulty: true, isPublished: true,
         createdBy: { select: { name: true, email: true } },
         practiceContract: { select: { contentVersion: true, enabled: true, contestOnly: true, teacherPrivate: true, catalogue: { select: { mappedLegacy: true } } } } },
@@ -86,7 +91,7 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const { slug } = z.object({ slug: problemSlug }).parse(request.params);
     return versionTransaction(db, async (tx) => {
       const problem = await tx.problem.findFirst({
-        where: { slug, practiceContract: { teacherPrivate: true } }, select: { id: true },
+        where: { slug, practiceContract: { teacherPrivate: true, publicationScope: null } }, select: { id: true },
       });
       if (!problem) throw new AppError(404, 'NOT_FOUND', 'Pending teacher problem not found.');
       await requireNoActiveUse(tx, problem.id);
@@ -103,7 +108,7 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const { slug } = z.object({ slug: problemSlug }).parse(request.params);
     const { published } = z.object({ published: z.boolean() }).parse(request.body);
     return versionTransaction(db, async (tx) => {
-      const problem = await tx.problem.findFirst({ where: { slug, practiceContract: { isNot: null } },
+      const problem = await tx.problem.findFirst({ where: { slug, practiceContract: { is: { publicationScope: null } } },
         select: { id: true, isPublished: true, practiceContract: { select: { enabled: true, contestOnly: true, teacherPrivate: true, catalogue: { select: { mappedLegacy: true } } } } },
       });
       if (!problem) throw new AppError(404, 'NOT_FOUND', 'Practice problem not found.');

@@ -10,6 +10,7 @@ import { competitionRoutes } from './modules/competition/routes.js';
 import { placementRoutes } from './modules/placement/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { authoringRoutes } from './modules/practice/authoring.js';
+import { problemBankRoutes } from './modules/practice/problem-bank.js';
 import { teacherProblemRoutes } from './modules/practice/teacher-problems.js';
 import { mockInterviewRoutes } from './modules/practice/mock-interviews.js';
 import { solverHintRoutes } from './modules/practice/ai-hints.js';
@@ -60,6 +61,7 @@ export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authent
   await app.register(notificationRoutes, { db, authenticate });
   await app.register(communityRoutes, { prefix: '/community', db, authenticate, billingEnabled });
   await app.register(authoringRoutes, { prefix: '/admin/problems', db, authenticate });
+  await app.register(problemBankRoutes, { prefix: '/problem-bank', db, authenticate, execute });
   await app.register(teacherProblemRoutes, { prefix: '/teacher/problems', db, authenticate });
   await app.register(practiceAuditRoutes, { prefix: '/admin', db, authenticate });
   await app.register(practiceAnalyticsRoutes, { prefix: '/admin', db, authenticate });

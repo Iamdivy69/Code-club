@@ -5,6 +5,7 @@ import { AdminUsersPage, UserDetails } from './Users';
 import { AdminClassesPage, ClassDetails } from './Classes';
 import { BulkAccounts } from './BulkAccounts';
 import { Universities, UniversityAdmins } from './Universities';
+import { problemBankPage } from '../practice/problem-bank-input';
 import { adminPages } from './admin-pages';
 
 export default function AdminConsole() {
@@ -16,6 +17,7 @@ export default function AdminConsole() {
     <header className="catalogue-header"><h1>Administration</h1></header>
     <nav className="feature-tabs admin-tabs" aria-label="Administration">
       {pages.map(([path, label]) => <NavLink to={'/practice/admin/' + path} key={path}>{label}</NavLink>)}
+      <NavLink to={problemBankPage}>Problem Bank</NavLink>
     </nav>
     <Routes>
       <Route index element={<Navigate replace to="/practice/admin/users" />} />

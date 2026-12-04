@@ -1,13 +1,15 @@
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from '../../errors.js';
+import { competitionInstitution, practiceUniversity } from '../practice/visibility.js';
 import { competitionPhase } from './lifecycle.js';
 
 export async function requireCompetitionAttempt(
   db: PrismaClient, competitionId: string, userId: string, problemId: string, version: number,
 ) {
+  const institution = competitionInstitution(await practiceUniversity(db, userId));
   const [player, item] = await Promise.all([
-    db.practiceCompetitionPlayer.findUnique({
-      where: { competitionId_userId: { competitionId, userId } },
+    db.practiceCompetitionPlayer.findFirst({
+      where: { competitionId, userId, competition: institution },
       select: { team: true, competition: { select: { startsAt: true, endsAt: true, battleDurationMinutes: true } } },
     }),
     db.practiceCompetitionProblem.findUnique({ where: { competitionId_problemId: { competitionId, problemId } }, select: { version: true } }),

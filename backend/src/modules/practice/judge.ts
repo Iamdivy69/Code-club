@@ -27,7 +27,7 @@ export type Execution = {
   exitSignal?: number;
   memoryLimitExceeded?: boolean;
 };
-export type Execute = (source: string, language?: PracticeLanguage, stdin?: string) => Promise<Execution>;
+export type Execute = (source: string, language?: PracticeLanguage, stdin?: string, priority?: 'verification') => Promise<Execution>;
 
 function unavailable() {
   return new AppError(503, 'JUDGE_UNAVAILABLE', 'The code runner is unavailable. Your draft is still in the editor.');
@@ -62,7 +62,7 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
   }
   const schedule = options.schedule ?? boundedExecutionQueue();
 
-  return (source, language = 'javascript', stdin = '') => schedule(async (lease) => {
+  return (source, language = 'javascript', stdin = '', priority) => schedule(async (lease) => {
     const signal = AbortSignal.any([lease, AbortSignal.timeout(options.timeoutMs ?? 20_000)]);
     const cpuTime = Math.min(15, 2 * languages[language].timeFactor);
     const body = JSON.stringify({
@@ -135,5 +135,5 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
     }
     lease.throwIfAborted();
     throw unavailable();
-  });
+  }, priority);
 }

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { PracticeReflectionRating, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
-import { practiceService, runInput, slugInput, submitInput } from './service.js';
+import { practiceService, problemEventInput, runInput, slugInput, submitInput } from './service.js';
 import type { Execute } from './judge.js';
 import { languageKey, languages } from './languages.js';
 import type { ExecutionPolicy } from './execution-policy.js';
@@ -32,7 +32,7 @@ export const practiceRoutes: FastifyPluginAsync<PracticeOptions & { billingEnabl
   });
   app.get('/problems/:slug', async (request) => {
     const { id } = await options.authenticate(request);
-    return { problem: await practice.detail(id, slugInput.parse(request.params).slug) };
+    return { problem: await practice.detail(id, slugInput.parse(request.params).slug, problemEventInput.parse(request.query)) };
   });
   app.get('/languages', async (request) => {
     await options.authenticate(request);
@@ -60,18 +60,18 @@ export const practiceRoutes: FastifyPluginAsync<PracticeOptions & { billingEnabl
   });
   app.get('/submissions', async (request) => {
     const { id } = await options.authenticate(request);
-    return { submissions: await practice.history(id, slugInput.parse(request.query).slug) };
+    return { submissions: await practice.history(id, slugInput.parse(request.query).slug, problemEventInput.parse(request.query)) };
   });
   app.get('/submissions/:id', async (request) => {
     const { id } = await options.authenticate(request);
     const params = submissionParams.parse(request.params);
-    return { submission: await practice.submission(id, params.id) };
+    return { submission: await practice.submission(id, params.id, problemEventInput.parse(request.query)) };
   });
   app.post('/submissions/:id/reflection', async (request, reply) => {
     const { id } = await options.authenticate(request);
     const params = submissionParams.parse(request.params);
     const { rating } = reflectionInput.parse(request.body);
-    const saved = await practice.saveReflection(id, params.id, rating);
+    const saved = await practice.saveReflection(id, params.id, rating, problemEventInput.parse(request.query));
     return reply.code(201).send({ rating: saved });
   });
 };

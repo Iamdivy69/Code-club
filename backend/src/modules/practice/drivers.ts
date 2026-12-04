@@ -83,6 +83,25 @@ export type Suite = {
   nativeSignature?: unknown;
   designContract?: unknown;
 };
+export function expectedValueMatches(suite: Suite, input: Record<string, Value>, expected: Value) {
+  const design = designContract.safeParse(suite.designContract).data;
+  if (design?.signatures) {
+    const { methods } = design.signatures;
+    const operations = commands.safeParse(input).data?.operations;
+    if (!operations || !Array.isArray(expected)) return false;
+    const returns = operations.slice(1).map((name) => Object.hasOwn(methods, name) ? methods[name]?.returns : undefined);
+    if (returns.includes(undefined)) return false;
+    const types = design.resultMode === 'all' ? returns : returns.filter((type) => type !== 'void');
+    if (design.includeConstructor) types.unshift('void');
+    return expected.length === types.length && types.every((type, i) =>
+      type === 'void' ? expected[i] === null : type !== undefined && validators[type].safeParse(expected[i]).success);
+  }
+  const signature = nativeSignature.safeParse(suite.nativeSignature).data;
+  if (!signature) return true;
+  const type = signature.returns === 'void' ? signature.args[signature.outputArgument!] : signature.returns;
+  return type !== undefined && validators[type].safeParse(expected).success;
+}
+
 export type NativeLanguage = 'java' | 'cpp' | 'c';
 type DynamicLanguage = Exclude<PracticeLanguage, NativeLanguage>;
 type Argument = { type: ValueType; value: Value; treeRoot?: number };

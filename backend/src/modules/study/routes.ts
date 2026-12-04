@@ -5,7 +5,7 @@ import { AppError } from '../../errors.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { recruiterRoles } from '../practice/contracts.js';
 import { getProblem, listProblems } from '../practice/repository.js';
-import { publishedPractice, executablePractice } from '../practice/visibility.js';
+import { publishedPractice, executablePractice, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { leaderboardRoutes, rankedPage } from './leaderboard.js';
 import { coachingRoutes } from './coaching.js';
 import { learnerAnalyticsRoutes } from './learner-analytics.js';
@@ -23,7 +23,7 @@ import { externalStatsFields, externalStatsRoutes, externalStatsSnapshot } from 
 type Options = Omit<PracticeOptions, 'execute'> & { proofSecret?: string; billingEnabled?: boolean };
 const handle = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9-]{2,31}$/);
 const slug = z.string().max(200).min(1);
-const allowed = publishedPractice;
+const allowed = async (db: Prisma.TransactionClient, id: string) => publishedPracticeFor(await practiceUniversity(db, id));
 const profileSettings = {
   handle: true, bio: true, isPublic: true, hiringOpen: true, sharePlacement: true,
   availableForWork: true, preferredRole: true, expectedGraduation: true,
@@ -41,8 +41,9 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   await app.register(externalStatsRoutes, { prefix: '/external-stats', db, authenticate, proofSecret });
   app.get('/overview', async (request) => {
     const { id } = await authenticate(request);
+    const visible = await allowed(db, id);
     const [progress, candidates, profile, quizzes] = await Promise.all([
-      db.practiceProgress.findMany({ where: { userId: id }, select: {
+      db.practiceProgress.findMany({ where: { userId: id, problem: { OR: [{ practiceContract: { publicationScope: null } }, visible] } }, select: {
         problemId: true, attemptCount: true, acceptedCount: true, firstSolvedAt: true,
         problem: { select: { difficulty: true, topic: true } },
       } }),
@@ -87,8 +88,8 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
     return { study };
   });
 
-  async function playlistProblems(slugs: string[]) {
-    const rows = await db.problem.findMany({ where: { ...allowed, slug: { in: slugs } }, select: { id: true, slug: true } });
+  async function playlistProblems(id: string, slugs: string[]) {
+    const rows = await db.problem.findMany({ where: { ...await allowed(db, id), slug: { in: slugs } }, select: { id: true, slug: true } });
     const bySlug = new Map(rows.map((row) => [row.slug, row.id]));
     if (rows.length !== slugs.length) throw new AppError(400, 'PLAYLIST_PROBLEM', 'Choose unique, available problems.');
     return slugs.map((value) => bySlug.get(value)!);
@@ -99,7 +100,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
     const { id } = await authenticate(request);
     const lists = await db.practicePlaylist.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
     const ids = [...new Set(lists.flatMap((list) => list.problemIds))];
-    const rows = await db.problem.findMany({ where: { ...allowed, id: { in: ids } }, select: { id: true, slug: true, title: true } });
+    const rows = await db.problem.findMany({ where: { ...await allowed(db, id), id: { in: ids } }, select: { id: true, slug: true, title: true } });
     const lookup = new Map(rows.map((row) => [row.id, row]));
     return { playlists: lists.map((list) => ({
       id: list.id, name: list.name, problems: list.problemIds.flatMap((value) => lookup.has(value) ? [lookup.get(value)!] : []),
@@ -108,14 +109,14 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   app.post('/playlists', async (request, reply) => {
     const { id } = await authenticate(request);
     const input = playlistInput.parse(request.body);
-    const list = await db.practicePlaylist.create({ data: { userId: id, name: input.name, problemIds: await playlistProblems(input.slugs) }, select: { id: true } });
+    const list = await db.practicePlaylist.create({ data: { userId: id, name: input.name, problemIds: await playlistProblems(id, input.slugs) }, select: { id: true } });
     return reply.code(201).send(list);
   });
   app.put('/playlists/:id', async (request, reply) => {
     const { id } = await authenticate(request);
     const input = playlistInput.parse(request.body);
     const result = await db.practicePlaylist.updateMany({
-      where: { userId: id, id: uuid.parse(request.params).id }, data: { name: input.name, problemIds: await playlistProblems(input.slugs) },
+      where: { userId: id, id: uuid.parse(request.params).id }, data: { name: input.name, problemIds: await playlistProblems(id, input.slugs) },
     });
     if (!result.count) throw new AppError(404, 'NOT_FOUND', 'Playlist not found.');
     return reply.code(204).send();

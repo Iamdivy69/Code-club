@@ -2,35 +2,54 @@ import { lockPracticeProgress } from '../admin/progress-reset.js';
 import { Prisma, type PrismaClient, type PracticeSubmission } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { isUniqueViolation } from '../../unique-violation.js';
-import type { Submission, SubmissionResult } from './contracts.js';
+import type { ProblemEvent, Submission, SubmissionResult } from './contracts.js';
 import { verdictLabel } from './evaluation.js';
 import { languageKey } from './languages.js';
 import { importedDisplay } from './problem-spec.js';
 import { awardAssessmentSolve } from '../placement/assessment.js';
 import { qualifyReferral } from '../community/credits.js';
-import { contestSolverProblem, publishedPractice } from './visibility.js';
+import { pinnedBankProblem } from './pinned-problems.js';
+import { bankDraftOwner, contestSolverProblem, publishedPracticeForUser } from './visibility.js';
 
 const problemFields = { id: true, slug: true, title: true, topic: true, difficulty: true } as const;
 const displayFields = { ...problemFields, description: true, starterCode: true, constraints: true, hints: true } as const;
 
-export function listProblems(db: PrismaClient, userId: string) {
+export async function listProblems(db: PrismaClient, userId: string) {
   return db.problem.findMany({
-    where: publishedPractice,
+    where: publishedPracticeForUser(userId),
     orderBy: [{ difficulty: 'asc' }, { title: 'asc' }],
     take: 500,
     select: { ...problemFields, starterCode: true, practiceContract: { select: { catalogue: { select: { display: true, sourceSlug: true, contentDigest: true } } } }, practiceStudyItems: { where: { userId }, select: { saved: true } }, progress: { where: { studentId: userId }, select: { status: true } }, practiceProgress: { where: { userId }, select: { status: true } } },
   });
 }
 
-export async function getProblem(db: Prisma.TransactionClient, slug: string, userId: string, withHidden: boolean, scope: 'practice' | 'solver' = 'practice') {
+export async function submissionProblemScope(db: Prisma.TransactionClient, userId: string, event: ProblemEvent = {}): Promise<Prisma.ProblemWhereInput> {
+  return { OR: [
+    { practiceContract: { publicationScope: null } },
+    publishedPracticeForUser(userId),
+    bankDraftOwner(userId),
+    ...await pinnedBankProblem(db, userId, event, true),
+  ] };
+}
+
+export async function getProblem(db: Prisma.TransactionClient, slug: string, userId: string, withHidden: boolean,
+  scope: 'practice' | 'solver' | 'judge' = 'practice', event: ProblemEvent = {}) {
+  const visible = [publishedPracticeForUser(userId)];
+  if (scope !== 'practice') {
+    visible.push(contestSolverProblem(userId),
+      ...await pinnedBankProblem(db, userId, event, scope === 'solver'));
+  }
+  if (scope === 'solver') visible.push(bankDraftOwner(userId));
   const item = await db.problem.findFirst({
-    where: { slug, OR: scope === 'solver' ? [publishedPractice, contestSolverProblem(userId)] : [publishedPractice] },
+    where: { slug, OR: visible },
     select: {
       ...displayFields,
       practiceStudyItems: { where: { userId }, select: { saved: true, note: true } },
       practiceProgress: { where: { userId }, select: { status: true } },
       progress: { where: { studentId: userId }, select: { status: true } },
-      practiceContract: { include: {
+      practiceContract: { select: {
+        functionName: true, parameterOrder: true, nativeSignature: true, designContract: true, comparisonMode: true, checker: true,
+        editorial: true, contentVersion: true, hiddenSetEnabled: true, contestOnly: true, publicationScope: true, bankExamples: true,
         catalogue: { select: { display: true, visualizerPath: true, sourceSlug: true, contentDigest: true } },
         cases: {
           where: withHidden ? undefined : { hidden: false },

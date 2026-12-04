@@ -4,7 +4,7 @@ import type { LearnerAnalytics } from '../practice/contracts.js';
 import { verdictLabel } from '../practice/evaluation.js';
 import { languageKey, languages } from '../practice/languages.js';
 import type { PracticeOptions } from '../practice/routes.js';
-import { publishedPractice } from '../practice/visibility.js';
+import { practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { dayMs, levelProgress, localDay, points, streak } from './progress-metrics.js';
 
 function languageLabel(value: string) {
@@ -30,7 +30,9 @@ function rank(level: number) {
 }
 
 export async function learnerAnalytics(db: PrismaClient, userId: string, now: Date): Promise<LearnerAnalytics> {
-  const submitted = { userId, createdAt: { lte: now } };
+  const publishedPractice = publishedPracticeFor(await practiceUniversity(db, userId));
+  const problem = { OR: [{ practiceContract: { publicationScope: null } }, publishedPractice] };
+  const submitted = { userId, createdAt: { lte: now }, problem };
   const firstSolvedAt = { not: null, lte: now };
   const submissionCounts = db.practiceSubmission.groupBy({
     by: ['language', 'verdict'], where: submitted, orderBy: [{ language: 'asc' }, { verdict: 'asc' }],
@@ -45,7 +47,7 @@ export async function learnerAnalytics(db: PrismaClient, userId: string, now: Da
   });
   const [progress, counts, recent, catalogue, covered] = await db.$transaction([
     db.practiceProgress.findMany({
-      where: { userId, firstSolvedAt },
+      where: { userId, firstSolvedAt, problem },
       select: { firstSolvedAt: true, problem: { select: { difficulty: true, topic: true } } },
     }),
     submissionCounts,

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { isUniqueViolation } from '../../unique-violation.js';
 import { executionPolicy } from '../practice/execution-policy.js';
-import { gradedPracticeContract, organizerContestProblem, publishedPractice } from '../practice/visibility.js';
+import { competitionInstitution, gradedPracticeContract, hasUnavailableBankSelection, lockProblemPins, organizerContestProblem, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { registerBattleLobby } from './battle-lobby.js';
@@ -40,11 +40,13 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
   app.get('/problem-options', async (request) => {
     const { id } = await authenticate(request);
     const { kind } = z.object({ kind: z.enum(['CONTEST', 'BATTLE']).default('CONTEST') }).parse(request.query);
+    const universityId = await practiceUniversity(db, id);
+    const visible = publishedPracticeFor(universityId);
     const host = kind === 'CONTEST' && await db.user.findFirst({ where: { id, ...organizer }, select: { role: true } });
     const problems = await db.problem.findMany({
       where: {
         practiceContract: judgeable,
-        OR: host ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
+        OR: host ? [visible, organizerContestProblem(id, host.role)] : [visible],
       },
       select: { slug: true, title: true, createdByUserId: true, practiceContract: { select: { contestOnly: true, teacherPrivate: true } } },
       orderBy: { title: 'asc' }, take: 500,
@@ -56,8 +58,9 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
   });
   app.get('/', async (request) => {
     const { id } = await authenticate(request);
+    const institution = competitionInstitution(await practiceUniversity(db, id));
     const events = await db.practiceCompetition.findMany({
-      where: { OR: [{ isPrivate: false }, { hostId: id }, { players: { some: { userId: id } } }] },
+      where: { ...institution, OR: [{ isPrivate: false }, { hostId: id }, { players: { some: { userId: id } } }] },
       orderBy: [{ startsAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }], take: 100,
       select: { ...fields, hostId: true, players: { where: { userId: id }, select: { userId: true } }, _count: { select: { players: true } } },
     });
@@ -95,13 +98,18 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       })) {
         throw new AppError(409, 'BATTLE_ALREADY_OPEN', 'Finish or cancel your current battle before opening another.');
       }
+      await lockProblemPins(tx, data.problemSlugs);
+      const visible = publishedPracticeFor(await practiceUniversity(tx, id));
       const problems = await tx.problem.findMany({
         where: {
           slug: { in: data.problemSlugs }, practiceContract: judgeable,
-          OR: data.kind === 'CONTEST' && isOrganizer ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
+          OR: data.kind === 'CONTEST' && isOrganizer ? [visible, organizerContestProblem(id, host.role)] : [visible],
         },
         select: { id: true, slug: true, practiceContract: { select: { contentVersion: true } } },
       });
+      if (await hasUnavailableBankSelection(tx, data.problemSlugs, problems)) {
+        throw new AppError(404, 'COMPETITION_PROBLEM', 'Choose available, judgeable problems.');
+      }
       if (problems.length !== data.problemSlugs.length) throw new AppError(400, 'COMPETITION_PROBLEM', 'Choose unique, judgeable problems.');
       const rows = new Map(problems.map((item) => [item.slug, item]));
       return tx.practiceCompetition.create({
@@ -124,8 +132,9 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
   async function join(id: string, userId: string, invite?: string) {
     return db.$transaction(async (tx) => {
       await lockCompetition(tx, id);
-      const item = await tx.practiceCompetition.findUnique({
-        where: { id }, select: { hostId: true, isPrivate: true, joinCode: true, startsAt: true, endsAt: true, kind: true, battleMaxTeamSize: true },
+      const institution = competitionInstitution(await practiceUniversity(tx, userId));
+      const item = await tx.practiceCompetition.findFirst({
+        where: { id, ...institution }, select: { hostId: true, isPrivate: true, joinCode: true, startsAt: true, endsAt: true, kind: true, battleMaxTeamSize: true },
       });
       const existing = await tx.practiceCompetitionPlayer.findUnique({ where: { competitionId_userId: { competitionId: id, userId } }, select: { team: true } });
       if (!item || (item.isPrivate && item.hostId !== userId && !existing && (!invite || invite !== item.joinCode))) {
@@ -171,9 +180,10 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
   app.get('/:id', async (request) => {
     const user = await authenticate(request);
     const { id } = ids.parse(request.params);
+    const institution = competitionInstitution(await practiceUniversity(db, user.id));
     const item = await db.practiceCompetition.findFirst({
-      where: { id, OR: [{ isPrivate: false }, { hostId: user.id }, { players: { some: { userId: user.id } } }] },
-      select: { ...fields, joinCode: true, hostId: true, problems: { orderBy: { position: 'asc' }, select: { problem: { select: { id: true, slug: true, title: true, difficulty: true, practiceContract: { select: { contestOnly: true } } } } } },
+      where: { id, ...institution, OR: [{ isPrivate: false }, { hostId: user.id }, { players: { some: { userId: user.id } } }] },
+      select: { ...fields, joinCode: true, hostId: true, problems: { orderBy: { position: 'asc' }, select: { problem: { select: { id: true, slug: true, title: true, difficulty: true, practiceContract: { select: { contestOnly: true, publicationScope: true } } } } } },
         players: { orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }], select: { userId: true, displayName: true, joinedAt: true, team: true,
           solves: { orderBy: { solvedAt: 'asc' }, select: { problemId: true, solvedAt: true, points: true } },
         } },
@@ -198,7 +208,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     const mine = new Set(member?.solves.map(({ problemId }) => problemId));
     const teammateSolves = member && member.team !== null ? teamSolves[member.team] : undefined;
     const visibleProblems = host || (member && status !== 'Upcoming' && status !== 'Lobby')
-      ? problems.map(({ problem: { id: problemId, practiceContract, ...problem } }) => ({
+      ? problems.filter(({ problem }) => status !== 'Ended' || problem.practiceContract?.publicationScope !== 'DRAFT').map(({ problem: { id: problemId, practiceContract, ...problem } }) => ({
         ...problem, ...(practiceContract?.contestOnly && { contestOnly: true }),
         ...(managed && { solved: mine.has(problemId), teamSolved: teammateSolves?.has(problemId) ?? false }),
       }))

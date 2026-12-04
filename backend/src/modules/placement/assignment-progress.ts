@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { AppError } from '../../errors.js';
-import { publishedPractice } from '../practice/visibility.js';
+import { bankInstitution, publishedPracticeFor } from '../practice/visibility.js';
 import { studentAccess } from './cohort-roster.js';
 
 export const assignmentStudent = { role: 'STUDENT', ...studentAccess } as const;
@@ -41,7 +41,11 @@ export async function assignmentCompletion(db: Prisma.TransactionClient, id: str
   const [roster, problems] = await Promise.all([
     db.classStudent.findMany({ where: assignmentRoster(cohort.id, cohort.universityId),
       select: { student: { select: { user: { select: { id: true, name: true, email: true } } } } } }),
-    db.problem.findMany({ where: { ...publishedPractice, id: { in: assignment.problemIds } },
+    db.problem.findMany({ where: { id: { in: assignment.problemIds }, OR: [
+      publishedPracticeFor(cohort.universityId),
+      ...(!assignment.archived && !cohort.practiceCohortArchive && assignment.dueAt > new Date()
+        ? [{ practiceContract: { publicationScope: 'DRAFT' as const, ...bankInstitution(cohort.universityId) } }] : []),
+    ] },
       select: { id: true, title: true, slug: true } }),
   ]);
   const people = roster.map((row) => row.student.user);

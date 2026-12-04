@@ -1,14 +1,16 @@
 import type { Prisma } from '@prisma/client';
+import { publishedPracticeForUser } from '../practice/visibility.js';
 import { levelFor, localDay, points, streak } from './progress-metrics.js';
 
 export async function practiceProfileReport(db: Prisma.TransactionClient, userId: string) {
+  const visible = publishedPracticeForUser(userId);
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     select: {
       name: true,
       practiceProfile: { select: { handle: true } },
       practiceProgress: {
-        where: { firstSolvedAt: { not: null } },
+        where: { firstSolvedAt: { not: null }, problem: { OR: [{ practiceContract: { publicationScope: null } }, visible] } },
         orderBy: [{ firstSolvedAt: 'desc' }, { problemId: 'asc' }],
         select: { firstSolvedAt: true, problem: { select: { title: true, topic: true, difficulty: true } } },
       },
