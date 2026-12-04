@@ -238,8 +238,11 @@ export type Submission = {
   diagnostic: string | null;
   reflectionRating: PracticeReflectionRating | null;
 };
-export type SubmissionDetail = Submission & { code: string };
-export type SubmitResult = { submission: Submission; solved: boolean };
+export type SubmissionResult = Submission & {
+  percentiles: { runtime: number | null; memory: number | null } | null;
+};
+export type SubmissionDetail = SubmissionResult & { code: string };
+export type SubmitResult = { submission: SubmissionResult; solved: boolean };
 export type CompilerResult = {
   status: 'Finished' | Exclude<PracticeVerdict, 'Accepted'>;
   stdout: string;

@@ -6,7 +6,8 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import type { PracticeOptions } from '../practice/routes.js';
-import { executablePractice } from '../practice/visibility.js';
+import { executionPolicy } from '../practice/execution-policy.js';
+import { gradedPracticeContract, publishedPractice } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import { assessmentDeadline } from './assessment.js';
 import { teamRoutes } from './team-routes.js';
@@ -30,13 +31,13 @@ const newestInterest = [{ createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.
 const studentPlacement = '/practice/placement?view=student';
 const candidateHandle = z.string().regex(/^[a-z][a-z0-9-]{2,31}$/);
 const problemView = { id: true, slug: true, title: true } as const;
-const catalog = { ...executablePractice, practiceContract: { ...executablePractice.practiceContract, hiddenSetEnabled: true } } as const;
 const cohortFields = z.object({ name: label, code: z.string().trim().min(2).max(50), degree: z.string().trim().min(2).max(100), batch: z.string().trim().min(2).max(20) });
 const cohortSummary = { id: true, name: true, code: true, batch: true, degree: true } as const;
 const archiveSelect = { select: { archivedAt: true } } as const;
 function missing(subject: string): never { throw new AppError(404, 'NOT_FOUND', subject + ' not found.'); }
 
-export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate }) => {
+export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate, executionPolicy: policy = executionPolicy() }) => {
+  const catalog = { ...publishedPractice, practiceContract: { ...publishedPractice.practiceContract, ...gradedPracticeContract(policy) } };
   app.addHook('onSend', async (_request, reply, payload) => { reply.header('Cache-Control', 'private, no-store'); return payload; });
   await app.register(teamRoutes, { db, authenticate });
   await app.register(reportRoutes, { db, authenticate });
@@ -69,6 +70,13 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const bySlug = new Map(rows.map((row) => [row.slug, row]));
     return ordered.map((slug) => bySlug.get(slug)!);
   }
+
+  app.get('/problem-options', async (request) => {
+    await authenticate(request);
+    return { problems: await db.problem.findMany({
+      where: catalog, select: problemView, orderBy: [{ title: 'asc' }, { slug: 'asc' }], take: 500,
+    }) };
+  });
 
   app.get('/me', async (request) => {
     const { id } = await authenticate(request);

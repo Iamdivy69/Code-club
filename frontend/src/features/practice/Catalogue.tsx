@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, Check, ChevronRight, CircleDashed, Code2, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { ProblemSummary } from '../../../../shared/src/types/practice';
+import type { PracticeLanguage, ProblemSummary } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+
+export const practiceLanguageLabels = {
+  javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', java: 'Java', cpp: 'C++', c: 'C',
+} satisfies Record<PracticeLanguage, string>;
 
 export function DifficultyBadge({ difficulty }: { difficulty: ProblemSummary['difficulty'] }) {
   return <span className={'difficulty ' + difficulty.toLowerCase()}>{difficulty[0] + difficulty.slice(1).toLowerCase()}</span>;
@@ -58,7 +62,7 @@ export function Catalogue() {
         <label className="search"><Search size={18} aria-hidden="true" /><input aria-label="Search problems" placeholder="Search by title or topic" value={search} onChange={(event) => filter('q', event.target.value)} /></label>
         <select aria-label="Difficulty" value={difficulty} onChange={(event) => filter('difficulty', event.target.value)}><option value="">All difficulties</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select>
         <select aria-label="Topic" value={topic} onChange={(event) => filter('topic', event.target.value)}><option value="">All topics</option>{topics.map((item) => <option key={item}>{item}</option>)}</select>
-        <select aria-label="Language" value={language} onChange={event => filter('language', event.target.value)}><option value="">All languages</option>{availableLanguages.map(key => <option key={key} value={key}>{({ javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', java: 'Java', cpp: 'C++', c: 'C' } as Record<string, string>)[key] ?? key}</option>)}</select>
+        <select aria-label="Language" value={language} onChange={event => filter('language', event.target.value)}><option value="">All languages</option>{availableLanguages.map(key => <option key={key} value={key}>{practiceLanguageLabels[key]}</option>)}</select>
         <button className="button" aria-pressed={savedOnly} onClick={() => filter('saved', savedOnly ? '' : '1')}><Bookmark size={16} /> Saved</button>
         <select aria-label="Progress" value={state} onChange={(event) => filter('status', event.target.value)}><option value="">All progress</option><option value="NOT_STARTED">Not started</option><option value="ATTEMPTED">Attempted</option><option value="SOLVED">Solved</option></select>
       </div>

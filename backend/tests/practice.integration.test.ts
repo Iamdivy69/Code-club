@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, rm, rmdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -68,6 +70,227 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
   }, 10000);
 
   afterAll(async () => { await app?.close(); await db?.$disconnect(); });
+
+  async function phaseCProblem(slug: string, catalogue?: { sourceSlug: string; contentDigest: string }) {
+    const starters = { javascript: 'function solve(n) {}', python: 'def solve(n): pass' };
+    return db.problem.create({ data: {
+      slug, title: slug, description: 'Return the input.', topic: 'Arrays', difficulty: 'EASY', isPublished: true,
+      starterCode: starters,
+      practiceContract: { create: {
+        enabled: true, hiddenSetEnabled: true, contentVersion: 3, functionName: 'solve', parameterOrder: ['n'],
+        cases: { create: [
+          { position: 0, hidden: false, inputJson: '{"n":2}', expectedOutputJson: '2' },
+          { position: 0, hidden: true, inputJson: '{"n":4}', expectedOutputJson: '4' },
+        ] },
+        ...(catalogue && { catalogue: { create: {
+          source: 'phase-c-integration', sourceId: slug, sourceVersion: '1', sourceDigest: 'a'.repeat(64),
+          ...catalogue, review: {}, display: { description: 'Return the input.', starters },
+        } } }),
+      } },
+    }, select: { id: true, slug: true } });
+  }
+
+  const phaseCRunner: Execute = async (source) => {
+    const hiddenCase = source.includes('solve(4)');
+    return {
+      status: 3, stdout: hiddenCase ? '4' : '2', stderr: '', compileOutput: '',
+      time: hiddenCase ? .02 : .012, memory: hiddenCase ? 1024 : 2048,
+    };
+  };
+  const phaseCApp = (file?: string) => createApp(db, {
+    NODE_ENV: 'test', PORT: 5010, DATABASE_URL: connection!,
+    JWT_SECRET: 'phase-c-integration-test-signing-key-32-bytes',
+    ...(file && { PRACTICE_RELEASED_CATALOGUE_FILE: file }),
+  }, phaseCRunner);
+
+  async function phaseCLogin(target: ReturnType<typeof createApp>, email: string) {
+    const login = await target.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: testPassword } });
+    expect(login.statusCode, login.body).toBe(200);
+    return { authorization: 'Bearer ' + login.json().accessToken };
+  }
+
+  it('ranks Accepted results by strict comparisons with the best row per eligible peer', async () => {
+    const problem = await phaseCProblem('percentile-' + randomUUID());
+    const otherProblem = await phaseCProblem('percentile-other-' + randomUUID());
+    const rankApp = phaseCApp();
+    const peers: string[] = [];
+    try {
+      const headers = await phaseCLogin(rankApp, seed.user.email);
+      for (let i = 0; i < 6; i++) {
+        const peer = await db.user.create({ data: {
+          email: randomUUID() + '@practice.test', name: 'Percentile peer', role: 'STUDENT', passwordHash: seed.user.passwordHash,
+        }, select: { id: true } });
+        peers.push(peer.id);
+      }
+      async function add(userId: string, runtimeMs: number | null, memoryKb: number | null,
+        overrides: { language?: string; problemVersion?: number; problemId?: string; verdict?: 'WRONG_ANSWER'; createdAt?: Date } = {}) {
+        return db.practiceSubmission.create({ data: {
+          userId, runtimeMs, memoryKb, problemId: problem.id, problemVersion: 3, language: 'javascript',
+          code: 'peer fixture source', verdict: 'ACCEPTED', passed: 2, total: 2, visiblePassed: 1, hiddenPassed: 1,
+          requestKey: randomUUID(), requestDigest: 'fixture', ...overrides,
+        } });
+      }
+      const payload = { problemSlug: problem.slug, language: 'javascript', code: 'function solve(n) { return n; }', requestKey: randomUUID() };
+      const submit = (requestKey = payload.requestKey) => rankApp.inject({
+        method: 'POST', url: '/api/practice/judge/submit', headers, payload: { ...payload, requestKey },
+      });
+      await add(seed.user.id, 400, 4000);
+      const first = await add(peers[0]!, 10, 4096, { createdAt: new Date('2026-01-01') });
+      await add(peers[0]!, 10, 1024, { createdAt: new Date('2026-01-02') });
+      await add(peers[0]!, 90, 9000, { createdAt: new Date('2026-01-03') });
+      await add(peers[1]!, 20, 2048);
+      await add(peers[2]!, 21, 4096);
+      await add(peers[3]!, 30, 1024);
+      await add(peers[4]!, 500, 9000, { language: 'python' });
+      await add(peers[4]!, 500, 9000, { problemVersion: 2 });
+      await add(peers[4]!, 500, 9000, { problemId: otherProblem.id });
+      await add(peers[4]!, 500, 9000, { verdict: 'WRONG_ANSWER' });
+      const unranked = await submit();
+      expect(unranked.statusCode, unranked.body).toBe(200);
+      const { id } = unranked.json().submission;
+      expect(unranked.json()).toMatchObject({ submission: {
+        verdict: 'Accepted', runtimeMs: 20, memoryKb: 2048, percentiles: { runtime: null, memory: null },
+      }, solved: true });
+      expect((await db.practiceSubmission.findUniqueOrThrow({ where: { id } }))).toMatchObject({ runtimeMs: 20, memoryKb: 2048 });
+
+      await add(peers[5]!, null, null);
+      expect((await submit()).json().submission.percentiles).toEqual({ runtime: null, memory: null });
+      await add(peers[4]!, 19, 3072);
+      expect((await submit(randomUUID())).json().submission.percentiles).toEqual({ runtime: 40, memory: 40 });
+      const replay = await submit();
+      expect(replay.json().submission).toMatchObject({ id, percentiles: { runtime: 40, memory: 40 } });
+      const detail = await rankApp.inject({ url: '/api/practice/submissions/' + id, headers });
+      expect(detail.json().submission).toEqual({ ...replay.json().submission, code: payload.code });
+      expect((await rankApp.inject({ url: '/api/practice/submissions/' + first.id, headers })).statusCode).toBe(404);
+    } finally {
+      await rankApp.close();
+      await db.problem.deleteMany({ where: { id: { in: [problem.id, otherProblem.id] } } });
+      await db.user.deleteMany({ where: { id: { in: peers } } });
+    }
+  }, 20_000);
+
+  it('offers and grades only digest-released imports in competitions, assignments and assessments', async () => {
+    await seedStaff(db, testPassword);
+    const prefix = 'phase-c-' + randomUUID();
+    const releasedDigest = 'b'.repeat(64);
+    const staleDigest = 'c'.repeat(64);
+    const dir = await mkdtemp(join(import.meta.dirname, '.phase-c-'));
+    const file = join(dir, 'releases.json');
+    const users: string[] = [];
+    let releaseApp: ReturnType<typeof createApp> | undefined;
+    try {
+      const released = await phaseCProblem(prefix + '-released', { sourceSlug: prefix + '-source', contentDigest: releasedDigest });
+      const missing = await phaseCProblem(prefix + '-missing', { sourceSlug: prefix + '-missing', contentDigest: releasedDigest });
+      const stale = await phaseCProblem(prefix + '-stale', { sourceSlug: prefix + '-stale', contentDigest: staleDigest });
+      await writeFile(file, JSON.stringify({ version: 1, entries: {
+        [prefix + '-source']: { contentDigest: releasedDigest, languages: ['javascript'] },
+        [prefix + '-stale']: { contentDigest: releasedDigest, languages: ['python'] },
+        [prefix + '-different-source']: { contentDigest: staleDigest, languages: ['python'] },
+      } }));
+      const target = releaseApp = phaseCApp(file);
+      const universityId = (await db.student.findUniqueOrThrow({ where: { userId: seed.user.id } })).universityId;
+      const email = prefix + '@practice.test';
+      const handle = prefix.slice(0, 25);
+      const candidate = await db.user.create({ data: {
+        email, name: 'Release candidate', role: 'STUDENT', emailVerified: true, passwordHash: seed.user.passwordHash,
+        student: { create: { universityId, registerNumber: prefix, degree: 'Computer Science', batch: '2026' } },
+        practiceProfile: { create: { handle, isPublic: true, hiringOpen: true } },
+      } });
+      users.push(candidate.id);
+      const recruiterEmail = 'recruiter-' + email;
+      const recruiterUser = await db.user.create({ data: {
+        email: recruiterEmail, name: 'Release recruiter', role: 'STUDENT', emailVerified: true, passwordHash: seed.user.passwordHash,
+        practiceRecruiter: { create: { workEmail: recruiterEmail, company: 'Release fixtures', status: 'APPROVED' } },
+      } });
+      users.push(recruiterUser.id);
+      const [teacher, learner, guest, recruiter] = await Promise.all([
+        phaseCLogin(target, 'teacher@practice.test'), phaseCLogin(target, email),
+        phaseCLogin(target, seed.user.email), phaseCLogin(target, recruiterEmail),
+      ]);
+      const practice = '/api/practice';
+      const events = practice + '/competitions';
+      const placement = practice + '/placement';
+      const post = (url: string, headers: typeof teacher, payload?: object) => target.inject({
+        method: 'POST', url, headers, ...(payload && { payload }),
+      });
+      async function options(url: string, headers: typeof teacher) {
+        const result = await target.inject({ url, headers });
+        expect(result.statusCode, result.body).toBe(200);
+        expect(result.json().problems.map(({ slug }: { slug: string }) => slug).filter((slug: string) => slug.startsWith(prefix)))
+          .toEqual([released.slug]);
+      }
+      await options(events + '/problem-options?kind=CONTEST', teacher);
+      await options(events + '/problem-options?kind=BATTLE', learner);
+      await options(placement + '/problem-options', teacher);
+      await options(placement + '/problem-options', recruiter);
+      const solver = await target.inject({ url: practice + '/problems/' + released.slug, headers: learner });
+      expect(solver.json().problem.languages.map(({ key }: { key: string }) => key)).toEqual(['javascript']);
+
+      const now = Date.now();
+      const contest = { title: prefix + ' contest', kind: 'CONTEST', isPrivate: false,
+        startsAt: new Date(now - 1000).toISOString(), endsAt: new Date(now + 600_000).toISOString() };
+      const battle = { title: prefix + ' battle', kind: 'BATTLE', durationMinutes: 30 };
+      const cohort = await post(placement + '/cohorts', teacher, { name: prefix, code: prefix, degree: 'Computer Science', batch: '2026' });
+      expect(cohort.statusCode, cohort.body).toBe(201);
+      const cohortPath = placement + '/cohorts/' + cohort.json().id;
+      expect((await post(cohortPath + '/students', teacher, { emails: [email] })).json()).toMatchObject({ added: 1 });
+      const assignment = { title: prefix + ' assignment', dueAt: contest.endsAt };
+      const assessment = { handle, title: prefix + ' assessment', minutes: 15 };
+      const creations = [
+        (problemSlugs: string[]) => post(events, teacher, { ...contest, problemSlugs }),
+        (problemSlugs: string[]) => post(events, learner, { ...battle, problemSlugs }),
+        (problemSlugs: string[]) => post(cohortPath + '/assignments', teacher, { ...assignment, problemSlugs }),
+        (problemSlugs: string[]) => post(placement + '/tests', recruiter, { ...assessment, problemSlugs }),
+      ];
+      const created = [];
+      for (const create of creations) {
+        for (const problem of [missing, stale]) {
+          const rejected = await create([released.slug, problem.slug]);
+          expect(rejected.statusCode, rejected.body).toBe(400);
+        }
+        const accepted = await create([released.slug]);
+        expect(accepted.statusCode, accepted.body).toBe(201);
+        created.push(accepted.json());
+      }
+      const [contestResult, battleResult, assignmentResult, assessmentResult] = created;
+      const pins = await db.practiceCompetitionProblem.findMany({ where: { competitionId: { in: [contestResult.id, battleResult.id] } } });
+      expect(pins).toHaveLength(2);
+      for (const pin of pins) expect(pin).toMatchObject({ problemId: released.id, version: 3 });
+      expect(await db.practiceAssessmentProblem.findFirstOrThrow({ where: { assessmentId: assessmentResult.id } }))
+        .toMatchObject({ problemId: released.id, version: 3 });
+      expect((await post(events + '/' + contestResult.id + '/join', learner)).statusCode).toBe(200);
+      expect((await post(events + '/' + battleResult.id + '/join', learner)).statusCode).toBe(200);
+      expect((await post(events + '/join-private', guest, { invite: battleResult.joinCode })).statusCode).toBe(200);
+      expect((await post(events + '/' + battleResult.id + '/assign-teams', learner, { mode: 'random' })).statusCode).toBe(200);
+      expect((await post(events + '/' + battleResult.id + '/start', learner)).statusCode).toBe(200);
+      expect((await post(placement + '/tests/' + assessmentResult.id + '/start', learner)).statusCode).toBe(200);
+
+      const submit = (language: string, scope: object, problemSlug = released.slug) => post(practice + '/judge/submit', learner, {
+        problemSlug, language, code: 'fixture', requestKey: randomUUID(), ...scope,
+      });
+      for (const scope of [{}, { competitionId: contestResult.id }, { competitionId: battleResult.id }, { assessmentId: assessmentResult.id }]) {
+        const blocked = await submit('python', scope);
+        expect(blocked.statusCode, blocked.body).toBe(409);
+        expect(blocked.json().error).toBe('CATALOGUE_EXECUTION_PENDING');
+        const graded = await submit('javascript', scope);
+        expect(graded.statusCode, graded.body).toBe(200);
+        expect(graded.json().submission.verdict).toBe('Accepted');
+      }
+      expect((await submit('javascript', {}, stale.slug)).json().error).toBe('CATALOGUE_EXECUTION_PENDING');
+      const assignments = await target.inject({ url: placement + '/assignments', headers: learner });
+      expect(assignments.json().assignments).toContainEqual(expect.objectContaining({
+        id: assignmentResult.id, problems: [expect.objectContaining({ slug: released.slug, solved: true })],
+      }));
+    } finally {
+      await releaseApp?.close();
+      await rm(file, { force: true });
+      await rmdir(dir);
+      await db.practiceCompetition.deleteMany({ where: { title: { startsWith: prefix } } });
+      await db.class.deleteMany({ where: { code: prefix } });
+      await db.user.deleteMany({ where: { id: { in: users } } });
+      await db.problem.deleteMany({ where: { slug: { startsWith: prefix } } });
+    }
+  }, 30_000);
 
   it('rotates a refresh token and requires authentication for the catalogue', async () => {
     expect((await app.inject('/api/practice/problems')).statusCode).toBe(401);

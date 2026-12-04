@@ -14,7 +14,7 @@ import type { Execute } from './judge.js';
 import { languageKey, languages, startersSchema } from './languages.js';
 import { requireAssessmentProblem } from '../placement/assessment.js';
 import { requireCompetitionAttempt } from '../competition/access.js';
-import { existingSubmission, getProblem, listProblems, saveSubmission, toSubmission } from './repository.js';
+import { existingSubmission, getProblem, listProblems, saveSubmission, toSubmission, toSubmissionResult } from './repository.js';
 
 const sourceInput = z.object({ problemSlug: z.string().min(1).max(200), language: languageKey, code: z.string().max(50_000).refine((value) => value.trim().length > 0) });
 export const runInput = sourceInput.extend({
@@ -129,7 +129,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
           db.studentProgress.findUnique({ where: { studentId_problemId: { studentId: userId, problemId: replay.problemId } }, select: { status: true } }),
         ]);
         const saved = progress || previous ? undefined : await submissionStatus(db, userId, replay.problemId);
-        return { submission: toSubmission(replay), solved: status(progress?.status, previous?.status, saved) === 'SOLVED' };
+        return { submission: await toSubmissionResult(db, replay), solved: status(progress?.status, previous?.status, saved) === 'SOLVED' };
       }
 
       const { id, contract, starterCode, progress: previous } = await getProblem(db, input.problemSlug, userId, true, 'solver');
@@ -178,7 +178,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
       const progress = contract.contestOnly
         ? await submissionStatus(db, userId, id)
         : (await db.practiceProgress.findUnique({ where: { userId_problemId: { userId, problemId: id } } }))?.status;
-      return { submission: toSubmission(submission), solved: status(progress, previous[0]?.status) === 'SOLVED' };
+      return { submission: await toSubmissionResult(db, submission), solved: status(progress, previous[0]?.status) === 'SOLVED' };
     },
     async history(userId: string, slug: string) {
       const { id } = await getProblem(db, slug, userId, false, 'solver');
@@ -208,7 +208,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
     async submission(userId: string, id: string) {
       const record = await db.practiceSubmission.findFirst({ where: { id, userId } });
       if (!record) throw new AppError(404, 'NOT_FOUND', 'Submission not found.');
-      return { ...toSubmission(record), code: record.code };
+      return { ...await toSubmissionResult(db, record), code: record.code };
     },
   };
 }

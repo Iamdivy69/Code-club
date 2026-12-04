@@ -168,6 +168,9 @@ const sourceBudget = 40_000;
 export const spillItems = 1000;
 export const spillChars = 8000;
 const exceedsBudget = (source: string) => Buffer.byteLength(source) >= sourceBudget;
+// Native compilers choke on huge nested initializers well below the byte budget
+// (g++ was killed compiling a 34 KB int[][] literal), so count every value, not just int[] items.
+const valueCount = (value: unknown): number => Array.isArray(value) ? value.reduce((sum: number, item) => sum + valueCount(item), 1) : 1;
 
 function spillIfShorter(inline: string, input: string[], build: () => string) {
   if (!exceedsBudget(inline)) return inline;
@@ -715,7 +718,7 @@ function driverSource(language: PracticeLanguage, suite: Suite, inputJson: strin
       typed = typedArguments(types.slice(0, prepared.inputs.length), prepared.inputs as Value[]);
     }
     if (native) {
-      if (!typed.some(({ type, value }) => type === 'int[]' && (value as Value[]).length > spillItems)) {
+      if (typed.reduce((sum, { value }) => sum + valueCount(value), 0) <= spillItems) {
         const inline = nativeFunction(language, code, suite.functionName, typed, contract, boundary);
         return spillIfShorter(inline, input, () => nativeFunction(language, code, suite.functionName, typed, contract, boundary, new NativeStdin(language, input)));
       }

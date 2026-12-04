@@ -133,6 +133,21 @@ describe('large inputs on stdin', () => {
     expect(small.source).not.toContain('class PracticeInput');
   });
 
+  it('moves nested arrays with many values to stdin even when the inline source is small', () => {
+    const grid: Suite = {
+      functionName: 'minCostConnectPoints', parameterOrder: ['points'], comparisonMode: 'EXACT',
+      nativeSignature: { args: ['int[][]'], returns: 'int' },
+    };
+    const points = Array.from({ length: Math.ceil(spillItems / 2) }, (_, i) => [i, i % 7]);
+    for (const language of ['java', 'cpp', 'c'] as const) {
+      const program = buildProgram(language, grid, JSON.stringify({ points }), 'int minCostConnectPoints() { return 0; }');
+      expect(program.stdin.length).toBeGreaterThan(0);
+      expect(program.source).not.toContain('{' + points.at(-1)!.join(', ') + '}');
+    }
+    const small = buildProgram('cpp', grid, JSON.stringify({ points: [[0, 0], [1, 1]] }), 'int minCostConnectPoints() { return 0; }');
+    expect(small.stdin).toBe('');
+  });
+
   it('reads the whole argument list from stdin in dynamic drivers past the threshold', () => {
     const program = buildProgram('javascript', suite, input, 'function countPairs(nums, target) { return nums.length + target; }');
     expect(program.stdin).toBe(JSON.stringify([nums, 7]) + newline);
