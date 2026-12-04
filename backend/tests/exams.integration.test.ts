@@ -180,25 +180,33 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
       { timeout: 8000 }).toBe('ENDED');
   }
 
-  it('scopes staff and picker access to classes, universities, approvals, verified drafts and releases', async () => {
+  it('scopes staff and picker access to classes, universities, approvals, own drafts and releases', async () => {
     expect((await request('GET', staff + '/options', first)).statusCode).toBe(403);
     expect((await request('GET', staff + '/options', unverified)).statusCode).toBe(403);
     expect((await request('GET', staff + '/options')).statusCode).toBe(401);
     const teacherOptions = (await request('GET', staff + '/options', teacher)).json();
     expect(teacherOptions.classes.map((row: { id: string }) => row.id)).toEqual([classId]);
     const slugs = teacherOptions.problems.map((row: { slug: string }) => row.slug);
-    expect(slugs).toEqual(expect.arrayContaining([problem.slug, bank.slug, ownDraft.slug]));
-    expect(slugs).not.toEqual(expect.arrayContaining([unverifiedDraft.slug]));
+    expect(slugs).toEqual(expect.arrayContaining([problem.slug, bank.slug, ownDraft.slug, unverifiedDraft.slug]));
+    expect(teacherOptions.problems.find((row: { slug: string }) => row.slug === unverifiedDraft.slug).unverified).toBe(true);
+    expect(teacherOptions.problems.find((row: { slug: string }) => row.slug === ownDraft.slug).unverified).toBe(false);
     expect(slugs).not.toEqual(expect.arrayContaining([unreleased.slug]));
     const peerOptions = (await request('GET', staff + '/options', peer)).json();
     expect(peerOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(ownDraft.slug);
+    expect(peerOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(unverifiedDraft.slug);
     const foreignOptions = (await request('GET', staff + '/options', wrongAdmin)).json();
     expect(foreignOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(bank.slug);
     expect((await request('GET', staff + '/options?universityId=' + otherSchool, admin)).statusCode).toBe(404);
     expect((await request('POST', staff, teacher, values({ classIds: [peerClass] }))).statusCode).toBe(404);
     expect((await request('POST', staff, admin, values({ classIds: [otherClass] }))).statusCode).toBe(404);
     expect((await request('POST', staff, admin, values({ problems: [{ slug: ownDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
-    expect((await request('POST', staff, teacher, values({ problems: [{ slug: unverifiedDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, admin, values({ problems: [{ slug: unverifiedDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, peer, values({ classIds: [peerClass],
+      problems: [{ slug: unverifiedDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
+    // The owner may pin their own unverified draft in their own exam.
+    const ownUnverifiedExam = await request('POST', staff, teacher,
+      values({ problems: [{ slug: unverifiedDraft.slug, marks: 3 }] }));
+    expect(ownUnverifiedExam.statusCode, ownUnverifiedExam.body).toBe(201);
     expect((await request('POST', staff, teacher, values({ problems: [{ slug: unreleased.slug, marks: 3 }] }))).statusCode).toBe(404);
     const examId = await create({ classIds: [classId, peerClass] }, admin);
     const platformExamId = await create({ classIds: [otherClass], universityId: otherSchool }, superAdmin, false);

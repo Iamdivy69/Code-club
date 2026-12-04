@@ -27,6 +27,7 @@ const create = changes.omit({ isActive: true }).extend({
   universityId: z.uuid().optional(), primaryTeacherId: z.uuid(),
 });
 const assign = z.strictObject({ teacherId: z.uuid() });
+const writeLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
 const summary = {
   id: true, name: true, code: true, degree: true, batch: true, startDate: true, endDate: true, createdAt: true, isActive: true,
@@ -130,7 +131,7 @@ export const adminClassRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute
     return db.$transaction(async (tx) => classDetail(tx, await scopedClass(tx, scope, id)), { isolationLevel: 'RepeatableRead' });
   });
 
-  app.post('/classes', async (request, reply) => {
+  app.post('/classes', writeLimit, async (request, reply) => {
     const actor = (await authenticate(request)).id;
     const { universityId: requested, startDate, endDate, ...input } = create.parse(request.body);
     const universityId = selectedUniversity(await requireAdmin(db, actor), requested);
@@ -154,7 +155,7 @@ export const adminClassRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute
     }
   });
 
-  app.put('/classes/:id', async (request) => {
+  app.put('/classes/:id', writeLimit, async (request) => {
     const actor = (await authenticate(request)).id;
     const { id } = idParam.parse(request.params);
     const { startDate, endDate, ...input } = changes.refine((value) => Object.keys(value).length > 0).parse(request.body);
@@ -171,7 +172,7 @@ export const adminClassRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute
     });
   });
 
-  app.put('/classes/:id/teacher', async (request) => {
+  app.put('/classes/:id/teacher', writeLimit, async (request) => {
     const actor = (await authenticate(request)).id;
     const { id } = idParam.parse(request.params);
     const { teacherId } = assign.parse(request.body);
@@ -184,7 +185,7 @@ export const adminClassRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute
     }, teacherId);
   });
 
-  app.delete('/classes/:id', async (request) => {
+  app.delete('/classes/:id', writeLimit, async (request) => {
     const actor = (await authenticate(request)).id;
     const { id } = idParam.parse(request.params);
     return modify(actor, id, async (tx, row) => {

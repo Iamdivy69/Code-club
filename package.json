@@ -24,7 +24,7 @@
     "release:candidate": "node scripts/release-candidate.mjs"
   },
   "overrides": {
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.1",
     "effect": "3.22.5",
     "cross-spawn": "7.1.2"
   }

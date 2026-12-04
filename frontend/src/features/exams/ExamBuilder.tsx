@@ -106,15 +106,16 @@ function Builder({ data }: { data?: ExamDashboard }) {
         <div className="exam-actions">
           <select aria-label="Choose a problem" value={choice} onChange={(event) => selectProblem(event.target.value)}>
             <option value="">Choose a problem</option>
-            {choices.map((row) => <option value={row.slug} key={row.slug}>{row.title} ({row.languages.map((key) => languages[key]).join(', ')})</option>)}
+            {choices.map((row) => <option value={row.slug} key={row.slug}>{row.title} ({row.languages.map((key) => languages[key]).join(', ')}){row.unverified ? ' — unverified' : ''}</option>)}
           </select>
           <button type="button" className="button" disabled={!choices.some(({ slug }) => slug === choice) || form.problems.length >= 20}
             onClick={() => { set('problems', [...form.problems, { slug: choice, marks: 10 }]); selectProblem(''); }}>Add problem</button>
         </div>
         <ol className="exam-problem-list">{form.problems.map(({ slug, marks }, index) => {
-          const title = options.data?.problems.find((row) => row.slug === slug)?.title ?? slug;
+          const option = options.data?.problems.find((row) => row.slug === slug);
+          const title = option?.title ?? slug;
           return <li key={slug}>
-            <strong>{title}</strong><label>Marks<input type="number" required min={1} max={1000} value={marks}
+            <strong>{title}</strong>{option?.unverified && <span className="muted"> unverified</span>}<label>Marks<input type="number" required min={1} max={1000} value={marks}
               onChange={(event) => set('problems', form.problems.map((row) => row.slug === slug ? { slug, marks: Number(event.target.value) } : row))} /></label>
             <div className="exam-actions">
               <button type="button" className="button" aria-label={'Move ' + title + ' up'} disabled={index === 0} onClick={() => moveProblem(index, index - 1)}>Up</button>

@@ -29,6 +29,10 @@ const actions = z.discriminatedUnion('action', [
 ]);
 const params = z.object({ slug: problemSlug });
 const bodyLimit = 2 * 1024 * 1024;
+// Verification and publishing are expensive; tests can be edited repeatedly while authoring.
+const importLimit = { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } };
+const actionLimit = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } };
+const testsLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 const unavailable = 'Choose a unique, available slug.';
 const hidden = () => new AppError(404, 'NOT_FOUND', 'Problem Bank problem not found.');
 type Actor = { id: string; universityId: string | null; platform: boolean };
@@ -85,7 +89,7 @@ export const problemBankRoutes: FastifyPluginAsync<PracticeOptions> = async (app
       })) };
   });
 
-  app.post('/import', { bodyLimit }, async (request, reply) => {
+  app.post('/import', { bodyLimit, ...importLimit }, async (request, reply) => {
     const user = await actor(request);
     const { dryRun } = z.object({ dryRun: z.enum(['true', 'false']).default('false') }).parse(request.query);
     const { problems } = bundleBody.parse(request.body);
@@ -122,7 +126,7 @@ export const problemBankRoutes: FastifyPluginAsync<PracticeOptions> = async (app
     return reply.code(report.some((row) => 'imported' in row) ? 201 : 200).send({ problems: report });
   });
 
-  app.post('/actions', async (request) => {
+  app.post('/actions', actionLimit, async (request) => {
     const user = await actor(request);
     const action = actions.parse(request.body);
     if (action.action === 'publish' && (action.scope === 'PLATFORM') !== user.platform) {
@@ -172,7 +176,7 @@ export const problemBankRoutes: FastifyPluginAsync<PracticeOptions> = async (app
     return { contentVersion, examples, testcases: render(false), hiddenTestcases: render(true) };
   });
 
-  app.put('/:slug/tests', { bodyLimit }, async (request) => {
+  app.put('/:slug/tests', { bodyLimit, ...testsLimit }, async (request) => {
     const user = await actor(request);
     const { slug } = params.parse(request.params);
     try { limitBundleDepth(request.body); }

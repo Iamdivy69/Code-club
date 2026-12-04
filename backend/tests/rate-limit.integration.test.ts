@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createDatabase } from '../src/database.js';
-import { seedPractice } from '../prisma/fixtures.js';
+import { seedPractice, fixtureUniversityId } from '../prisma/fixtures.js';
 import type { Execute } from '../src/modules/practice/judge.js';
 
 const connection = process.env.PRACTICE_TEST_DATABASE_URL;
@@ -125,6 +125,41 @@ describe.skipIf(!connection)('rate limits', () => {
       }
     }
   });
+
+  it('caps the new Problem Bank, exam and admin mutations per signed-in user', async () => {
+    const remoteAddress = '127.0.0.66';
+    async function member(role: 'STUDENT' | 'TEACHER' | 'ADMIN', email: string) {
+      const user = await db.user.create({ data: {
+        email, name: 'Mutation Limit ' + role, role, passwordHash, emailVerified: true, approvalStatus: 'APPROVED',
+        ...(role === 'TEACHER' && { teacher: { create: { universityId: fixtureUniversityId } } }),
+        ...(role === 'ADMIN' && { adminProfile: { create: { universityId: fixtureUniversityId } } }),
+      } });
+      created.push(user.id);
+      const session = await app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress, payload: { email, password } });
+      expect(session.statusCode).toBe(200);
+      return { authorization: 'Bearer ' + session.json().accessToken };
+    }
+    const call = (method: 'POST' | 'PUT', url: string, headers: Record<string, string>, payload: object) =>
+      app.inject({ method, url, remoteAddress, headers, payload });
+    const teacher = await member('TEACHER', 'mutation-limit-teacher-' + randomUUID() + '@practice.test');
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      expect((await call('POST', '/api/practice/problem-bank/import', teacher, { problems: [] })).statusCode,
+        'problem bank attempt ' + attempt).toBe(400);
+    }
+    expect((await call('POST', '/api/practice/problem-bank/import', teacher, { problems: [] })).statusCode).toBe(429);
+    const admin = await member('ADMIN', 'mutation-limit-admin-' + randomUUID() + '@practice.test');
+    for (let attempt = 1; attempt <= 30; attempt++) {
+      const response = await call('PUT', '/api/practice/admin/users/' + randomUUID(), admin, { name: 'renamed' });
+      expect(response.statusCode, 'admin write attempt ' + attempt).toBe(404);
+    }
+    expect((await call('PUT', '/api/practice/admin/users/' + randomUUID(), admin, { name: 'renamed' })).statusCode).toBe(429);
+    const student = await member('STUDENT', 'mutation-limit-student-' + randomUUID() + '@practice.test');
+    for (let attempt = 1; attempt <= 30; attempt++) {
+      const response = await call('POST', '/api/practice/exams/' + randomUUID() + '/start', student, {});
+      expect(response.statusCode, 'exam start attempt ' + attempt).toBe(404);
+    }
+    expect((await call('POST', '/api/practice/exams/' + randomUUID() + '/start', student, {})).statusCode).toBe(429);
+  }, 30_000);
 
   it.skipIf(!redisUrl)('stores limiter counters in Redis when REDIS_URL is configured', async () => {
     const email = 'rate-limit-redis-' + randomUUID() + '@practice.test';

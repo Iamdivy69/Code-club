@@ -239,14 +239,20 @@ export async function candidateInScope(db: Prisma.TransactionClient, examId: str
 
 const pickerSelect = {
   id: true, slug: true, title: true, topic: true, difficulty: true, starterCode: true,
-  practiceContract: { select: { contentVersion: true, catalogue: { select: { sourceSlug: true, contentDigest: true, display: true } } } },
+  practiceContract: { select: { contentVersion: true, verificationState: true,
+    catalogue: { select: { sourceSlug: true, contentDigest: true, display: true } } } },
 } satisfies Prisma.ProblemSelect;
 
 function pickerScope(policy: ExecutionPolicy, universityId: string, userId: string): Prisma.ProblemWhereInput {
   return {
     AND: [
-      { practiceContract: { hiddenSetEnabled: true, enabled: true, contestOnly: false,
-        OR: [{ verificationState: null }, { verificationState: 'VERIFIED' }] } },
+      { practiceContract: { hiddenSetEnabled: true, enabled: true, contestOnly: false } },
+      { OR: [
+        { practiceContract: { OR: [{ verificationState: null }, { verificationState: 'VERIFIED' }] } },
+        // A teacher may use their own unverified bank draft in their own exam. The draft-owner
+        // branch below keeps it out of every other teacher's picker.
+        { AND: [bankDraftOwner(userId), { practiceContract: { verificationState: 'UNVERIFIED' } }] },
+      ] },
       { OR: [publishedPracticeFor(universityId), { AND: [bankDraftOwner(userId), { practiceContract: bankInstitution(universityId) }] }] },
       { practiceContract: policy.releasedOrOriginal() },
     ],
@@ -274,6 +280,7 @@ export async function builderOptions(db: Prisma.TransactionClient, policy: Execu
   ]);
   return { universities, universityId, classes, problems: problems.map((row) => ({
     slug: row.slug, title: row.title, topic: row.topic, difficulty: row.difficulty, languages: pickerLanguages(row, policy),
+    unverified: row.practiceContract?.verificationState === 'UNVERIFIED',
   })) };
 }
 

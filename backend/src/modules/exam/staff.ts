@@ -29,6 +29,7 @@ const gradeInput = z.strictObject({
   comment: z.string().trim().max(2000).optional(),
 });
 const attemptInput = examIdInput.extend({ attemptId: uuid });
+const mutationLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 
 type ExamScope = Awaited<ReturnType<typeof staffExam>>;
 
@@ -61,21 +62,21 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return builderOptions(db, policy, id, builderQuery.parse(request.query).universityId);
   });
 
-  app.post('/', async (request, reply) => {
+  app.post('/', mutationLimit, async (request, reply) => {
     const { id } = await authenticate(request);
     const body = examInput.parse(request.body);
     const exam = await versionTransaction(db, (tx) => saveDraft(tx, policy, id, body));
     return reply.code(201).send(exam);
   });
 
-  app.put('/:examId', async (request) => {
+  app.put('/:examId', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     const body = examInput.parse(request.body);
     return versionTransaction(db, (tx) => saveDraft(tx, policy, id, body, examId));
   });
 
-  app.post('/:examId/schedule', async (request) => {
+  app.post('/:examId/schedule', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     return versionTransaction(db, (tx) => scheduleExam(tx, policy, id, examId));
@@ -123,7 +124,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     }, { isolationLevel: 'RepeatableRead' });
   });
 
-  app.post('/:examId/candidates', async (request, reply) => {
+  app.post('/:examId/candidates', mutationLimit, async (request, reply) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     const body = addCandidateInput.parse(request.body);
@@ -162,7 +163,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return reply.code(201).send(response);
   });
 
-  app.post('/:examId/extend', async (request) => {
+  app.post('/:examId/extend', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     const { candidateId, minutes } = extendInput.parse(request.body);
@@ -190,7 +191,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     });
   });
 
-  app.post('/:examId/end', async (request) => {
+  app.post('/:examId/end', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     const response = await db.$transaction(async (tx) => {
@@ -208,7 +209,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return response;
   });
 
-  app.post('/:examId/candidates/:candidateId/status', async (request) => {
+  app.post('/:examId/candidates/:candidateId/status', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId, candidateId } = candidateInput.parse(request.params);
     const { disqualified, reason } = statusInput.parse(request.body);
@@ -237,7 +238,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return response;
   });
 
-  app.put('/:examId/candidates/:candidateId/grades', async (request) => {
+  app.put('/:examId/candidates/:candidateId/grades', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId, candidateId } = candidateInput.parse(request.params);
     const input = gradeInput.parse(request.body);
@@ -275,7 +276,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     }, { isolationLevel: 'Serializable' });
   });
 
-  app.post('/:examId/attempts/:attemptId/regrade', async (request) => {
+  app.post('/:examId/attempts/:attemptId/regrade', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId, attemptId } = attemptInput.parse(request.params);
     const response = await db.$transaction(async (tx) => {
@@ -328,7 +329,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     }, { isolationLevel: 'RepeatableRead' });
   });
 
-  app.post('/:examId/release', async (request) => {
+  app.post('/:examId/release', mutationLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     const { release } = releaseInput.parse(request.body);

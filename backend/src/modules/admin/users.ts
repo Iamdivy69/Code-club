@@ -25,6 +25,7 @@ const studentInput = z.strictObject({
 });
 const changeRole = z.strictObject({ role: roles, student: studentInput.optional() });
 const reject = z.strictObject({ reason: z.string().trim().max(500).optional() });
+const writeLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
 const summary = {
   id: true, name: true, email: true, role: true, isActive: true, approvalStatus: true, approvedAt: true,
@@ -119,7 +120,7 @@ export const adminUserRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return present(await scopedUser(db, scope, idParam.parse(request.params).id));
   });
 
-  app.put('/users/:id', async (request) => {
+  app.put('/users/:id', writeLimit, async (request) => {
     const actor = (await authenticate(request)).id;
     const { id } = idParam.parse(request.params);
     const data = update.parse(request.body);
@@ -129,7 +130,7 @@ export const adminUserRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     }));
   });
 
-  app.delete('/users/:id', async (request, reply) => {
+  app.delete('/users/:id', writeLimit, async (request, reply) => {
     const actor = (await authenticate(request)).id;
     await modify(actor, idParam.parse(request.params).id, () => ({
       data: { isActive: false }, event: 'ADMIN_DEACTIVATE_USER', state: 'INACTIVE', revoke: true,
@@ -137,7 +138,7 @@ export const adminUserRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return reply.code(204).send();
   });
 
-  app.put('/users/:id/role', async (request) => {
+  app.put('/users/:id/role', writeLimit, async (request) => {
     const actor = (await authenticate(request)).id;
     const { id } = idParam.parse(request.params);
     const scope = await requireAdmin(db, actor);
@@ -182,7 +183,7 @@ export const adminUserRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   });
 
   for (const action of ['approve', 'reject'] as const) {
-    app.route({ method: ['POST', 'PUT'], url: '/users/:id/' + action, handler: async (request) => {
+    app.route({ method: ['POST', 'PUT'], url: '/users/:id/' + action, config: writeLimit.config, handler: async (request) => {
       const actor = (await authenticate(request)).id;
       const { id } = idParam.parse(request.params);
       const { reason } = (action === 'reject' ? reject : z.strictObject({})).parse(request.body ?? {}) as { reason?: string };

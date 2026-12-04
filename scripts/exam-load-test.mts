@@ -4,33 +4,63 @@ import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcrypt';
 import { createApp } from '../backend/src/app.js';
 import { createDatabase } from '../backend/src/database.js';
+import { judge0, type Execute } from '../backend/src/modules/practice/judge.js';
 
 const code = 'function echo(value) { return value; }';
 const password = 'local-exam-load-password';
 const api = '/api/practice/exams';
 
-function percentile(values: number[]) {
+function percentile(values: number[], fraction: number) {
   const sorted = [...values].sort((left, right) => left - right);
-  return Math.round(sorted[Math.ceil(sorted.length * .95) - 1]! * 10) / 10;
+  return Math.round(sorted[Math.ceil(sorted.length * fraction) - 1]! * 10) / 10;
 }
 
-export async function runExamLoadTest(connection: string, count: number) {
+const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+
+/** Refuse any judge that is not the loopback Codebox or a private-network instance. */
+export function assertLocalJudge(value: string) {
+  const target = new URL(value);
+  if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password ||
+    !(['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || privateIpv4.test(target.hostname))) {
+    throw new Error('The real-judge load test only runs against loopback or a private-network judge, never a public one.');
+  }
+  return target;
+}
+
+export type JudgeTarget = { url: string; token?: string; timeoutMs?: number };
+
+export async function runExamLoadTest(connection: string, count: number, options: { judge?: JudgeTarget } = {}) {
   const url = new URL(connection);
   if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/practice_test') {
     throw new Error('Use the local practice_test database.');
   }
   if (!Number.isInteger(count) || count < 1 || count > 600) throw new Error('Choose between 1 and 600 candidates.');
+  let judge: Execute | undefined;
+  if (options.judge) {
+    assertLocalJudge(options.judge.url);
+    if (!options.judge.token) {
+      throw new Error('Set QA_JUDGE_TOKEN or JUDGE0_API_KEY to the local Codebox X-Auth-Token for real-judge mode.');
+    }
+    judge = judge0(options.judge.url, options.judge.token, { timeoutMs: options.judge.timeoutMs ?? 60_000 });
+  }
   const tag = 'exam-load-' + randomUUID();
   const observer = createDatabase(connection);
   url.searchParams.set('application_name', tag);
   const db = createDatabase(url.toString());
   let judgeCalls = 0;
-  const app = createApp(db, { NODE_ENV: 'test', PORT: 5010, DATABASE_URL: url.toString(), JWT_SECRET: 'exam-load-local-only-signing-secret' },
-    async () => {
-      judgeCalls++;
+  let judgeErrors = 0;
+  const execute: Execute = async (source, language, stdin, priority) => {
+    judgeCalls += 1;
+    try {
+      if (judge) return await judge(source, language, stdin, priority);
       await delay(2);
       return { status: 3, stdout: '1', stderr: '', compileOutput: '', time: .001, memory: 1024 };
-    });
+    } catch (error) {
+      judgeErrors += 1;
+      throw error;
+    }
+  };
+  const app = createApp(db, { NODE_ENV: 'test', PORT: 5010, DATABASE_URL: url.toString(), JWT_SECRET: 'exam-load-local-only-signing-secret' }, execute);
   const universityId = randomUUID(), teacherId = randomUUID(), classId = randomUUID(), problemId = randomUUID();
   const students = Array.from({ length: count }, (_, i) => ({ id: randomUUID(), email: tag + '-' + i + '@example.test' }));
   const actorIds = [teacherId, ...students.map(({ id }) => id)];
@@ -89,8 +119,9 @@ export async function runExamLoadTest(connection: string, count: number) {
     }
     const { id } = await request('POST', api + '/staff', teacher, {
       classIds: [classId], problems: [{ slug: tag, marks: 10 }], title: 'Concurrent load exam',
-      startsAt: new Date(Date.now() - 1_000).toISOString(), endsAt: new Date(Date.now() + 10 * 60_000).toISOString(),
-      durationMinutes: 5, lateJoinMinutes: 2, allowedLanguages: ['javascript'],
+      startsAt: new Date(Date.now() - 1_000).toISOString(),
+      endsAt: new Date(Date.now() + (judge ? 30 : 10) * 60_000).toISOString(),
+      durationMinutes: judge ? 15 : 5, lateJoinMinutes: 2, allowedLanguages: ['javascript'],
     });
     await request('POST', api + '/staff/' + id + '/schedule', teacher);
     const exam = api + '/' + id;
@@ -115,13 +146,16 @@ export async function runExamLoadTest(connection: string, count: number) {
       await Promise.all(tokens.map((token) => request('POST', problem + '/submit', token,
         { code, language: 'javascript', requestKey: randomUUID() }, 'submitAdmission')));
       const admittedMs = Math.round(performance.now() - started);
+      const drainTimeout = judge ? 15 * 60_000 : 120_000;
       while (await observer.practiceSubmission.count({ where: { examId: id } }) < count) {
-        if (performance.now() - started > 120_000) throw new Error('The grading queue did not drain in two minutes.');
+        if (performance.now() - started > drainTimeout) throw new Error('The grading queue did not drain in the allowed time.');
+        if (judgeErrors) throw new Error('Grading stopped after a judge error.');
         await delay(100);
       }
-      if (judgeCalls !== count * 6) throw new Error('Unexpected number of fake judge calls.');
-      return { candidates: count, p95Ms: Object.fromEntries([...timings].map(([key, samples]) => [key, percentile(samples)])),
-        peakConnections, peakActiveConnections, admittedMs, allGradedMs: Math.round(performance.now() - started), judgeCalls };
+      if (!judge && judgeCalls !== count * 6) throw new Error('Unexpected number of fake judge calls.');
+      const summary = (fraction: number) => Object.fromEntries([...timings].map(([key, samples]) => [key, percentile(samples, fraction)]));
+      return { candidates: count, judge: Boolean(judge), p50Ms: summary(.5), p95Ms: summary(.95),
+        peakConnections, peakActiveConnections, admittedMs, allGradedMs: Math.round(performance.now() - started), judgeCalls, judgeErrors };
     } finally {
       monitoring = false;
       await poll;
@@ -144,6 +178,13 @@ export async function runExamLoadTest(connection: string, count: number) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const connection = process.env.PRACTICE_TEST_DATABASE_URL;
   if (!connection) throw new Error('Set PRACTICE_TEST_DATABASE_URL for local practice_test.');
-  const count = process.argv[2] === '--ci' ? 6 : Number(process.argv[2] ?? 300);
-  console.log(JSON.stringify(await runExamLoadTest(connection, count), null, 2));
+  const args = process.argv.slice(2);
+  const realJudge = args.includes('--judge');
+  const ci = args.includes('--ci');
+  const count = Number(args.find((value) => /^\d+$/.test(value)) ?? (ci ? 6 : 300));
+  const target = realJudge ? {
+    url: process.env.QA_JUDGE_URL ?? 'http://127.0.0.1:3000/submissions',
+    token: process.env.QA_JUDGE_TOKEN ?? process.env.JUDGE0_API_KEY,
+  } : undefined;
+  console.log(JSON.stringify(await runExamLoadTest(connection, count, target ? { judge: target } : {}), null, 2));
 }

@@ -18,6 +18,11 @@ const student = requireRole('STUDENT');
 const event = z.strictObject({ type: z.enum(PracticeExamEventType), detail: z.string().trim().max(200).optional() });
 const submit = examCode.extend({ requestKey: uuid });
 const receiptInput = examIdInput.extend({ attemptId: uuid });
+// Draft autosave batches every dirty problem (up to 20) every 10 s, so its ceiling is the highest.
+const startLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
+const draftLimit = { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } };
+const submitLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
+const finishLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
 export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () => void }> = async (
   app, { db, execute, authenticate, executionPolicy: policy = executionPolicy(), wake },
@@ -56,7 +61,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
     return lobby(db, exam, candidate);
   });
 
-  app.post('/:examId/start', async (request) => {
+  app.post('/:examId/start', startLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     return db.$transaction(async (tx) => {
@@ -85,7 +90,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
     }, examTransaction);
   });
 
-  app.put('/:examId/problems/:problemId/draft', async (request) => {
+  app.put('/:examId/problems/:problemId/draft', draftLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId, problemId } = examProblemInput.parse(request.params);
     const data = examSource.parse(request.body);
@@ -116,7 +121,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
     return runSamples(execute, problem.contract, source);
   });
 
-  app.post('/:examId/problems/:problemId/submit', async (request, reply) => {
+  app.post('/:examId/problems/:problemId/submit', submitLimit, async (request, reply) => {
     const { id } = await authenticate(request);
     const { examId, problemId } = examProblemInput.parse(request.params);
     const { language, code, requestKey } = submit.parse(request.body);
@@ -156,7 +161,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
     return receipt(attempt);
   });
 
-  app.post('/:examId/finish', async (request) => {
+  app.post('/:examId/finish', finishLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
     return db.$transaction(async (tx) => {

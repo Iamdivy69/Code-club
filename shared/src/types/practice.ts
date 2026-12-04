@@ -444,7 +444,7 @@ export type ExamBuilderOptions = {
   universities: { id: string; name: string }[];
   universityId: string | null;
   classes: { id: string; name: string; code: string }[];
-  problems: { slug: string; title: string; topic: string; difficulty: string; languages: PracticeLanguage[] }[];
+  problems: { slug: string; title: string; topic: string; difficulty: string; languages: PracticeLanguage[]; unverified: boolean }[];
 };
 export type ExamBuilderInput = ExamSettings & {
   universityId?: string;
