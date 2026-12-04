@@ -30,8 +30,8 @@ it('bounds grace to requests already received when the deadline passed', () => {
 describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
   let db: ReturnType<typeof createDatabase>;
   let app: ReturnType<typeof createApp>;
-  let teacher: Actor, peer: Actor, admin: Actor, wrongAdmin: Actor, superAdmin: Actor, unverified: Actor;
-  let first: Actor, second: Actor, outsider: Actor, wrongSchool: Actor;
+  let teacher: Actor, peer: Actor, stranger: Actor, admin: Actor, wrongAdmin: Actor, superAdmin: Actor, unverified: Actor;
+  let first: Actor, second: Actor, outsider: Actor, wrongSchool: Actor, late: Actor;
   let problem: { id: string; slug: string }, extra: { id: string; slug: string }, bank: { id: string; slug: string };
   let unverifiedDraft: { id: string; slug: string }, ownDraft: { id: string; slug: string }, unreleased: { id: string; slug: string };
   let classId: string, peerClass: string, otherClass: string;
@@ -59,7 +59,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
         const key = moveDeadline;
         moveDeadline = undefined;
         await delay(25);
-        await db.practiceExamCandidate.update({ where: { examId_userId: key }, data: { deadline: time(-5) } });
+        await db.practiceExamCandidate.update({ where: { examId_userId: key }, data: { deadline: time(-1) } });
       }
     });
     await db.university.createMany({ data: [{ id: school, name: prefix, emailDomains: [] }, { id: otherSchool, name: prefix + '-other', emailDomains: [] }] });
@@ -78,6 +78,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     }
     teacher = await account('teacher', 'TEACHER');
     peer = await account('peer', 'TEACHER');
+    stranger = await account('stranger', 'TEACHER');
     admin = await account('admin', 'ADMIN');
     wrongAdmin = await account('wrong-admin', 'ADMIN', otherSchool);
     superAdmin = await account('super-admin', 'SUPER_ADMIN');
@@ -85,6 +86,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     first = await account('first', 'STUDENT');
     second = await account('second', 'STUDENT');
     outsider = await account('outsider', 'STUDENT');
+    late = await account('late', 'STUDENT');
     wrongSchool = await account('wrong-school', 'STUDENT', otherSchool);
     const otherTeacher = await account('other-teacher', 'TEACHER', otherSchool);
     async function classroom(suffix: string, universityId: string, primaryTeacherId: string) {
@@ -199,15 +201,46 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect((await request('GET', manage(platformExamId, 'live'), wrongAdmin)).statusCode).toBe(200);
     for (const path of ['live', 'results', 'results.csv', 'candidates/' + first.id]) {
       expect((await request('GET', manage(examId, path), wrongAdmin)).statusCode).toBe(404);
-      expect((await request('GET', manage(examId, path), teacher)).statusCode).toBe(404);
+      expect((await request('GET', manage(examId, path), stranger)).statusCode).toBe(404);
       expect((await request('GET', manage(examId, path), first)).statusCode).toBe(403);
     }
+    // Each primary teacher runs the admin's exam for their own class only.
+    expect((await request('GET', manage(examId, 'live'), teacher)).json().counts.enrolled).toBe(2);
+    expect((await request('GET', manage(examId, 'live'), peer)).json().counts.enrolled).toBe(1);
+    expect((await request('GET', manage(examId, 'candidates/' + outsider.id), teacher)).statusCode).toBe(404);
+    // Editing content and schedule stays with the creator or an admin.
+    expect((await request('PUT', staff + '/' + examId, teacher, values({ classIds: [classId] }))).statusCode).toBe(404);
+    expect((await request('POST', manage(examId, 'schedule'), teacher)).statusCode).toBe(404);
     for (const [path, payload] of [
       ['extend', { minutes: 1 }], ['end', {}], ['release', { release: true }], ['candidates/' + first.id + '/status', { disqualified: true, reason: 'test' }],
     ] as const) expect((await request('POST', manage(examId, path), wrongAdmin, payload)).statusCode).toBe(404);
+    expect((await request('POST', manage(examId, 'end'), teacher)).statusCode).toBe(404);
+    expect((await request('POST', manage(examId, 'candidates/' + outsider.id + '/status'), teacher,
+      { disqualified: true, reason: 'test' })).statusCode).toBe(404);
+    expect((await request('POST', manage(examId, 'candidates/' + first.id + '/status'), teacher,
+      { disqualified: true, reason: 'test' })).statusCode).toBe(200);
     expect((await request('GET', manage(examId, 'live'), admin)).json().counts.enrolled).toBe(3);
     expect((await request('GET', studentPath(platformExamId, 'lobby'), wrongSchool)).statusCode).toBe(404);
   });
+
+  it('lets the primary teacher run, extend, end and release an admin-created exam for their class', async () => {
+    const id = await create({ classIds: [classId] }, admin);
+    const live = await request('GET', manage(id, 'live'), teacher);
+    expect(live.statusCode, live.body).toBe(200);
+    expect(live.json()).toMatchObject({ canManage: false, counts: { enrolled: 2 } });
+    await start(id, first);
+    expect((await request('POST', manage(id, 'extend'), teacher, { candidateId: first.id, minutes: 3 })).json()).toEqual({ updated: 1 });
+    expect((await request('POST', manage(id, 'candidates/' + first.id + '/status'), teacher,
+      { disqualified: true, reason: 'Rule check' })).json()).toEqual({ status: 'DISQUALIFIED' });
+    expect((await request('POST', manage(id, 'candidates/' + first.id + '/status'), teacher,
+      { disqualified: false, reason: 'Reinstated' })).json()).toEqual({ status: 'IN_PROGRESS' });
+    await close(id);
+    expect((await request('POST', manage(id, 'release'), teacher, { release: true })).statusCode).toBe(200);
+    expect((await request('GET', studentPath(id, 'results'), first)).statusCode).toBe(200);
+    expect(await db.auditLog.count({ where: { resourceId: id, eventType: { in: [
+      'practice_exam_extended', 'practice_exam_disqualified', 'practice_exam_reinstated',
+    ] } } })).toBe(3);
+  }, 30_000);
 
   it('enforces check-in timing and computes deadlines and staff extensions on the server', async () => {
     const id = await create({ startsAt: time(120_000).toISOString(), endsAt: time(240_000).toISOString(), lateJoinMinutes: 1 });
@@ -229,6 +262,129 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect((await request('POST', studentPath(id, 'finish'), first)).statusCode).toBe(200);
     expect((await request('POST', studentPath(id, 'finish'), first)).json().status).toBe('SUBMITTED');
   });
+
+  it('auto-enrols late class additions until the cut-off and lets staff add a candidate with an extension after it', async () => {
+    const id = await create({ startsAt: time(-10_000).toISOString(), endsAt: time(300_000).toISOString(), lateJoinMinutes: 1 });
+    expect((await request('GET', studentPath(id, 'lobby'), late)).statusCode).toBe(404);
+    await db.classStudent.create({ data: { classId, studentId: late.id } });
+    const mine = await request('GET', api + '/mine', late);
+    expect(mine.statusCode, mine.body).toBe(200);
+    expect(mine.json().exams).toEqual(expect.arrayContaining([expect.objectContaining({ id, candidateStatus: 'NOT_STARTED' })]));
+    expect((await request('GET', studentPath(id, 'lobby'), late)).json().canStart).toBe(true);
+    expect((await request('POST', studentPath(id, 'start'), late)).statusCode).toBe(200);
+    expect((await request('POST', studentPath(id, 'finish'), late)).statusCode).toBe(200);
+
+    await db.classStudent.delete({ where: { classId_studentId: { classId, studentId: late.id } } });
+    const closed = await create({ startsAt: time(-10_000).toISOString(), endsAt: time(600_000).toISOString(), lateJoinMinutes: 1 });
+    await db.practiceExam.update({ where: { id: closed }, data: { startsAt: time(-120_000) } });
+    await db.classStudent.create({ data: { classId, studentId: late.id } });
+    expect((await request('GET', api + '/mine', late)).json().exams.map((row: { id: string }) => row.id)).not.toContain(closed);
+    expect((await request('GET', studentPath(closed, 'lobby'), late)).statusCode).toBe(404);
+    expect((await request('POST', manage(closed, 'candidates'), peer, { studentId: late.id, extensionMinutes: 10, reason: 'Late' })).statusCode).toBe(404);
+    const added = await request('POST', manage(closed, 'candidates'), teacher, { studentId: late.id, extensionMinutes: 15, reason: 'Late registration' });
+    expect(added.statusCode, added.body).toBe(201);
+    expect((await request('POST', manage(closed, 'candidates'), teacher, { studentId: late.id, extensionMinutes: 5, reason: 'Again' })).statusCode).toBe(409);
+    expect(await db.auditLog.count({ where: { eventType: 'practice_exam_candidate_added', resourceId: closed } })).toBe(1);
+    const lobby = (await request('GET', studentPath(closed, 'lobby'), late)).json();
+    expect(lobby.canStart).toBe(true);
+    const started = await request('POST', studentPath(closed, 'start'), late);
+    expect(started.statusCode, started.body).toBe(200);
+    expect(Date.parse(started.json().deadline)).toBeGreaterThan(Date.now() + 15 * 60_000);
+  }, 30_000);
+
+  it('publishes teacher final marks and decisions, warns about unreviewed candidates, and unblocks release after a failed grade', async () => {
+    const id = await create({ problems: [{ slug: problem.slug, marks: 30 }, { slug: extra.slug, marks: 10 }] });
+    expect((await request('POST', studentPath(id, 'start'), first)).statusCode).toBe(200);
+    expect((await request('POST', studentPath(id, 'start'), second)).statusCode).toBe(200);
+    const receipt = await send(id, first);
+    await waitForGrade(id, receipt.json().id);
+    const graded = await request('PUT', manage(id, 'candidates/' + first.id + '/grades'), teacher, {
+      marks: [{ problemId: problem.id, marks: 25 }, { problemId: extra.id, marks: null }], decision: 'PASS', comment: 'Solid answer',
+    });
+    expect(graded.statusCode, graded.body).toBe(200);
+    expect((await request('PUT', manage(id, 'candidates/' + first.id + '/grades'), teacher, {
+      marks: [{ problemId: problem.id, marks: 31 }],
+    })).json().error).toBe('EXAM_MARK_RANGE');
+    expect((await request('PUT', manage(id, 'candidates/' + first.id + '/grades'), teacher, {
+      marks: [{ problemId: randomUUID(), marks: 1 }],
+    })).json().error).toBe('EXAM_MARK_PROBLEM');
+    const results = (await request('GET', manage(id, 'results'), teacher)).json();
+    expect(results.marks[first.id][0]).toMatchObject({ awarded: 30, finalMarks: 25, finalAwarded: 25 });
+    expect(results.candidates.find((row: { id: string }) => row.id === first.id)).toMatchObject({
+      finalScore: 25, decision: 'PASS', comment: 'Solid answer', reviewed: true,
+    });
+    expect(results.counts.unreviewed).toBe(1);
+    expect(await db.auditLog.count({ where: { eventType: 'practice_exam_graded', resourceId: id } })).toBe(1);
+    const failed = await db.practiceExamAttempt.create({ data: {
+      examId: id, userId: second.id, problemId: problem.id, language: 'javascript', code,
+      requestKey: randomUUID(), digest: 'failed-grade', failed: true, completedAt: new Date(),
+    } });
+    await close(id);
+    const beforeRelease = (await request('GET', manage(id, 'live'), teacher)).json();
+    expect(beforeRelease.counts.failedGrading).toBe(1);
+    expect(beforeRelease.failedAttempts.map((row: { id: string }) => row.id)).toContain(failed.id);
+    expect((await request('POST', manage(id, 'release'), teacher, { release: true })).statusCode).toBe(200);
+    const visible = (await request('GET', studentPath(id, 'results'), first)).json();
+    expect(visible).toMatchObject({ score: 25, suggestedScore: 30, decision: 'PASS', comment: 'Solid answer' });
+    expect(visible.problems[0]).toMatchObject({ marks: 30, awarded: 25, finalMarks: 25 });
+    expect((await request('GET', studentPath(id, 'results'), second)).json()).toMatchObject({ score: 0, suggestedScore: 0 });
+    const csv = await request('GET', manage(id, 'results.csv'), teacher);
+    expect(csv.body).toContain('published suggested,published final');
+    expect(csv.body).toContain('Suggested total,Final total,Decision');
+    expect(csv.body).toContain('PASS');
+    const report = (await request('GET', '/roadmap/classes/' + classId + '/students/' + first.id, teacher)).json();
+    expect(report.exams.released).toEqual(expect.arrayContaining([expect.objectContaining({ id, score: 25 })]));
+    const overview = (await request('GET', '/study/overview', first)).json();
+    expect(overview.exams.released).toEqual(expect.arrayContaining([expect.objectContaining({ id, score: 25 })]));
+    const learner = (await request('GET', '/study/analytics', first)).json();
+    expect(learner.exams.released).toEqual(expect.arrayContaining([expect.objectContaining({ id, score: 25 })]));
+    const adminResponse = await request('GET', '/admin/analytics', superAdmin);
+    expect(adminResponse.statusCode, adminResponse.body).toBe(200);
+    const adminAnalytics = adminResponse.json();
+    expect(adminAnalytics.exams.released).toBeGreaterThan(0);
+    expect(adminAnalytics.exams.results).toEqual(expect.arrayContaining([expect.objectContaining({ id, candidates: 2 })]));
+    expect((await request('POST', manage(id, 'attempts/' + failed.id + '/regrade'), teacher)).json().error).toBe('EXAM_RESULTS_RELEASED');
+    expect((await request('POST', manage(id, 'release'), teacher, { release: false })).statusCode).toBe(200);
+    expect((await request('POST', manage(id, 'attempts/' + failed.id + '/regrade'), teacher)).json()).toEqual({ queued: true });
+    expect(await db.auditLog.count({ where: { eventType: 'practice_exam_regrade_queued', resourceId: id } })).toBe(1);
+  }, 30_000);
+
+  it('applies the configured submit grace to exams and contests and keeps exam progress separate from practice', async () => {
+    const strict = await create({ submitGraceSeconds: 0 });
+    expect((await request('POST', studentPath(strict, 'start'), first)).statusCode).toBe(200);
+    moveDeadline = { examId: strict, userId: first.id };
+    expect((await send(strict, first, 'no grace')).statusCode).toBe(404);
+    moveDeadline = undefined;
+    const relaxed = await create({ submitGraceSeconds: 20 });
+    expect((await request('POST', studentPath(relaxed, 'start'), first)).statusCode).toBe(200);
+    moveDeadline = { examId: relaxed, userId: first.id };
+    const accepted = await send(relaxed, first, 'custom grace');
+    const relaxedState = await db.practiceExamCandidate.findUnique({ where: { examId_userId: { examId: relaxed, userId: first.id } },
+      select: { status: true, deadline: true } });
+    const relaxedExam = await db.practiceExam.findUnique({ where: { id: relaxed }, select: { status: true, submitGraceSeconds: true } });
+    expect(accepted.statusCode, accepted.body + ' ' + JSON.stringify({ relaxedState, relaxedExam })).toBe(202);
+    await waitForGrade(relaxed, accepted.json().id);
+    moveDeadline = undefined;
+
+    const contest = async (grace: number) => {
+      const created = await request('POST', '/competitions', teacher, {
+        title: 'Grace contest', kind: 'CONTEST', isPrivate: false, submitGraceSeconds: grace,
+        startsAt: time(-5_000).toISOString(), endsAt: time(120_000).toISOString(), problemSlugs: [problem.slug],
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      expect((await request('POST', '/competitions/' + created.json().id + '/join', wrongSchool)).statusCode).toBe(200);
+      await db.practiceCompetition.update({ where: { id: created.json().id }, data: { endsAt: time(-2_000) } });
+      return request('POST', '/judge/submit', wrongSchool, { problemSlug: problem.slug, language: 'javascript',
+        code, competitionId: created.json().id, requestKey: randomUUID() });
+    };
+    expect((await contest(0)).json().error).toBe('COMPETITION_CLOSED');
+    expect((await contest(20)).statusCode, 'contest grace').toBe(200);
+
+    const progress = (await request('GET', api + '/progress', first)).json();
+    expect(progress.taken).toBeGreaterThan(0);
+    expect(progress.released.some((row: { id: string }) => row.id === relaxed)).toBe(false);
+    expect(await db.practiceProgress.count({ where: { userId: first.id, problemId: problem.id } })).toBe(0);
+  }, 30_000);
 
   it('restricts the workspace to enrolled candidates and keeps pinned content through unpublish', async () => {
     const id = await create({ problems: [{ slug: bank.slug, marks: 12 }] });
@@ -283,7 +439,8 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect(worse.statusCode, worse.body).toBe(202);
     await waitForGrade(id, worse.json().id);
     const scores = (await request('GET', manage(id, 'results'), teacher)).json();
-    expect(scores.candidates.map((row: { id: string; score: number }) => [row.id, row.score])).toEqual([[first.id, 20], [second.id, 20]]);
+    expect(scores.candidates.filter((row: { id: string }) => [first.id, second.id].includes(row.id))
+      .map((row: { id: string; score: number }) => [row.id, row.score])).toEqual([[first.id, 20], [second.id, 20]]);
     expect(scores.marks[first.id][0]).toMatchObject({ awarded: 20, hiddenPassed: 2, hiddenTotal: 3, verdict: 'Wrong Answer' });
     expect(calls.some((call) => call.priority === 'exam')).toBe(true);
     const detail = await request('GET', manage(id, 'candidates/' + first.id), admin);
@@ -308,7 +465,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect(visible.body).not.toContain('PART');
     const csv = await request('GET', manage(id, 'results.csv'), teacher);
     expect(csv.headers['content-type']).toMatch(/text\/csv/);
-    expect(csv.body).toContain('Name,Register number,Class,published,Total,Integrity events,Submitted time,Status');
+    expect(csv.body).toContain('Name,Register number,Class,published suggested,published final,Suggested total,Final total,Decision,Integrity events,Submitted time,Status');
     expect((await request('POST', manage(id, 'release'), teacher, { release: false })).statusCode).toBe(200);
     expect((await request('GET', studentPath(id, 'results'), first)).statusCode).toBe(404);
   }, 30_000);

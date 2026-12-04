@@ -122,6 +122,19 @@ export type CoachingStatus = {
   enabled: boolean; hasActivity: boolean; insights: CoachingInsights | null; generatedAt: string | null; retryAt: string | null;
 };
 
+export type ExamDecision = 'PASS' | 'FAIL';
+export type ExamProgressEntry = {
+  id: string; title: string; score: number; suggestedScore: number; maxScore: number; percentage: number;
+  decision: ExamDecision | null; releasedAt: string | null;
+};
+export type ExamProgress = { taken: number; released: ExamProgressEntry[] };
+export type ExamAnalytics = {
+  taken: number;
+  released: number;
+  averagePercent: number | null;
+  results: Array<{ id: string; title: string; startsAt: string; resultsReleasedAt: string | null; candidates: number; averagePercent: number }>;
+};
+
 export type LearnerAnalytics = {
   progress: { level: number; xp: number; xpCurrent: number; xpNeeded: number; rank: string; solved: number; streak: { current: number; best: number } };
   submissions: { total: number; accepted: number; rate: number | null; averageRuntimeMs: number | null };
@@ -129,6 +142,7 @@ export type LearnerAnalytics = {
   weeks: Array<{ start: string; end: string; solved: number }>;
   languages: Array<{ key: string; label: string; submissions: number }>;
   recent: Array<{ id: string; title: string; slug: string | null; language: string; verdict: PracticeVerdict; createdAt: string }>;
+  exams: ExamProgress;
 };
 
 export type PracticeAnalytics = {
@@ -139,6 +153,7 @@ export type PracticeAnalytics = {
   engagement: { active7Days: number; active30Days: number; previous7Days: number; retained: number; retentionPercent: number | null };
   problems: { published: number; neverSolved: number; mostSolved: AnalyticsProblem[]; leastSolved: AnalyticsProblem[] };
   languages: Array<{ language: string; submissions: number; accepted: number }>;
+  exams: ExamAnalytics;
 };
 export type AnalyticsProblem = { slug: string; title: string; difficulty: Difficulty; acceptedCount: number };
 export type PracticeAnalyticsTrend = {
@@ -280,7 +295,7 @@ export type RoadmapClassProgress = {
   pagination: { page: number; limit: number; total: number; totalPages: number };
 };
 export type RoadmapStudentProgress = {
-  cohort: RoadmapClassProgress['cohort']; student: RoadmapStudent; roadmap: Roadmap; stats: RoadmapStats;
+  cohort: RoadmapClassProgress['cohort']; student: RoadmapStudent; roadmap: Roadmap; stats: RoadmapStats; exams: ExamProgress;
 };
 export type RoadmapProblemOption = Pick<ProblemSummary, 'id' | 'slug' | 'title' | 'topic' | 'difficulty'>;
 export type RoadmapAdminView = {
@@ -390,6 +405,7 @@ export type ExamSettings = {
   endsAt: string;
   durationMinutes: number;
   lateJoinMinutes: number;
+  submitGraceSeconds: number;
   requireFullscreen: boolean;
   blockPaste: boolean;
   maxFocusLosses: number;
@@ -432,6 +448,8 @@ export type ExamReceipt = { id: string; status: 'QUEUED' | 'GRADED' | 'FAILED'; 
 export type ExamProblemResult = {
   problemId: string;
   awarded: number;
+  finalMarks: number | null;
+  finalAwarded: number;
   verdict: Submission['verdict'] | null;
   hiddenPassed: number | null;
   hiddenTotal: number | null;
@@ -440,7 +458,10 @@ export type ExamStudentResult = {
   exam: ExamSummary;
   status: ExamCandidateStatus;
   score: number;
+  suggestedScore: number;
   maxScore: number;
+  decision: ExamDecision | null;
+  comment: string | null;
   problems: (ExamProblemResult & ExamProblemTab)[];
 };
 export type ExamStaffCandidate = {
@@ -453,26 +474,40 @@ export type ExamStaffCandidate = {
   deadline: string | null;
   submittedAt: string | null;
   score: number;
+  finalScore: number;
   bestScoreAt: string | null;
   problemsSolved: number;
   eventCount: number;
   focusLosses: number;
   flagged: boolean;
+  decision: ExamDecision | null;
+  comment: string | null;
+  reviewedAt: string | null;
+  reviewed: boolean;
 };
+export type ExamFailedAttempt = { id: string; userId: string; problemId: string };
 export type ExamDashboard = {
   exam: ExamSummary;
   serverNow: string;
   classIds: string[];
   universityId: string;
+  canManage: boolean;
   problems: ExamProblemTab[];
-  counts: { enrolled: number; joined: number; started: number; submitted: number; pendingGrading: number; failedGrading: number };
+  counts: { enrolled: number; joined: number; started: number; submitted: number; pendingGrading: number; failedGrading: number; unreviewed: number };
+  failedAttempts: ExamFailedAttempt[];
   candidates: ExamStaffCandidate[];
 };
 export type ExamStaffResults = ExamDashboard & { marks: Record<string, ExamProblemResult[]> };
 export type ExamStaffDetail = {
   candidate: ExamStaffCandidate;
   problems: ExamProblemTab[];
+  marks: Array<{ problemId: string; suggested: number; finalMarks: number | null; verdict: Submission['verdict'] | null;
+    hiddenPassed: number | null; hiddenTotal: number | null }>;
   hasMore: boolean;
   submissions: (Submission & { problemId: string; code: string; hiddenTotal: number | null })[];
   events: { id: string; type: ExamEventType; at: string; detail: string | null }[];
 };
+export type ExamRosterStudent = {
+  id: string; name: string; registerNumber: string | null; classNames: string[]; enrolled: boolean;
+};
+export type ExamRoster = { students: ExamRosterStudent[] };

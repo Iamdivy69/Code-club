@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import type { RoadmapClassProgress, RoadmapStudentProgress } from '../../../../shared/src/types/practice';
 import { useSession } from '../../app/session';
+import { ExamProgressSection } from '../exams/ExamProgress';
 import { useResource } from '../platform/resource';
 import { RoadmapChapters, RoadmapMeter } from './Roadmap';
 
@@ -62,6 +63,7 @@ function StudentProgress({ classId, studentId }: { classId: string; studentId: s
       : !data ? <p role="status">Loading student progress...</p>
       : <><section className="feature-card"><h2>Overall completion</h2>
         <RoadmapMeter solved={data.stats.solved} total={data.stats.total} label="Student roadmap completion" /></section>
+        <ExamProgressSection exams={data.exams} />
         <RoadmapChapters chapters={data.roadmap.chapters} linkProblems={false} /></>}
   </main>;
 }

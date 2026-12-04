@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LearnerAnalytics as Analytics } from '../../../../shared/src/types/practice';
+import { ExamProgressSection } from '../exams/ExamProgress';
 import { CoachingInsights } from './CoachingInsights';
 import { slugUrl, useResource } from './resource';
 
@@ -68,7 +69,7 @@ export function LearnerAnalytics() {
   const { data, error } = useResource<Analytics>('/practice/study/analytics');
   if (error) return <p className="error" role="alert">{error}</p>;
   if (!data) return <p role="status">Loading learner analytics…</p>;
-  const { progress, submissions, topics, languages, weeks, recent } = data;
+  const { progress, submissions, topics, languages, weeks, recent, exams } = data;
   const metrics = [
     ['Problems solved', number.format(progress.solved)], ['Graded submissions', number.format(submissions.total)],
     ['Acceptance rate', submissions.rate === null ? '—' : number.format(submissions.rate) + '%'],
@@ -86,6 +87,7 @@ export function LearnerAnalytics() {
       </div>)}</dl>
     </section>
     <CoachingInsights />
+    <ExamProgressSection exams={exams} />
     <div className="feature-grid">
       <SolveVelocity weeks={weeks} />
       <section className="feature-card">

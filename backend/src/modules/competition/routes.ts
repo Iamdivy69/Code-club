@@ -24,12 +24,13 @@ const input = z.union([
     title: z.string().trim().min(3).max(100), description: z.string().trim().max(1000).default(''),
     kind: z.enum(['CONTEST', 'BATTLE']), isPrivate: z.boolean(),
     startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), problemSlugs: problemSlugs.max(10),
+    submitGraceSeconds: z.number().int().min(0).max(300).default(5),
   }),
 ]);
 
 const fields = {
   id: true, title: true, description: true, kind: true, isPrivate: true, startsAt: true, endsAt: true,
-  battleDurationMinutes: true, battleMaxTeamSize: true,
+  submitGraceSeconds: true, battleDurationMinutes: true, battleMaxTeamSize: true,
 } as const;
 
 export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, options) => {
@@ -80,8 +81,10 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       throw new AppError(400, 'BATTLE_LIMIT', 'Student battle rooms allow up to eight problems and a match length of 30 minutes to four hours.');
     }
     const settings = 'durationMinutes' in data
-      ? { isPrivate: true, startsAt: null, endsAt: null, battleDurationMinutes: data.durationMinutes, battleMaxTeamSize: data.maxTeamSize }
-      : { isPrivate: data.isPrivate, startsAt: new Date(data.startsAt), endsAt: new Date(data.endsAt), battleDurationMinutes: null, battleMaxTeamSize: null };
+      ? { isPrivate: true, startsAt: null, endsAt: null, submitGraceSeconds: 5,
+        battleDurationMinutes: data.durationMinutes, battleMaxTeamSize: data.maxTeamSize }
+      : { isPrivate: data.isPrivate, startsAt: new Date(data.startsAt), endsAt: new Date(data.endsAt),
+        submitGraceSeconds: data.submitGraceSeconds, battleDurationMinutes: null, battleMaxTeamSize: null };
     const isOrganizer = host.emailVerified && organizer.role.in.some((role) => role === host.role);
     if (!settings.isPrivate && !isOrganizer) {
       throw new AppError(403, 'FORBIDDEN', 'Only verified organizers can create public competitions.');

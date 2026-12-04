@@ -9,6 +9,7 @@ import { idParam, missing, pagination, paginationQuery } from '../admin/scope.js
 import { visiblePracticeClass } from '../placement/cohort-roster.js';
 import { executionPolicy } from '../practice/execution-policy.js';
 import type { PracticeOptions } from '../practice/routes.js';
+import { examProgress } from '../exam/progress.js';
 import { lockRoadmap } from './progress.js';
 import { chapterFields, readRoadmap, roadmapProblemForUniversity, roadmapProblemForUser, roadmapStats } from './roadmap.js';
 
@@ -114,7 +115,8 @@ export const roadmapRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>>
       if (!enrollment) return missing('Student');
       const roadmap = await readRoadmap(tx, roadmapProblemForUniversity(universityId, policy), studentId);
       return { cohort: enrollment.class, student: { id: studentId, name: enrollment.student.user.name,
-        registerNumber: enrollment.student.registerNumber }, roadmap, stats: roadmapStats(roadmap) };
+        registerNumber: enrollment.student.registerNumber }, roadmap, stats: roadmapStats(roadmap),
+        exams: await examProgress(tx, studentId) };
     }, { isolationLevel: 'RepeatableRead' });
   });
 };

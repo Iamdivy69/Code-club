@@ -14,15 +14,15 @@ const localTime = (date: string) => {
 
 function initial(data?: ExamDashboard): ExamBuilderInput {
   if (data) {
-    const { title, instructions, startsAt, endsAt, durationMinutes, lateJoinMinutes, requireFullscreen, blockPaste,
-      maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages } = data.exam;
+    const { title, instructions, startsAt, endsAt, durationMinutes, lateJoinMinutes, submitGraceSeconds, requireFullscreen,
+      blockPaste, maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages } = data.exam;
     return { title, instructions, startsAt: localTime(startsAt), endsAt: localTime(endsAt), durationMinutes, lateJoinMinutes,
-      requireFullscreen, blockPaste, maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages,
+      submitGraceSeconds, requireFullscreen, blockPaste, maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages,
       universityId: data.universityId, classIds: data.classIds, problems: data.problems.map(({ slug, marks }) => ({ slug, marks })) };
   }
   return {
     title: '', instructions: '', startsAt: localTime(new Date(Date.now() + 3_600_000).toISOString()),
-    endsAt: localTime(new Date(Date.now() + 7_200_000).toISOString()), durationMinutes: 60, lateJoinMinutes: 10,
+    endsAt: localTime(new Date(Date.now() + 7_200_000).toISOString()), durationMinutes: 60, lateJoinMinutes: 10, submitGraceSeconds: 5,
     requireFullscreen: false, blockPaste: false, maxFocusLosses: 3, autoDisqualify: false, autoSubmitDrafts: true,
     allowedLanguages: ['javascript'], classIds: [], problems: [],
   };
@@ -78,7 +78,11 @@ function Builder({ data }: { data?: ExamDashboard }) {
             onChange={(event) => set('durationMinutes', Number(event.target.value))} /></label>
           <label>Late check-in (minutes)<input required type="number" min={0} max={720} value={form.lateJoinMinutes}
             onChange={(event) => set('lateJoinMinutes', Number(event.target.value))} /></label>
+          <label>Submit grace (seconds)<input required type="number" min={0} max={300} value={form.submitGraceSeconds}
+            onChange={(event) => set('submitGraceSeconds', Number(event.target.value))} /></label>
         </div>
+        <p className="muted">Submit grace keeps a submission that was already in flight when time expired. It is enforced by
+          the server and shown to candidates as part of the deadline.</p>
       </section>
       <section className="exam-panel">
         <h2>Classes</h2>

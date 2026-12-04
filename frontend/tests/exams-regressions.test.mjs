@@ -21,6 +21,9 @@ test('the student countdown uses server time and finish requires confirmation', 
   assert.match(workspace, /confirmation\.current\?\.showModal\(\)/);
   assert.match(workspace, /<dialog[\s\S]*Keep working[\s\S]*void finish\(\)/);
   assert.match(workspace, /exam\.status === 'RESULTS_RELEASED'[\s\S]*View results/);
+  assert.match(workspace, /data\.decision/);
+  assert.match(workspace, /data\.comment/);
+  assert.match(workspace, /data\.suggestedScore/);
 });
 
 test('the workspace reports browser integrity events and enforces the soft paste setting', () => {
@@ -35,4 +38,30 @@ test('staff views poll live data and use authenticated release and CSV requests'
   assert.match(staff, /base \+ '\/release', \{ release: data\?\.exam\.status !== 'RESULTS_RELEASED'/);
   assert.match(staff, /candidate\.status !== 'DISQUALIFIED'/);
   assert.match(read('features/practice/WorkspaceRoutes.tsx'), /path="exams\/\*"/);
+});
+
+test('exam and contest builders expose the server-enforced submit grace', () => {
+  const builder = read('features/exams/ExamBuilder.tsx');
+  const competitions = read('features/platform/Competitions.tsx');
+  assert.match(builder, /submitGraceSeconds/);
+  assert.match(builder, /min=\{0\} max=\{300\}/);
+  assert.match(competitions, /name="grace" min=\{0\} max=\{300\} defaultValue=\{5\}/);
+  assert.match(competitions, /submitGraceSeconds: Number\(form\.get\('grace'\)\)/);
+});
+
+test('staff grade final marks with decisions and can re-grade permanent failures', () => {
+  assert.match(staff, /target \+ '\/grades'/);
+  assert.match(staff, /decision: decision \|\| null, comment/);
+  assert.match(staff, /base \+ '\/attempts\/' \+ id \+ '\/regrade'/);
+  assert.match(staff, /Release will publish the suggested score for/);
+  assert.match(staff, /base \+ '\/candidates', \{ studentId, extensionMinutes/);
+});
+
+test('exam progress is a separate section on every progress view', () => {
+  const progress = read('features/exams/ExamProgress.tsx');
+  assert.match(progress, /Exam scores are kept separate from practice and roadmap progress/);
+  assert.match(read('features/platform/Study.tsx'), /<ExamProgressSection exams=\{data\.exams\} \/>/);
+  assert.match(read('features/platform/LearnerAnalytics.tsx'), /<ExamProgressSection exams=\{exams\} \/>/);
+  assert.match(read('features/roadmap/TeacherRoadmap.tsx'), /<ExamProgressSection exams=\{data\.exams\} \/>/);
+  assert.match(read('features/platform/AdminAnalytics.tsx'), /data\.exams\.results/);
 });

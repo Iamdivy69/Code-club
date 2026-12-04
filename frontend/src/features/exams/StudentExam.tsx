@@ -333,6 +333,9 @@ export function StudentExamResults() {
     <ExamError message={error} />
     {data && !error && <><div className="exam-heading"><h1>{data.exam.title}</h1><ExamStatus status={data.status} /></div>
       <p className="exam-score">{markLabel(data.score)} / {data.maxScore} marks</p>
+      {data.decision && <p>Decision: <strong>{data.decision}</strong></p>}
+      {data.comment && <p className="muted">Instructor comment: {data.comment}</p>}
+      <p className="muted">The automatic suggested score was {markLabel(data.suggestedScore)} / {data.maxScore}.</p>
       <div className="exam-table-wrap" tabIndex={0}><table className="exam-table"><thead><tr><th>Problem</th><th>Marks</th><th>Verdict</th><th>Hidden tests passed</th></tr></thead>
         <tbody>{data.problems.map((problem) => <tr key={problem.id}><th scope="row">{problem.title}</th><td>{markLabel(problem.awarded)} / {problem.marks}</td>
           <td>{problem.verdict ?? 'No submission'}</td><td>{problem.hiddenTotal === null ? '-' : problem.hiddenPassed + ' / ' + problem.hiddenTotal}</td></tr>)}</tbody>

@@ -5,6 +5,7 @@ import { verdictLabel } from '../practice/evaluation.js';
 import { languageKey, languages } from '../practice/languages.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
+import { examProgress } from '../exam/progress.js';
 import { dayMs, levelProgress, localDay, points, streak } from './progress-metrics.js';
 
 function languageLabel(value: string) {
@@ -100,7 +101,9 @@ export async function learnerAnalytics(db: PrismaClient, userId: string, now: Da
     }
   }
   const level = levelProgress(xp);
+  const exams = await examProgress(db, userId);
   return {
+    exams,
     progress: { ...level, xp, rank: rank(level.level), solved: progress.length, streak: streak(days, today) },
     submissions: { total: submissions, accepted, rate: submissions ? Math.round(1000 * accepted / submissions) / 10 : null,
       averageRuntimeMs: runtimeCount ? Math.round(100 * runtimeSum / runtimeCount) / 100 : null },

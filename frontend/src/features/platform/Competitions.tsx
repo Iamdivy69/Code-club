@@ -9,7 +9,7 @@ import { slugUrl, useResource } from './resource';
 import { canOpenProblemBank, problemBankPage } from '../practice/problem-bank-input';
 
 type Event = { id: string; title: string; description: string; kind: 'CONTEST' | 'BATTLE'; isPrivate: boolean;
-  startsAt: string | null; endsAt: string | null; status: 'Lobby' | 'Upcoming' | 'Active' | 'Ended';
+  startsAt: string | null; endsAt: string | null; status: 'Lobby' | 'Upcoming' | 'Active' | 'Ended'; submitGraceSeconds: number;
   battleDurationMinutes: number | null; battleMaxTeamSize: number | null; joined: boolean; host: boolean; players: number };
 type Competition = Omit<Event, 'players'> & {
   joinCode: string | null;
@@ -58,6 +58,7 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
           isPrivate: form.get('visibility') !== 'public',
           startsAt: new Date(String(form.get('start'))).toISOString(),
           endsAt: new Date(String(form.get('end'))).toISOString(),
+          submitGraceSeconds: Number(form.get('grace')),
         }),
       });
       navigate(eventUrl(data.id));
@@ -77,6 +78,7 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
         <label>Visibility<select name="visibility"><option value="private">Invite only</option>{user && !student && <option value="public">Public</option>}</select></label>
         <label>Starts<input type="datetime-local" required name="start" defaultValue={localInput(Date.now())} /></label>
         <label>Ends<input type="datetime-local" required name="end" defaultValue={localInput(Date.now() + 3_600_000)} /></label>
+        <label>Submit grace (seconds)<input type="number" name="grace" min={0} max={300} defaultValue={5} required /></label>
       </Fragment>}
     </div>
     {battle && <p className="muted">Players join by invite code. The timer starts when the host starts the battle.</p>}
@@ -239,7 +241,8 @@ export function CompetitionDetail() {
     {!item ? <p className={event.error ? 'error' : 'muted'} role="status">{event.error || 'Loading competition…'}</p> : <>
       <header className="catalogue-header"><div><h1>{item.title}</h1>
         {item.startsAt && item.endsAt
-          ? <p className="muted">{dateLabel(item.startsAt)} · Ends {dateLabel(item.endsAt)}</p>
+          ? <p className="muted">{dateLabel(item.startsAt)} · Ends {dateLabel(item.endsAt)}
+            {item.kind === 'CONTEST' && ' · Submissions accepted for ' + item.submitGraceSeconds + 's after the end time'}</p>
           : <p className="muted">{item.battleDurationMinutes} minute match</p>}
         {battle && item.status === 'Active' && item.endsAt && <BattleClock endsAt={item.endsAt} onEnd={reload} />}
         {item.description && <p>{item.description}</p>}</div>

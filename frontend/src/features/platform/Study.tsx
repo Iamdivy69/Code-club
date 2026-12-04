@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { RoadmapWidget } from '../roadmap/Roadmap';
+import { ExamProgressSection } from '../exams/ExamProgress';
 import { slugUrl, useResource } from './resource';
 import { Leaderboard } from './Leaderboard';
 import { LearnerAnalytics } from './LearnerAnalytics';
@@ -12,13 +13,14 @@ import { ProfileProofActions } from './ProfileProof';
 import { ProfileReport } from './ProfileReport';
 import { WeeklyReviewSettings } from './WeeklyReviewSettings';
 import { LeetCodeSettings, LeetCodeSummary } from './LeetCodeStats';
-import { recruiterRoles, type CertificateSummary, type HiringPreferences, type LeetCodeStats, type ProblemSummary } from '../../../../shared/src/types/practice';
+import { recruiterRoles, type CertificateSummary, type ExamProgress, type HiringPreferences, type LeetCodeStats, type ProblemSummary } from '../../../../shared/src/types/practice';
 
 type Overview = {
   solved: number; attempts: number; xp: number; streak: { current: number; best: number };
   byTopic: Array<{ topic: string; total: number; solved: number; next: string | null }>;
   activity: Array<{ day: string; solved: number }>; next: string | null;
   profile: ({ handle: string; bio: string; isPublic: boolean; hiringOpen: boolean; sharePlacement: boolean } & HiringPreferences) | null;
+  exams: ExamProgress;
 };
 type Challenge = { title: string; slug: string; done: boolean };
 type Daily = { day: string; challenge: Challenge | null; weekly: Challenge | null; quiz: {
@@ -213,7 +215,7 @@ export default function Study() {
             return <div className="stat-card" key={String(label)}><Symbol size={18} className="accent" /><span className="muted">{String(label)}</span><strong>{String(value)}</strong></div>;
           })}
         </div>
-        {user?.role === 'STUDENT' && <RoadmapWidget />}
+        {user?.role === 'STUDENT' && <><RoadmapWidget /><ExamProgressSection exams={data.exams} /></>}
         <section className="feature-card"><h2>Activity</h2><p className="muted">First solves over the past 28 days · Best streak {data.streak.best} days</p>
           <div className="activity-grid">{data.activity.map((cell) => <span className={cell.solved ? 'activity-on' : ''} title={cell.day + ': ' + cell.solved + ' solved'} key={cell.day} />)}</div>
         </section>

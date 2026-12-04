@@ -8,6 +8,7 @@ import { getProblem, listProblems } from '../practice/repository.js';
 import { publishedPractice, executablePractice, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { leaderboardRoutes, rankedPage } from './leaderboard.js';
 import { coachingRoutes } from './coaching.js';
+import { examProgress } from '../exam/progress.js';
 import { learnerAnalyticsRoutes } from './learner-analytics.js';
 import { weeklyReviewRoutes } from './weekly-review.js';
 import { certificateRoutes, certificateTitle } from './certificates.js';
@@ -42,7 +43,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   app.get('/overview', async (request) => {
     const { id } = await authenticate(request);
     const visible = await allowed(db, id);
-    const [progress, candidates, profile, quizzes] = await Promise.all([
+    const [progress, candidates, profile, quizzes, exams] = await Promise.all([
       db.practiceProgress.findMany({ where: { userId: id, problem: { OR: [{ practiceContract: { publicationScope: null } }, visible] } }, select: {
         problemId: true, attemptCount: true, acceptedCount: true, firstSolvedAt: true,
         problem: { select: { difficulty: true, topic: true } },
@@ -50,6 +51,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
       listProblems(db, id),
       db.practiceProfile.findUnique({ where: { userId: id }, select: profileSettings }),
       db.practiceQuizAttempt.count({ where: { userId: id } }),
+      examProgress(db, id),
     ]);
     const solved = progress.filter(({ firstSolvedAt }) => firstSolvedAt !== null);
     const completed = new Set(solved.map(({ problemId }) => problemId));
@@ -66,7 +68,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
     return {
       solved: solved.length, attempted: progress.length, attempts: progress.reduce((count, row) => count + row.attemptCount, 0),
       xp: solved.reduce((count, row) => count + points[row.problem.difficulty], 0),
-      streak: streak(days), profile, quizzes, byTopic: [...topicCounts.values()],
+      streak: streak(days), profile, quizzes, exams, byTopic: [...topicCounts.values()],
       activity: Array.from({ length: 28 }, (_, index) => {
         const day = dayKey(index - 27);
         return { day, solved: solved.filter((row) => row.firstSolvedAt && localDay(row.firstSolvedAt) === day).length };

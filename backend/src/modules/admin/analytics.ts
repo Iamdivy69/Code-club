@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { PracticeOptions } from '../practice/routes.js';
 import { studentAccess } from '../placement/cohort-roster.js';
+import { examAnalytics } from '../exam/progress.js';
 import { dayMs } from '../study/progress-metrics.js';
 import { requirePracticeAdmin } from './access.js';
 
@@ -113,6 +114,7 @@ async function overview(db: PrismaClient, now: Date) {
   const accepted = languages.reduce((sum, row) => sum + row.accepted, 0);
   return {
     generatedAt: now.toISOString(),
+    exams: await examAnalytics(db),
     accounts: { students, activeStudents, recruiters, activeRecruiters, members, activeMembers, registrationsToday: registrationRows[0]!.count },
     approvals: { recruiters: pendingRecruiters, officers: pendingOfficers },
     practice: { published: problems.published, submissions, accepted, acceptanceRate: submissions ? Math.round(accepted / submissions * 100) : null },

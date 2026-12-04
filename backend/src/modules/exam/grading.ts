@@ -5,7 +5,7 @@ import { evaluate, publicDiagnostic } from '../practice/evaluation.js';
 import type { ExecutionPolicy } from '../practice/execution-policy.js';
 import type { Execute } from '../practice/judge.js';
 import { languageKey } from '../practice/languages.js';
-import { examLanguage, examProblem, lockCandidate, lockExam, submissionGraceMs } from './model.js';
+import { examLanguage, examProblem, graceMs, lockCandidate, lockExam } from './model.js';
 
 const leaseMs = 120_000;
 const workers = 8;
@@ -33,15 +33,15 @@ export async function sweepExams(db: PrismaClient, now = new Date()) {
   await db.practiceExam.updateMany({
     where: { status: 'SCHEDULED', startsAt: { lte: now } }, data: { status: 'LIVE' },
   });
-  const cutoff = new Date(+now - submissionGraceMs);
   const expired = await db.practiceExamCandidate.findMany({
-    where: { status: 'IN_PROGRESS', deadline: { lte: cutoff } },
+    where: { status: 'IN_PROGRESS', deadline: { lte: now } },
     orderBy: { deadline: 'asc' }, take: 500, distinct: ['examId'], select: { examId: true },
   });
   for (const { examId } of expired) {
     await db.$transaction(async (tx) => {
       await lockExam(tx, examId);
-      const exam = await tx.practiceExam.findUniqueOrThrow({ where: { id: examId }, select: { autoSubmitDrafts: true } });
+      const exam = await tx.practiceExam.findUniqueOrThrow({ where: { id: examId }, select: { autoSubmitDrafts: true, submitGraceSeconds: true } });
+      const cutoff = new Date(+now - graceMs(exam));
       const finalized = await tx.$queryRaw<{ userId: string }[]>`
         UPDATE practice_exam_candidates SET status = 'AUTO_SUBMITTED', submitted_at = deadline
         WHERE (exam_id, user_id) IN (
@@ -54,10 +54,12 @@ export async function sweepExams(db: PrismaClient, now = new Date()) {
       if (exam.autoSubmitDrafts) await queueDrafts(tx, examId, finalized.map(({ userId }) => userId), now);
     });
   }
-  await db.practiceExam.updateMany({
-    where: { status: 'LIVE', OR: [{ endsAt: { lte: cutoff } }, { endedEarlyAt: { lte: cutoff } }],
-      candidates: { none: { status: 'IN_PROGRESS' } } }, data: { status: 'ENDED' },
-  });
+  await db.$executeRaw(Prisma.sql`
+    UPDATE practice_exams e SET status = 'ENDED'
+    WHERE e.status = 'LIVE'
+      AND COALESCE(e.ended_early_at, e.ends_at) + make_interval(secs => e.submit_grace_seconds) <= ${now}
+      AND NOT EXISTS (SELECT 1 FROM practice_exam_candidates c WHERE c.exam_id = e.id AND c.status = 'IN_PROGRESS')
+  `);
 }
 
 type Claimed = Pick<PracticeExamAttempt, 'id' | 'examId' | 'userId' | 'problemId' | 'language' | 'code' | 'failures' | 'createdAt' | 'digest'>;

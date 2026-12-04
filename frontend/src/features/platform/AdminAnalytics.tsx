@@ -96,6 +96,23 @@ export function AdminAnalytics() {
           ['Weekly retention', percent(data.engagement.retentionPercent)],
         ]} />
       </section>
+      <section className="feature-card">
+        <h2>Exams</h2>
+        <p className="muted">Exam scores stay separate from practice and roadmap progress. Only released results are counted.</p>
+        <Totals metrics={[
+          ['Exam candidates started', data.exams.taken], ['Released exams', data.exams.released],
+          ['Average released score', percent(data.exams.averagePercent)],
+        ]} />
+        {data.exams.results.length === 0 ? <p className="muted">No released exam results yet.</p>
+          : <table className="analytics-table">
+            <thead><tr><th scope="col">Exam</th><th scope="col">Released</th><th scope="col">Candidates</th><th scope="col">Average</th></tr></thead>
+            <tbody>{data.exams.results.map((row) => <tr key={row.id}>
+              <th scope="row">{row.title}</th>
+              <td>{row.resultsReleasedAt ? row.resultsReleasedAt.slice(0, 10) : '—'}</td>
+              <td>{number.format(row.candidates)}</td><td>{percent(row.averagePercent)}</td>
+            </tr>)}</tbody>
+          </table>}
+      </section>
     </>}
     <section className="feature-card feature-form">
       <h2>Trends</h2>

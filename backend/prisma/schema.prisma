@@ -71,6 +71,9 @@ model User {
   practiceSubmissions     PracticeSubmission[]
   practiceExams            PracticeExam[]
   practiceExamCandidates  PracticeExamCandidate[]
+  practiceExamCandidatesAdded PracticeExamCandidate[] @relation("PracticeExamCandidateAddedBy")
+  practiceExamCandidatesReviewed PracticeExamCandidate[] @relation("PracticeExamCandidateReviewedBy")
+  practiceExamMarksUpdated PracticeExamMark[] @relation("PracticeExamMarkUpdatedBy")
   practiceStudyItems      PracticeStudyItem[]
   practiceProfile         PracticeProfile?
   practiceExternalStats   PracticeExternalStats?
@@ -865,6 +868,11 @@ enum PracticeExamEventType {
   DEVTOOLS_SUSPECT
 }
 
+enum PracticeExamDecision {
+  PASS
+  FAIL
+}
+
 model PracticeExam {
   id                 String              @id @default(uuid()) @db.Uuid
   ownerId            String              @map("owner_id") @db.Uuid
@@ -877,6 +885,8 @@ model PracticeExam {
   endedEarlyAt       DateTime?           @map("ended_early_at") @db.Timestamptz(3)
   durationMinutes    Int                 @map("duration_minutes")
   lateJoinMinutes    Int                 @map("late_join_minutes")
+  submitGraceSeconds Int                 @default(5) @map("submit_grace_seconds")
+  resultsReleasedAt  DateTime?           @map("results_released_at") @db.Timestamptz(3)
   status             PracticeExamStatus  @default(DRAFT)
   requireFullscreen  Boolean             @map("require_fullscreen")
   blockPaste         Boolean             @map("block_paste")
@@ -906,6 +916,7 @@ model PracticeExamProblem {
   contentVersion Int                 @map("content_version")
   exam           PracticeExam        @relation(fields: [examId], references: [id], onDelete: Cascade)
   problem        Problem             @relation(fields: [problemId], references: [id], onDelete: Restrict)
+  finalMarks     PracticeExamMark[]
 
   @@id([examId, problemId])
   @@unique([examId, position])
@@ -929,18 +940,43 @@ model PracticeExamCandidate {
   problemsSolved    Int                          @default(0) @map("problems_solved")
   eventCount        Int                          @default(0) @map("event_count")
   focusLosses       Int                          @default(0) @map("focus_losses")
+  lateAddedAt       DateTime?                    @map("late_added_at") @db.Timestamptz(3)
+  addedByUserId     String?                      @map("added_by_user_id") @db.Uuid
+  decision          PracticeExamDecision?
+  comment           String?                      @db.VarChar(2000)
+  reviewedAt        DateTime?                    @map("reviewed_at") @db.Timestamptz(3)
+  reviewedByUserId  String?                      @map("reviewed_by_user_id") @db.Uuid
   ip                String?
   userAgent         String?                      @map("user_agent")
   exam              PracticeExam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
   user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedBy           User?                        @relation("PracticeExamCandidateAddedBy", fields: [addedByUserId], references: [id], onDelete: SetNull)
+  reviewedBy        User?                        @relation("PracticeExamCandidateReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
   events            PracticeExamEvent[]
   drafts            PracticeExamDraft[]
   attempts          PracticeExamAttempt[]
+  finalMarks        PracticeExamMark[]
 
   @@id([examId, userId])
   @@index([userId, status, deadline])
   @@index([status, deadline])
   @@map("practice_exam_candidates")
+}
+
+model PracticeExamMark {
+  examId    String              @map("exam_id") @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  problemId String              @map("problem_id") @db.Uuid
+  marks     Decimal             @db.Decimal(24, 12)
+  updatedBy String?             @map("updated_by") @db.Uuid
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  candidate PracticeExamCandidate @relation(fields: [examId, userId], references: [examId, userId], onDelete: Cascade)
+  problem   PracticeExamProblem @relation(fields: [examId, problemId], references: [examId, problemId], onDelete: Cascade)
+  updatedByUser User?           @relation("PracticeExamMarkUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@id([examId, userId, problemId])
+  @@index([userId])
+  @@map("practice_exam_marks")
 }
 
 model PracticeExamEvent {
@@ -1191,6 +1227,7 @@ model PracticeCompetition {
   joinCode    String?  @unique @map("join_code")
   startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
   endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  submitGraceSeconds Int @default(5) @map("submit_grace_seconds")
   battleDurationMinutes Int? @map("battle_duration_minutes")
   battleMaxTeamSize Int? @map("battle_max_team_size")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

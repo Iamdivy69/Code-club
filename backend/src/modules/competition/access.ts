@@ -10,12 +10,17 @@ export async function requireCompetitionAttempt(
   const [player, item] = await Promise.all([
     db.practiceCompetitionPlayer.findFirst({
       where: { competitionId, userId, competition: institution },
-      select: { team: true, competition: { select: { startsAt: true, endsAt: true, battleDurationMinutes: true } } },
+      select: { team: true, competition: { select: { startsAt: true, endsAt: true, submitGraceSeconds: true, battleDurationMinutes: true } } },
     }),
     db.practiceCompetitionProblem.findUnique({ where: { competitionId_problemId: { competitionId, problemId } }, select: { version: true } }),
   ]);
   if (!player || !item) throw new AppError(404, 'NOT_FOUND', 'Competition problem not found.');
-  if (competitionPhase(player.competition) !== 'Active') {
+  const window = player.competition;
+  const graceOpen = window.startsAt !== null && window.endsAt !== null && Date.now() < +window.endsAt + window.submitGraceSeconds * 1_000;
+  if (competitionPhase(window) !== 'Active' && !graceOpen) {
+    throw new AppError(409, 'COMPETITION_CLOSED', 'This competition is outside its scoring window.');
+  }
+  if (window.startsAt !== null && window.startsAt > new Date()) {
     throw new AppError(409, 'COMPETITION_CLOSED', 'This competition is outside its scoring window.');
   }
   if (player.competition.battleDurationMinutes !== null && player.team === null) {

@@ -142,16 +142,17 @@ export async function saveSubmission(db: PrismaClient, data: Prisma.PracticeSubm
         }
       }
       await recordRoadmapSubmission(tx, record);
-      const scoringOpen = competitionId && accepted ? await tx.practiceCompetition.findFirst({
+      const contest = competitionId && accepted ? await tx.practiceCompetition.findFirst({
         where: {
-          id: competitionId, startsAt: { lte: createdAt }, endsAt: { gt: createdAt },
+          id: competitionId, startsAt: { lte: createdAt },
           players: { some: { userId } },
           OR: [{ battleDurationMinutes: null }, { players: { some: { userId, team: { not: null } } } }],
-        }, select: { id: true },
+        }, select: { id: true, endsAt: true, submitGraceSeconds: true },
       }) : null;
-      if (scoringOpen && competitionId) {
+      const scoringOpen = contest?.endsAt && +createdAt < +contest.endsAt + contest.submitGraceSeconds * 1_000;
+      if (scoringOpen && contest) {
         await tx.practiceCompetitionSolve.createMany({
-          data: [{ competitionId, userId, problemId, submissionId: record.id, points: 100, solvedAt: createdAt }],
+          data: [{ competitionId: contest.id, userId, problemId, submissionId: record.id, points: 100, solvedAt: createdAt }],
           skipDuplicates: true,
         });
       }

@@ -9,8 +9,9 @@ import { executionPolicy } from '../practice/execution-policy.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { runSamples } from '../practice/service.js';
 import { auditExam, canStart, candidateFor, deadlineFor, eventCap, examCode, examIdInput, examLanguage, examLanguageFor, examProblem,
-  examProblemInput, examSource, examTransaction, lobby, problemCard, receipt, receiptSelect, requireWork, scheduled, summary,
-  touchesDeadline, uuid } from './model.js';
+  examProblemInput, examSource, examTransaction, graceMs, lobby, problemCard, receipt, receiptSelect, requireWork, scheduled, summary,
+  syncExamEnrollments, touchesDeadline, uuid } from './model.js';
+import { examProgress } from './progress.js';
 import { studentResult } from './results.js';
 
 const student = requireRole('STUDENT');
@@ -27,6 +28,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
   app.get('/mine', async (request) => {
     const { id } = await authenticate(request);
     await student(db, id);
+    await syncExamEnrollments(db, id);
     const profile = await db.student.findUnique({ where: { userId: id },
       select: { universityId: true, enrollments: { where: { class: { isActive: true, deletedAt: null, practiceCohortArchive: null } }, select: { classId: true } } } });
     const now = new Date();
@@ -36,6 +38,12 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
       include: { exam: true }, orderBy: { exam: { startsAt: 'desc' } }, take: 100,
     }) : [];
     return { serverNow: now.toISOString(), exams: rows.map(({ exam, status }) => ({ ...summary(exam, now), candidateStatus: status })) };
+  });
+
+  app.get('/progress', async (request) => {
+    const { id } = await authenticate(request);
+    await student(db, id);
+    return examProgress(db, id);
   });
 
   app.get('/:examId/lobby', async (request) => {
@@ -56,7 +64,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
       if (candidate.startedAt && candidate.status !== 'DISQUALIFIED') return { exam, candidate };
       if (candidate.status !== 'NOT_STARTED') return missing('Exam');
       const now = new Date();
-      if (!canStart(exam, now)) throw new AppError(409, 'EXAM_START_CLOSED', 'The exam check-in window is closed.');
+      if (!canStart(exam, now, candidate)) throw new AppError(409, 'EXAM_START_CLOSED', 'The exam check-in window is closed.');
       const started = await tx.practiceExamCandidate.update({
         where: { examId_userId: { examId, userId: id } },
         data: { status: 'IN_PROGRESS', joinedAt: candidate.joinedAt ?? now, startedAt: now, deadline: deadlineFor(exam, now, candidate.extensionMinutes),
@@ -126,7 +134,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
       }
       const now = new Date();
       if (!scheduled(exam) || candidate.status !== 'IN_PROGRESS' ||
-        !touchesDeadline(candidate.deadline, receivedAt, now)) missing('Exam problem');
+        !touchesDeadline(candidate.deadline, receivedAt, now, graceMs(exam))) missing('Exam problem');
       await examLanguageFor(tx, policy, exam, problemId, language);
       if (await tx.practiceExamAttempt.findFirst({ where: { examId, userId: id, completedAt: null }, select: { id: true } })) {
         throw new AppError(409, 'EXAM_SUBMISSION_PENDING', 'Wait for your previous submission to finish grading.');

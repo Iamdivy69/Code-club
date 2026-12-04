@@ -8,7 +8,7 @@ import { StudentExam, StudentExamResults } from './StudentExam';
 import './exams.css';
 
 function ExamIndex({ staff }: { staff: boolean }) {
-  const { data, error } = useExamResource<{ exams: (ExamSummary & { candidateStatus?: ExamCandidateStatus })[] }>(staff ? staffRoot : examRoot + '/mine');
+  const { data, error } = useExamResource<{ exams: (ExamSummary & { candidateStatus?: ExamCandidateStatus; canManage?: boolean })[] }>(staff ? staffRoot : examRoot + '/mine');
   return <main className="exam-page">
     <div className="exam-heading"><h1>Exams</h1>{staff && <Link className="button primary" to={staffRoot + '/new'}>New exam</Link>}</div>
     <ExamError message={error} />

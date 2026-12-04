@@ -17,6 +17,7 @@ import { bankDraftOwner, bankInstitution, lockProblemPins, publishedPracticeFor 
 
 export const minute = 60_000;
 export const submissionGraceMs = 5_000;
+export const maxSubmitGraceSeconds = 300;
 export const eventCap = 200;
 export const examTransaction = { maxWait: 15_000, timeout: 10_000 };
 const distinct = (values: string[]) => new Set(values).size === values.length;
@@ -38,6 +39,7 @@ export const examInput = z.strictObject({
   endsAt: timestamp,
   durationMinutes: z.number().int().min(1).max(720),
   lateJoinMinutes: z.number().int().min(0).max(720),
+  submitGraceSeconds: z.number().int().min(0).max(maxSubmitGraceSeconds).default(5),
   requireFullscreen: z.boolean().default(false),
   blockPaste: z.boolean().default(false),
   maxFocusLosses: z.number().int().min(0).max(eventCap).default(3),
@@ -56,13 +58,17 @@ export function examTab(row: Prisma.PracticeExamProblemGetPayload<{ select: type
 }
 
 export function summary(exam: PracticeExam, now: Date): ExamSummary {
-  const { id, title, instructions, startsAt, endsAt, endedEarlyAt, durationMinutes, lateJoinMinutes, status,
+  const { id, title, instructions, startsAt, endsAt, endedEarlyAt, durationMinutes, lateJoinMinutes, submitGraceSeconds, status,
     requireFullscreen, blockPaste, maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages } = exam;
   return {
     id, title, instructions, startsAt: startsAt.toISOString(), endsAt: (endedEarlyAt ?? endsAt).toISOString(),
-    durationMinutes, lateJoinMinutes, status: status === 'SCHEDULED' && startsAt <= now ? 'LIVE' : status,
+    durationMinutes, lateJoinMinutes, submitGraceSeconds, status: status === 'SCHEDULED' && startsAt <= now ? 'LIVE' : status,
     requireFullscreen, blockPaste, maxFocusLosses, autoDisqualify, autoSubmitDrafts, allowedLanguages: allowedLanguages.map((value) => languageKey.parse(value)),
   };
+}
+
+export function graceMs(exam: Pick<PracticeExam, 'submitGraceSeconds'>) {
+  return exam.submitGraceSeconds * 1_000;
 }
 
 export function deadlineFor(exam: PracticeExam, startedAt: Date, extension: number) {
@@ -70,9 +76,9 @@ export function deadlineFor(exam: PracticeExam, startedAt: Date, extension: numb
     exam.endedEarlyAt ? +exam.endedEarlyAt : Infinity));
 }
 
-export function canStart(exam: PracticeExam, now: Date) {
+export function canStart(exam: PracticeExam, now: Date, candidate?: PracticeExamCandidate) {
   return scheduled(exam) && !exam.endedEarlyAt && now >= exam.startsAt && now < exam.endsAt &&
-    +now <= +exam.startsAt + exam.lateJoinMinutes * minute;
+    (Boolean(candidate?.lateAddedAt) || +now <= +exam.startsAt + exam.lateJoinMinutes * minute);
 }
 
 export function scheduled(exam: PracticeExam) {
@@ -88,8 +94,8 @@ export function requireWork(exam: PracticeExam, candidate: PracticeExamCandidate
   if (!canWork(exam, candidate, now)) missing('Exam problem');
 }
 
-export function touchesDeadline(deadline: Date | null, receivedAt: Date, now: Date) {
-  return deadline !== null && receivedAt < deadline && +now < +deadline + submissionGraceMs;
+export function touchesDeadline(deadline: Date | null, receivedAt: Date, now: Date, grace = submissionGraceMs) {
+  return deadline !== null && receivedAt < deadline && +now < +deadline + grace;
 }
 
 export async function lockExam(db: Prisma.TransactionClient, examId: string, exclusive = false) {
@@ -104,12 +110,51 @@ export async function lockCandidate(db: Prisma.TransactionClient, examId: string
     WHERE exam_id = ${examId}::uuid AND user_id = ${userId}::uuid FOR UPDATE`;
 }
 
-const eligibleStudent = { ...enabledAccount, role: 'STUDENT', mustResetPassword: false, mfaEnabled: false,
+export const eligibleStudent = { ...enabledAccount, role: 'STUDENT', mustResetPassword: false, mfaEnabled: false,
   practiceAccountRestriction: { is: null } } satisfies Prisma.UserWhereInput;
 const examMembership = (exam: PracticeExam) => ({
   universityId: exam.universityId,
   enrollments: { some: { classId: { in: exam.classIds }, class: { ...openPracticeClass, universityId: exam.universityId } } },
 } satisfies Prisma.StudentWhereInput);
+
+export async function autoEnrollCandidate(db: Prisma.TransactionClient, exam: PracticeExam, userId: string, now = new Date()) {
+  if (!scheduled(exam) || exam.endedEarlyAt || now >= exam.endsAt || +now > +exam.startsAt + exam.lateJoinMinutes * minute) return;
+  const rows = await db.classStudent.findMany({
+    where: { studentId: userId, classId: { in: exam.classIds },
+      student: { universityId: exam.universityId, user: eligibleStudent },
+      class: { ...openPracticeClass, universityId: exam.universityId } },
+    select: { class: { select: { name: true } } },
+  });
+  if (!rows.length) return;
+  await db.practiceExamCandidate.createMany({
+    data: [{ examId: exam.id, userId, classNames: [...new Set(rows.map((row) => row.class.name))].sort() }],
+    skipDuplicates: true,
+  });
+}
+
+/** Catches students added to a selected class after scheduling, until each exam's late-join cut-off. */
+export async function syncExamEnrollments(db: Prisma.TransactionClient, userId: string, now = new Date()) {
+  const memberships = await db.classStudent.findMany({
+    where: { studentId: userId, class: { ...openPracticeClass, university: { isActive: true } } },
+    select: { classId: true, class: { select: { id: true, name: true, universityId: true } } },
+  });
+  if (!memberships.length) return;
+  const classIds = memberships.map(({ classId }) => classId);
+  const exams = await db.practiceExam.findMany({
+    where: { status: { in: ['SCHEDULED', 'LIVE'] }, endedEarlyAt: null, endsAt: { gt: now },
+      university: { isActive: true }, classIds: { hasSome: classIds } },
+    select: { id: true, startsAt: true, lateJoinMinutes: true, classIds: true, universityId: true },
+  });
+  for (const exam of exams) {
+    if (+now > +exam.startsAt + exam.lateJoinMinutes * minute) continue;
+    const names = memberships.filter(({ class: row }) => exam.classIds.includes(row.id) &&
+      row.universityId === exam.universityId).map(({ class: row }) => row.name);
+    if (!names.length) continue;
+    await db.practiceExamCandidate.createMany({
+      data: [{ examId: exam.id, userId, classNames: [...new Set(names)].sort() }], skipDuplicates: true,
+    });
+  }
+}
 
 export async function candidateFor(db: Prisma.TransactionClient, examId: string, userId: string, lock = false) {
   if (lock) {
@@ -120,9 +165,13 @@ export async function candidateFor(db: Prisma.TransactionClient, examId: string,
     where: { id: examId, status: { not: 'DRAFT' }, university: { isActive: true } },
   });
   if (!exam) return missing('Exam');
-  const candidate = await db.practiceExamCandidate.findFirst({
-    where: { examId, userId, user: { ...eligibleStudent, student: examMembership(exam) } },
-  });
+  const where = { examId, userId, user: { ...eligibleStudent, student: examMembership(exam) } };
+  let candidate = await db.practiceExamCandidate.findFirst({ where });
+  if (!candidate) {
+    await autoEnrollCandidate(db, exam, userId);
+    if (lock) await lockCandidate(db, examId, userId);
+    candidate = await db.practiceExamCandidate.findFirst({ where });
+  }
   if (!candidate) return missing('Exam');
   return { exam, candidate };
 }
@@ -137,7 +186,7 @@ export async function lobby(db: Prisma.TransactionClient, exam: PracticeExam, ca
   ]) : [[], null];
   return {
     exam: summary(exam, now), serverNow: now.toISOString(), status: candidate.status,
-    canStart: candidate.status === 'NOT_STARTED' && canStart(exam, now), canWork: working,
+    canStart: candidate.status === 'NOT_STARTED' && canStart(exam, now, candidate), canWork: working,
     deadline: candidate.deadline?.toISOString() ?? null,
     submittedAt: candidate.submittedAt?.toISOString() ?? null,
     focusLosses: candidate.focusLosses, flagged: candidate.focusLosses > exam.maxFocusLosses,
@@ -155,17 +204,36 @@ const classScope = (staff: Staff, userId: string, universityId: string) => ({
   ...openPracticeClass, universityId, ...(staff.role === 'TEACHER' && { primaryTeacherId: userId }),
 } satisfies Prisma.ClassWhereInput);
 
-export async function staffExam(db: Prisma.TransactionClient, examId: string, userId: string) {
+/**
+ * Admins and SUPER_ADMINs run every exam in their scope. A teacher runs exams they own and exams an
+ * admin created for a class they lead; for the latter only their own classes' candidates are visible.
+ * Editing the content and schedule stays with the owner (or an admin).
+ */
+export async function staffExam(db: Prisma.TransactionClient, examId: string, userId: string, options: { manage?: boolean } = {}) {
   const staff = await requireTeacherOrAdminActor(db, userId);
   const exam = await db.practiceExam.findFirst({
-    where: { id: examId, university: { isActive: true }, ...(staff.universityId !== '*' && { universityId: staff.universityId }),
-      ...(staff.role === 'TEACHER' && { ownerId: userId }) },
+    where: { id: examId, university: { isActive: true }, ...(staff.universityId !== '*' && { universityId: staff.universityId }) },
   });
   if (!exam) return missing('Exam');
-  if (staff.role === 'TEACHER' && await db.class.count({
-    where: { id: { in: exam.classIds }, universityId: exam.universityId, primaryTeacherId: userId },
-  }) !== exam.classIds.length) return missing('Exam');
-  return { exam, staff };
+  if (staff.role !== 'TEACHER') return { exam, staff, ownedClassIds: null as string[] | null, canManage: true };
+  const owned = await db.class.findMany({
+    where: { id: { in: exam.classIds }, universityId: exam.universityId, primaryTeacherId: userId }, select: { id: true },
+  });
+  const owner = exam.ownerId === userId;
+  if (!owner && (!owned.length || exam.status === 'DRAFT')) return missing('Exam');
+  const canManage = owner;
+  if (options.manage && !canManage) return missing('Exam');
+  return { exam, staff, ownedClassIds: owner ? null : owned.map(({ id }) => id), canManage };
+}
+
+export async function candidateInScope(db: Prisma.TransactionClient, examId: string, userId: string, ownedClassIds: string[] | null) {
+  if (!ownedClassIds) {
+    return Boolean(await db.practiceExamCandidate.findUnique({ where: { examId_userId: { examId, userId } }, select: { userId: true } }));
+  }
+  return Boolean(await db.practiceExamCandidate.findFirst({
+    where: { examId, userId, user: { student: { enrollments: { some: { classId: { in: ownedClassIds } } } } } },
+    select: { userId: true },
+  }));
 }
 
 const pickerSelect = {
@@ -227,7 +295,7 @@ export async function examPins(db: Prisma.TransactionClient, policy: ExecutionPo
 export async function saveDraft(db: Prisma.TransactionClient, policy: ExecutionPolicy, userId: string, input: z.infer<typeof examInput>, examId?: string) {
   const staff = await requireTeacherOrAdminActor(db, userId);
   if (examId) await lockExam(db, examId, true);
-  const previous = examId ? (await staffExam(db, examId, userId)).exam : undefined;
+  const previous = examId ? (await staffExam(db, examId, userId, { manage: true })).exam : undefined;
   if (previous && previous.status !== 'DRAFT') throw new AppError(409, 'EXAM_ALREADY_SCHEDULED', 'Only exam drafts can be edited.');
   const { classIds, problems, universityId: requested, ...settings } = input;
   const universityId = selectedUniversity(staff, requested ?? previous?.universityId);
@@ -243,7 +311,7 @@ export async function saveDraft(db: Prisma.TransactionClient, policy: ExecutionP
 
 export async function scheduleExam(db: Prisma.TransactionClient, policy: ExecutionPolicy, userId: string, examId: string) {
   await lockExam(db, examId, true);
-  const { exam, staff } = await staffExam(db, examId, userId);
+  const { exam, staff } = await staffExam(db, examId, userId, { manage: true });
   if (exam.status !== 'DRAFT') throw new AppError(409, 'EXAM_ALREADY_SCHEDULED', 'This exam is already scheduled.');
   const now = new Date();
   if (exam.endsAt <= now || +exam.startsAt + exam.lateJoinMinutes * minute < +now) {
