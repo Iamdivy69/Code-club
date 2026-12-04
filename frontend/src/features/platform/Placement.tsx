@@ -8,7 +8,7 @@ import { OfficerReviews, OfficerVerification } from './OfficerVerification';
 import { InstitutionOnboarding, InstitutionReviews } from './InstitutionOnboarding';
 import { ArrowRight, BookOpen, BriefcaseBusiness, GraduationCap, ShieldCheck } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { CohortImportResult, CohortImportStatus, ProblemSummary } from '../../../../shared/src/types/practice';
+import type { CohortImportResult, CohortImportStatus } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { slugUrl, useResource } from './resource';
 
@@ -21,13 +21,20 @@ type Assessment = { id: string; title: string; author: boolean; status: string; 
 const moment = (date: string) => new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 function ProblemPicker() {
-  const catalogue = useResource<{ problems: ProblemSummary[] }>('/practice/problems');
-  return <fieldset className="problem-picker"><legend>Problems</legend>
-    {catalogue.error && <p role="alert">{catalogue.error}</p>}
-    {catalogue.data?.problems.map((item) => <label className="check-label" key={item.slug}>
-      <input type="checkbox" name="problem" value={item.slug} />{item.title}
-    </label>)}
-  </fieldset>;
+  const catalogue = useResource<{ problems: Task[] }>(base + '/problem-options');
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matches = (item: Task) => item.title.toLowerCase().includes(query) || item.slug.includes(query);
+  return <>
+    <label>Search problems<input type="search" placeholder="Search by title or slug" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    <fieldset className="problem-picker"><legend>Problems</legend>
+      {catalogue.error && <p role="alert">{catalogue.error}</p>}
+      {catalogue.data && !catalogue.data.problems.some(matches) && <p className="muted">No matching problems.</p>}
+      {catalogue.data?.problems.map((item) => <div hidden={!matches(item)} key={item.slug}>
+        <label className="check-label"><input type="checkbox" name="problem" value={item.slug} />{item.title}</label>
+      </div>)}
+    </fieldset>
+  </>;
 }
 
 function StudentWork() {

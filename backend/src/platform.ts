@@ -45,8 +45,8 @@ export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecre
   await app.register(mockInterviewRoutes, { prefix: '/interviews', db, authenticate, billingEnabled });
   await app.register(studyRoutes, { prefix: '/study', db, authenticate, proofSecret, billingEnabled });
   await app.register(billingRoutes, { prefix: '/billing', db, authenticate, billingEnabled });
-  await app.register(competitionRoutes, { prefix: '/competitions', db, authenticate });
-  await app.register(placementRoutes, { prefix: '/placement', db, authenticate });
+  await app.register(competitionRoutes, { prefix: '/competitions', db, authenticate, executionPolicy });
+  await app.register(placementRoutes, { prefix: '/placement', db, authenticate, executionPolicy });
   await app.register(notificationRoutes, { db, authenticate });
   await app.register(communityRoutes, { prefix: '/community', db, authenticate, billingEnabled });
   await app.register(authoringRoutes, { prefix: '/admin/problems', db, authenticate });

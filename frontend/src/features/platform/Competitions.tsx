@@ -32,6 +32,7 @@ function localInput(value: number) {
 function CreateEvent({ cancelled }: { cancelled(): void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [kind, setKind] = useState<'CONTEST' | 'BATTLE'>('CONTEST');
+  const [search, setSearch] = useState('');
   const catalogue = useResource<{ problems: Array<{ slug: string; title: string; contestOnly: boolean; mine?: boolean }> }>('/practice/competitions/problem-options?kind=' + kind);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -40,6 +41,10 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
   const battle = kind === 'BATTLE';
   const student = user?.role === 'STUDENT';
   const problemLimit = battle ? student ? 8 : 250 : 10;
+  const query = search.trim().toLowerCase();
+  const problems = catalogue.data?.problems.filter((item) =>
+    (!battle || !item.contestOnly) && (selected.includes(item.slug) || item.title.toLowerCase().includes(query) || item.slug.includes(query)),
+  );
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -75,9 +80,11 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
       </Fragment>}
     </div>
     {battle && <p className="muted">Players join by invite code. The timer starts when the host starts the battle.</p>}
+    <label>Search problems<input type="search" placeholder="Search by title or slug" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
     <fieldset className="problem-picker"><legend>Problems ({selected.length}/{problemLimit})</legend>
       {catalogue.error && <p role="alert" className="error">{catalogue.error}</p>}
-      {catalogue.data?.problems.filter((item) => !battle || !item.contestOnly).map((item) => <label className="check-label" key={item.slug}><input type="checkbox"
+      {problems?.length === 0 && <p className="muted">No matching problems.</p>}
+      {problems?.map((item) => <label className="check-label" key={item.slug}><input type="checkbox"
         checked={selected.includes(item.slug)} disabled={!selected.includes(item.slug) && selected.length >= problemLimit} onChange={(event) => setSelected((slugs) => event.target.checked ? [...slugs, item.slug] : slugs.filter((slug) => slug !== item.slug))} />{item.title}{item.contestOnly && <span className="muted">{item.mine ? '(Mine)' : '(Contest only)'}</span>}</label>)}
     </fieldset>
     {notice && <p className="error" role="alert">{notice}</p>}

@@ -2,7 +2,7 @@ import { lockPracticeProgress } from '../admin/progress-reset.js';
 import { Prisma, type PrismaClient, type PracticeSubmission } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { isUniqueViolation } from '../../unique-violation.js';
-import type { Submission } from './contracts.js';
+import type { Submission, SubmissionResult } from './contracts.js';
 import { verdictLabel } from './evaluation.js';
 import { languageKey } from './languages.js';
 import { importedDisplay } from './problem-spec.js';
@@ -168,4 +168,34 @@ export function toSubmission(record: PracticeSubmission): Submission {
     diagnostic: record.diagnostic,
     reflectionRating: record.reflectionRating,
   };
+}
+
+export async function toSubmissionResult(db: PrismaClient, record: PracticeSubmission): Promise<SubmissionResult> {
+  const submission = toSubmission(record);
+  if (record.verdict !== 'ACCEPTED') return { ...submission, percentiles: null };
+  const { problemId, problemVersion, language, userId, runtimeMs, memoryKb } = record;
+  const empty = { runtime: null, memory: null };
+  if (runtimeMs === null && memoryKb === null) return { ...submission, percentiles: empty };
+
+  // Compare both metrics with the same peer row. Prefer the fastest run and break ties by recency.
+  const [percentiles] = await db.$queryRaw<NonNullable<SubmissionResult['percentiles']>[]>`
+    SELECT
+      CASE WHEN COUNT(runtime_ms) >= 5 THEN
+        ROUND(100.0 * COUNT(*) FILTER (WHERE runtime_ms > ${runtimeMs}::int) / COUNT(runtime_ms), 2)::double precision
+      END AS runtime,
+      CASE WHEN COUNT(memory_kb) >= 5 THEN
+        ROUND(100.0 * COUNT(*) FILTER (WHERE memory_kb > ${memoryKb}::int) / COUNT(memory_kb), 2)::double precision
+      END AS memory
+    FROM (
+      SELECT DISTINCT ON (user_id) runtime_ms, memory_kb
+      FROM practice_submissions
+      WHERE problem_id = ${problemId}::uuid AND problem_version = ${problemVersion}
+        AND language = ${language} AND verdict = 'ACCEPTED' AND user_id <> ${userId}::uuid
+      ORDER BY user_id, runtime_ms ASC NULLS LAST, created_at DESC, id DESC
+    ) AS peers
+  `;
+  return { ...submission, percentiles: {
+    runtime: runtimeMs === null ? null : percentiles?.runtime ?? null,
+    memory: memoryKb === null ? null : percentiles?.memory ?? null,
+  } };
 }

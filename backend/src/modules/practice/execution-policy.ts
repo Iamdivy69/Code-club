@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { languageKey } from './languages.js';
@@ -44,6 +45,16 @@ export function executionPolicy(released: ReleasedCatalogue = new Map()) {
     return item && item.contentDigest === catalogue.contentDigest ? item : undefined;
   };
   return {
+    releasedOrOriginal(): Prisma.PracticeProblemContractWhereInput {
+      const entries = [...released].filter(([, item]) => item.languages.size > 0)
+        .map(([sourceSlug, { contentDigest }]) => ({ sourceSlug, contentDigest }));
+      return {
+        OR: [
+          { catalogue: { is: null } },
+          { catalogue: { is: { OR: entries } } },
+        ],
+      };
+    },
     /** true when this imported problem cannot run at all */
     pending: (catalogue: CatalogueRef) => Boolean(catalogue) && !entry(catalogue),
     /** languages allowed for an imported problem; undefined means "not imported, all languages" */

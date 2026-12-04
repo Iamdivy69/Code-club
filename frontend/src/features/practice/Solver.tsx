@@ -3,11 +3,11 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, Check, Code2, FileText, FlaskConical, History, Play, RotateCcw, Send, Terminal } from 'lucide-react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import Editor from '@monaco-editor/react';
-import type { PracticeCase, PracticeLanguage, PracticeReflectionRating, ProblemDetail, RunResult, Submission, SubmissionDetail, SubmitResult } from '../../../../shared/src/types/practice';
+import type { PracticeCase, PracticeLanguage, PracticeReflectionRating, ProblemDetail, RunResult, Submission, SubmissionDetail, SubmissionResult, SubmitResult } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { useTheme } from '../../app/theme';
-import { DifficultyBadge } from './Catalogue';
+import { DifficultyBadge, practiceLanguageLabels } from './Catalogue';
 import { SolverHints } from './SolverHints';
 import { SubmissionReflection } from './SubmissionReflection';
 import './monaco';
@@ -56,14 +56,33 @@ function Statement({ problem }: { problem: ProblemDetail }) {
   </div>;
 }
 
-function Result({ run, submission, error, busy }: { run: RunResult | null; submission: Submission | null; error: string; busy: string | null }) {
+function SubmissionMetrics({ submission }: { submission: SubmissionResult }) {
+  const { runtimeMs, memoryKb, percentiles } = submission;
+  if (submission.verdict !== 'Accepted') return <p className="muted submission-metrics">
+    {runtimeMs !== null && <span>{runtimeMs} ms</span>}
+    {memoryKb !== null && <span>{memoryKb.toLocaleString()} KB</span>}
+  </p>;
+  const runtime = percentiles?.runtime ?? null;
+  const memory = percentiles?.memory ?? null;
+  return <div className="muted">
+    {runtimeMs !== null && <p className="submission-metrics">
+      <span>Runtime {runtimeMs.toLocaleString()} ms{runtime !== null && ` · beats ${runtime}% of ${practiceLanguageLabels[submission.language]} submissions`}</span>
+    </p>}
+    {memoryKb !== null && <p className="submission-metrics">
+      <span>Memory {(memoryKb / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB{memory !== null && ` · beats ${memory}%`}</span>
+    </p>}
+    {runtime === null && memory === null && <p>Not enough submissions to compare yet</p>}
+  </div>;
+}
+
+function Result({ run, submission, error, busy }: { run: RunResult | null; submission: SubmissionResult | null; error: string; busy: string | null }) {
   if (busy) return <p className="muted" role="status">{busy === 'submit' ? 'Grading submission…' : 'Running tests…'}</p>;
   if (error) return <p className="error" role="alert">{error}</p>;
   if (submission) return <div role="status">
     <strong className={submission.verdict === 'Accepted' ? 'accepted' : 'error'}>{submission.verdict}</strong>
     <p>{submission.passed} / {submission.total} tests passed.</p>
     {submission.diagnostic && <pre>{submission.diagnostic}</pre>}
-    <p className="muted submission-metrics">{submission.runtimeMs !== null && <span>{submission.runtimeMs} ms</span>}{submission.memoryKb !== null && <span>{submission.memoryKb.toLocaleString()} KB</span>}</p>
+    <SubmissionMetrics submission={submission} />
   </div>;
   if (!run) return <p className="muted">Run your code to see example results here.</p>;
   if (run.compileFailed) return <><strong className="error">Compilation Error</strong><pre>{run.error}</pre></>;
@@ -102,7 +121,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
   const [testExpected, setTestExpected] = useState(initial.cases[0]?.expected ?? 'null');
   const [testError, setTestError] = useState('');
   const [run, setRun] = useState<RunResult | null>(null);
-  const [submission, setSubmission] = useState<Submission | null>(null);
+  const [submission, setSubmission] = useState<SubmissionResult | null>(null);
   const [history, setHistory] = useState<Submission[]>([]);
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
   const [historyError, setHistoryError] = useState('');
@@ -247,6 +266,7 @@ function Workspace({ initial }: { initial: ProblemDetail }) {
           {history.map((item) => <li key={item.id}>
             <button onClick={() => void showSource(item.id)} aria-expanded={detail?.id === item.id}><span className={item.verdict === 'Accepted' ? 'accepted' : 'error'}>{item.verdict}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time><span>{item.passed}/{item.total}</span></button>
             {detail?.id === item.id && <>
+              <SubmissionMetrics submission={detail} />
               <pre>{detail.code}</pre>
               {detail.verdict === 'Accepted' && <SubmissionReflection key={detail.id} submission={detail} onSaved={refreshRating} />}
             </>}

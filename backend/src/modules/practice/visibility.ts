@@ -1,4 +1,5 @@
 import type { Prisma, UserRole } from '@prisma/client';
+import type { ExecutionPolicy } from './execution-policy.js';
 
 export const legacyVisibleProblem = {
   NOT: { practiceContract: { is: { contestOnly: true } } },
@@ -48,6 +49,10 @@ export function contestSolverProblem(userId: string, now = new Date()): Prisma.P
 }
 
 // Reading publication must not place unverified imports in graded events or assignments.
+export function gradedPracticeContract(policy: ExecutionPolicy) {
+  return { hiddenSetEnabled: true, ...policy.releasedOrOriginal() } satisfies Prisma.PracticeProblemContractWhereInput;
+}
+
 export const executablePractice = {
   ...publishedPractice,
   practiceContract: { ...publishedPractice.practiceContract, catalogue: { is: null } },

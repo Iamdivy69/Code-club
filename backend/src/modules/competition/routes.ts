@@ -3,7 +3,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { isUniqueViolation } from '../../unique-violation.js';
-import { organizerContestProblem, publishedPractice } from '../practice/visibility.js';
+import { executionPolicy } from '../practice/execution-policy.js';
+import { gradedPracticeContract, organizerContestProblem, publishedPractice } from '../practice/visibility.js';
 import { versionTransaction } from '../practice/version-transaction.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { registerBattleLobby } from './battle-lobby.js';
@@ -33,6 +34,7 @@ const fields = {
 
 export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, options) => {
   const { db, authenticate } = options;
+  const judgeable = gradedPracticeContract(options.executionPolicy ?? executionPolicy());
   registerBattleLobby(app, options);
 
   app.get('/problem-options', async (request) => {
@@ -41,7 +43,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
     const host = kind === 'CONTEST' && await db.user.findFirst({ where: { id, ...organizer }, select: { role: true } });
     const problems = await db.problem.findMany({
       where: {
-        practiceContract: { hiddenSetEnabled: true, catalogue: { is: null } },
+        practiceContract: judgeable,
         OR: host ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
       },
       select: { slug: true, title: true, createdByUserId: true, practiceContract: { select: { contestOnly: true, teacherPrivate: true } } },
@@ -95,7 +97,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       }
       const problems = await tx.problem.findMany({
         where: {
-          slug: { in: data.problemSlugs }, practiceContract: { hiddenSetEnabled: true, catalogue: { is: null } },
+          slug: { in: data.problemSlugs }, practiceContract: judgeable,
           OR: data.kind === 'CONTEST' && isOrganizer ? [publishedPractice, organizerContestProblem(id, host.role)] : [publishedPractice],
         },
         select: { id: true, slug: true, practiceContract: { select: { contentVersion: true } } },

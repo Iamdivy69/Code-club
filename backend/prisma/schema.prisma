@@ -799,6 +799,7 @@ model PracticeSubmission {
   @@index([userId, problemId, createdAt, id])
   @@index([userId, createdAt, id], map: "practice_submissions_user_activity_idx")
   @@index([problemId, verdict])
+  @@index([problemId, problemVersion, language, verdict, userId, runtimeMs, createdAt(sort: Desc), id(sort: Desc)], map: "practice_submissions_percentile_idx")
   @@index([createdAt])
   @@map("practice_submissions")
 }
