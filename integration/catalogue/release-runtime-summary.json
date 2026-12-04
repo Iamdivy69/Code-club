@@ -2,9 +2,9 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-04T03:23:05.494Z",
+  "generatedAt": "2026-12-04T03:28:19.443Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
-  "passed": false,
+  "passed": true,
   "checkedPairs": 1488,
   "entries": [
     {
@@ -7205,7 +7205,7 @@
     },
     {
       "slug": "n-queens",
-      "status": "failed",
+      "status": "passed",
       "contentDigest": "c3948ae536e84b3b86dc7e9e38f307a3919cbf2d4546a18611a70f051f66a7b6",
       "languages": [
         {
@@ -7224,8 +7224,9 @@
         },
         {
           "language": "python",
-          "status": "wrong-fixture-invalid",
+          "status": "passed",
           "acceptedCases": 5,
+          "rejectedCases": 3,
           "totalCases": 5
         },
         {
@@ -7237,8 +7238,9 @@
         },
         {
           "language": "cpp",
-          "status": "wrong-fixture-invalid",
+          "status": "passed",
           "acceptedCases": 5,
+          "rejectedCases": 3,
           "totalCases": 5
         }
       ]
@@ -12172,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-04T03:23:05.494Z",
+  "updatedAt": "2026-12-04T03:28:19.443Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13894,6 +13896,13 @@
         "pacific-atlantic-water-flow",
         "palindrome-linked-list",
         "palindromic-substrings"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-04T03:28:19.443Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "n-queens"
       ]
     }
   ]
