@@ -15,7 +15,7 @@ export const contestProblem = {
 } satisfies Prisma.ProblemWhereInput;
 
 export function organizerContestProblem(userId: string, role: UserRole): Prisma.ProblemWhereInput {
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return contestProblem;
+  if (role === 'SUPER_ADMIN') return contestProblem;
   return {
     ...contestProblem,
     OR: [

@@ -213,7 +213,16 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     });
     routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } }, preHandler: limitAuthIp }, async (request, reply) => {
       const input = loginInput.parse(request.body);
-      const { user, accessToken, refreshToken } = await auth.login(input.email, input.password, request);
+      reply.header('Cache-Control', 'no-store');
+      const result = await auth.login(input.email, input.password, request);
+      if ('mustResetPassword' in result) return reply.clearCookie(cookieName, cookieOptions).send(result);
+      setSessionCookie(reply, result.refreshToken);
+      return { user: result.user, accessToken: result.accessToken };
+    });
+    routes.post('/api/auth/first-login-reset', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { token, newPassword } = resetPasswordInput.parse(request.body);
+      const { user, accessToken, refreshToken } = await auth.completeFirstLogin(token, newPassword, request);
       setSessionCookie(reply, refreshToken);
       return { user, accessToken };
     });

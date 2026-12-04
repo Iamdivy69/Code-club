@@ -5,13 +5,14 @@ import { z } from 'zod';
 import { AppError } from '../errors.js';
 import type { MailDelivery } from '../modules/notifications/smtp.js';
 import { enabledAccount, lockAccount, newPassword } from './account-state.js';
+import { firstLoginTokenPrefix, passwordUnchanged } from './first-login.js';
 
 const lifetime = { verification: 24 * 3_600_000, reset: 60 * 60_000 };
 const resendMs = 60_000;
 const sha = (token: string) => createHash('sha256').update(token).digest('hex');
 type Kind = keyof typeof lifetime;
 type Database = PrismaClient | Prisma.TransactionClient;
-type TokenFilter = { userId?: string; token?: string; createdAt?: { gt: Date }; expiresAt?: { gt: Date } };
+type TokenFilter = { userId?: string; token?: string | { not: { startsWith: string } }; createdAt?: { gt: Date }; expiresAt?: { gt: Date } };
 type AccountTokenStore = {
   findFirst(args: { where: TokenFilter; select: { id: true } }): PromiseLike<{ id: string } | null>;
   findUnique(args: { where: { token: string }; select: { userId: true; expiresAt: true } }): PromiseLike<{ userId: string; expiresAt: Date } | null>;
@@ -45,11 +46,14 @@ export function accountRecovery(db: PrismaClient, delivery?: MailDelivery) {
       if (!user) return null;
       const table = tokens(tx, kind);
       const now = new Date();
+      const existingLinks = {
+        userId: identifier.id, ...(kind === 'reset' && { token: { not: { startsWith: firstLoginTokenPrefix } } }),
+      };
       const pending = await table.findFirst({ where: {
-        userId: identifier.id, createdAt: { gt: new Date(+now - resendMs) }, expiresAt: { gt: now },
+        ...existingLinks, createdAt: { gt: new Date(+now - resendMs) }, expiresAt: { gt: now },
       }, select: { id: true } });
       if (pending) return null;
-      await table.deleteMany({ where: { userId: identifier.id } });
+      await table.deleteMany({ where: existingLinks });
       await table.create({ data: { userId: identifier.id, token: digest, expiresAt: new Date(+now + lifetime[kind]) } });
       return user.email;
     });
@@ -75,8 +79,11 @@ export function accountRecovery(db: PrismaClient, delivery?: MailDelivery) {
     const passwordHash = password === undefined ? undefined : await bcrypt.hash(password, 12);
     await db.$transaction(async (tx) => {
       await lockAccount(tx, record.userId);
-      const user = await tx.user.findFirst({ where: { id: record.userId, ...enabledAccount }, select: { id: true } });
+      const user = await tx.user.findFirst({ where: { id: record.userId, ...enabledAccount }, select: { id: true, mustResetPassword: true, passwordHash: true } });
       if (!user) throw invalid();
+      if (password !== undefined && user.mustResetPassword && await bcrypt.compare(password, user.passwordHash)) {
+        throw passwordUnchanged();
+      }
       const table = tokens(tx, kind);
       const now = new Date();
       const claimed = await table.deleteMany({ where: { token: digest, userId: user.id, expiresAt: { gt: now } } });

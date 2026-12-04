@@ -3,7 +3,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import type { PracticeOptions } from '../practice/routes.js';
-import { requirePracticeAdmin } from './access.js';
+import { requireAdmin } from '../../auth/rbac.js';
+import { lockAdminScope, lockScopedAccount, missing, userScope } from './scope.js';
 import { recordPracticeAudit } from './audit.js';
 
 const targetId = z.object({ id: z.uuid() });
@@ -19,22 +20,26 @@ const changeAccess = z.object({ access: z.enum(['active', 'suspended']), reason:
 const accountSelect = {
   id: true, name: true, email: true, role: true, isActive: true, approvalStatus: true, createdAt: true,
   practiceAccountRestriction: { select: { suspendedAt: true } },
+  student: { select: { universityId: true } }, teacher: { select: { universityId: true } },
 } satisfies Prisma.UserSelect;
 
 function presentAccount(row: Prisma.UserGetPayload<{ select: typeof accountSelect }>) {
-  const { practiceAccountRestriction, ...account } = row;
+  const { practiceAccountRestriction, student: _student, teacher: _teacher, ...account } = row;
   return { ...account, suspendedAt: practiceAccountRestriction?.suspendedAt ?? null };
 }
 
 export const practiceAccountRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>> = async (app, { db, authenticate }) => {
   app.get('/accounts', async (request, reply) => {
     const { id } = await authenticate(request);
-    await requirePracticeAdmin(db, id);
+    const scope = await requireAdmin(db, id);
     const filters = search.parse(request.query);
-    const anchor = filters.before && await db.user.findUnique({
-      where: { id: filters.before }, select: { id: true, createdAt: true },
+    const anchor = filters.before && await db.user.findFirst({
+      where: { id: filters.before, ...userScope(scope) }, select: { id: true, createdAt: true },
     });
-    if (filters.before && !anchor) throw new AppError(400, 'INVALID_ACCOUNT_CURSOR', 'Start a new account search.');
+    if (filters.before && !anchor) {
+      if (scope.universityId !== '*') missing('Account');
+      throw new AppError(400, 'INVALID_ACCOUNT_CURSOR', 'Start a new account search.');
+    }
     const comparisons: Prisma.UserWhereInput[] = [];
     if (filters.q) comparisons.push({ OR: [
       { name: { contains: filters.q, mode: 'insensitive' } }, { email: { contains: filters.q, mode: 'insensitive' } },
@@ -44,7 +49,7 @@ export const practiceAccountRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'ex
     ] });
 
     const rows = await db.user.findMany({
-      where: { deletedAt: null, role: filters.role, AND: comparisons, ...(filters.access && {
+      where: { role: filters.role, AND: [userScope(scope), ...comparisons], ...(filters.access && {
         practiceAccountRestriction: filters.access === 'active' ? { is: null } : { isNot: null },
       }) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: filters.limit + 1, select: accountSelect,
@@ -56,13 +61,12 @@ export const practiceAccountRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'ex
 
   app.patch('/accounts/:id/access', async (request, reply) => {
     const { id: actorId } = await authenticate(request);
-    await requirePracticeAdmin(db, actorId);
     const { id } = targetId.parse(request.params);
     const { access, reason } = changeAccess.parse(request.body);
     const account = await db.$transaction(async (tx) => {
-      await requirePracticeAdmin(tx, actorId);
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
-      const target = await tx.user.findFirst({ where: { id, deletedAt: null }, select: accountSelect });
+      const scope = await lockAdminScope(tx, actorId);
+      await lockScopedAccount(tx, scope, id);
+      const target = await tx.user.findFirst({ where: { id, ...userScope(scope) }, select: accountSelect });
       if (!target) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'Account not found.');
       if (target.role === 'ADMIN' || target.role === 'SUPER_ADMIN') {
         throw new AppError(403, 'PROTECTED_ACCOUNT', 'Administrator accounts are protected.');
@@ -76,6 +80,7 @@ export const practiceAccountRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'ex
       if (!suspend) await tx.practiceAccountRestriction.delete({ where: { userId: id } });
       await recordPracticeAudit(tx, actorId, suspend ? 'practice_account_suspended' : 'practice_account_restored', {
         id, type: 'User', label: target.name, state: access, reason,
+        universityId: (target.role === 'STUDENT' ? target.student : target.teacher)?.universityId,
       });
       return presentAccount({ ...target, practiceAccountRestriction: restriction });
     });

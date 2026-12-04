@@ -10,6 +10,10 @@ const emailFormat = z.email().max(254);
 export const rosterAddress = z.string().trim().toLowerCase().pipe(emailFormat);
 export const studentAccess = { isActive: true, deletedAt: null, approvalStatus: 'APPROVED' } as const;
 export const activeClass = { isActive: true, deletedAt: null, university: { isActive: true } } as const;
+export const visiblePracticeClass = {
+  deletedAt: null, university: { isActive: true },
+  OR: [{ isActive: true }, { practiceCohortArchive: { isNot: null } }],
+} satisfies Prisma.ClassWhereInput;
 export const openPracticeClass = { ...activeClass, practiceCohortArchive: { is: null } } as const;
 
 type ImportRow = { row: number; email: string; issue?: 'duplicate' | 'invalid-email' };

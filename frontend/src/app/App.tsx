@@ -3,11 +3,14 @@ import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { lazy, Suspense, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, BriefcaseBusiness, Code2, ListChecks, LogOut, Moon, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { Activity, ArrowRight, BriefcaseBusiness, Code2, ListChecks, LogOut, Moon, ShieldCheck, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
 import { useSession } from './session';
 import { useTheme } from './theme';
 import { api, errorMessage } from './api';
 import { AccountLinkForm } from './account-links';
+import { FirstLoginPassword } from './first-login-password';
+import { adminPages } from '../features/admin/admin-pages';
+import type { FirstLoginChallenge } from '../../../shared/src/types/practice';
 import { GoogleResult, SignInMethods } from './google-account';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
 import { NotificationLink } from '../features/platform/Notifications';
@@ -15,6 +18,7 @@ import { VerifyCertificate } from '../features/platform/Certifications';
 import { Privacy } from '../features/legal/Privacy';
 import { Terms } from '../features/legal/Terms';
 
+const AdminConsole = lazy(() => import('../features/admin/AdminConsole'));
 const Solver = lazy(() => import('../features/practice/Solver'));
 
 function Brand() {
@@ -65,6 +69,7 @@ function Shell({ children }: { children: ReactNode }) {
         <NavLink to="/practice/placement" className="rail-link" title="Placement" aria-label="Placement"><BriefcaseBusiness size={19} /></NavLink>
         <NavLink to="/practice/community" className="rail-link" title="Community" aria-label="Community"><UsersRound size={19} /></NavLink>
         <NavLink to="/practice/compiler" className="rail-link" title="Compiler" aria-label="Compiler"><Terminal size={19} /></NavLink>
+        {adminPages(user?.role).length > 0 && <NavLink to="/practice/admin" className="rail-link" title="Administration" aria-label="Administration"><ShieldCheck size={19} /></NavLink>}
         <NotificationLink className="rail-link" compact />
         <div className="rail-end">
           <NavLink to="/account" className="rail-link" title="Sign-in methods" aria-label="Sign-in methods"><UserRound size={19} /></NavLink>
@@ -100,8 +105,10 @@ function Login({ signup = false }: { signup?: boolean }) {
   const [error, setError] = useState('');
   const { options: authOptions, error: optionsError, retry: retryOptions } = useAuthOptions();
   const [verificationSent, setVerificationSent] = useState(false);
+  const [challenge, setChallenge] = useState<FirstLoginChallenge>();
   if (signup && authOptions?.signupEnabled === false) return <Navigate replace to="/login" />;
   if (user) return <Navigate to={next} replace />;
+  if (challenge) return <AccountLayout><FirstLoginPassword token={challenge.resetToken} cancel={() => setChallenge(undefined)} /></AccountLayout>;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -116,7 +123,7 @@ function Login({ signup = false }: { signup?: boolean }) {
           return;
         }
       }
-      await login(email, password);
+      setChallenge(await login(email, password));
     }
     catch (problem) { setError(errorMessage(problem, 'Sign in failed. Try again.')); }
     finally { setBusy(false); }
@@ -161,6 +168,7 @@ export function App() {
     <Route path="/reset-password" element={<AccountLayout><AccountLinkForm key="reset" mode="reset-password" /></AccountLayout>} />
     <Route path="/privacy" element={<AccountLayout><Privacy /></AccountLayout>} />
     <Route path="/terms" element={<AccountLayout><Terms /></AccountLayout>} />
+    <Route path="/practice/admin/*" element={<SignedIn><Shell><Suspense fallback={<div className="screen-status" role="status">Loading administration...</div>}><AdminConsole /></Suspense></Shell></SignedIn>} />
     <Route path="/practice/*" element={<WorkspaceRoutes privatePage={(page) => <SignedIn><Shell>{page}</Shell></SignedIn>} />} />
     <Route path="/dashboard" element={<Navigate replace to="/practice/dashboard" />} />
     <Route path="/certifications" element={<Navigate replace to="/practice/certifications" />} />

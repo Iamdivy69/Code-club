@@ -20,7 +20,7 @@ import { candidateDirectory, directoryFacets, directoryQuery } from './candidate
 import { languages } from '../practice/languages.js';
 import { notify } from '../notifications/service.js';
 import { lockTeachingScope, teachingScope } from './team.js';
-import { activateCohortInvites, activeClass, addRosterRows, openPracticeClass, parseRoster, rosterAddress, rosterByteLimit, studentAccess } from './cohort-roster.js';
+import { activateCohortInvites, addRosterRows, openPracticeClass, parseRoster, rosterAddress, rosterByteLimit, studentAccess, visiblePracticeClass } from './cohort-roster.js';
 
 const idSchema = z.object({ id: z.uuid() });
 const assignmentTarget = z.object({ id: z.uuid(), assignmentId: z.uuid() });
@@ -100,7 +100,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     }).parse(request.query);
     const archive = status === 'all' ? undefined : status === 'active' ? { is: null } : { isNot: null };
     const rows = await db.class.findMany({
-      where: { ...activeClass, universityId: scope.universityId, ...(!scope.member && { primaryTeacherId: id }),
+      where: { ...visiblePracticeClass, universityId: scope.universityId, ...(!scope.member && { primaryTeacherId: id }),
         practiceCohortArchive: archive, ...(q && { name: { contains: q, mode: 'insensitive' } }),
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -124,7 +124,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   });
   async function scopedCohort(database: Prisma.TransactionClient, userId: string, id: string, scope: Awaited<ReturnType<typeof teachingScope>>) {
     return await database.class.findFirst({
-      where: { ...activeClass, id, universityId: scope.universityId, ...(!scope.member && { primaryTeacherId: userId }) },
+      where: { ...visiblePracticeClass, id, universityId: scope.universityId, ...(!scope.member && { primaryTeacherId: userId }) },
       select: { ...cohortSummary, universityId: true, maxStudents: true, university: { select: { emailDomains: true } },
         practiceCohortArchive: archiveSelect },
     }) ?? missing('Cohort');
@@ -167,7 +167,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const { id } = await authenticate(request);
     const cohort = await scopedCohort(db, id, idSchema.parse(request.params).id, await teachingScope(db, id));
     const [roster, assignments, invites, eligible] = await Promise.all([
-      db.classStudent.findMany({ where: { classId: cohort.id }, select: {
+      db.classStudent.findMany({ where: { classId: cohort.id, student: { universityId: cohort.universityId, user: { role: 'STUDENT', deletedAt: null } } }, select: {
         student: { select: { userId: true, registerNumber: true,
           user: { select: { name: true, email: true } },
         } } },

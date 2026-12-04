@@ -199,6 +199,8 @@ input[type='checkbox'], input[type='radio'] { min-height: 0; padding: 0; border-
 .feature-tabs { display: flex; flex-wrap: wrap; gap: 4px 14px; border-bottom: 1px solid var(--border-default); }
 .feature-tabs button { min-height: 43px; border-bottom: 2px solid transparent; color: var(--text-muted); padding: 0 5px; font-weight: 700; }
 .feature-tabs button[aria-pressed='true'] { border-bottom-color: var(--accent); color: var(--accent-text); }
+.admin-tabs a { display: inline-flex; align-items: center; min-height: 43px; border-bottom: 2px solid transparent; padding: 0 5px; color: var(--text-muted); font-weight: 700; }
+.admin-tabs a[aria-current='page'] { border-bottom-color: var(--accent); color: var(--accent-text); }
 .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .feature-card { display: grid; gap: 13px; padding: clamp(15px, 2.6vw, 23px); min-width: 0; border-radius: 11px; border: 1px solid var(--border-default); background: var(--surface-card); }
 .feature-card h2 { display: flex; align-items: center; gap: 8px; }

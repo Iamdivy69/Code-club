@@ -302,7 +302,7 @@ Tests:
   - migrations applied with `bash D:/cc-ai/local/migrate-local.sh`.
 
 ## Status
-- Phase 1 RBAC: planned
+- Phase 1 RBAC: done (4 Dec 2026)
 - Phase 2 Bulk problems / publish: planned
 - Phase 3 Roadmap: planned
 - Phase 4 Live exams: planned

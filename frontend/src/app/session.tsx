@@ -1,13 +1,14 @@
 import { clearReadingStorage } from '../features/practice/reading-storage';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { SessionUser } from '../../../shared/src/types/practice';
+import type { AuthSession, FirstLoginChallenge, LoginResult, SessionUser } from '../../../shared/src/types/practice';
 import { api, refreshSession, saveToken } from './api';
 
 type Session = {
   user: SessionUser | null;
   loading: boolean;
-  login(email: string, password: string): Promise<void>;
+  login(email: string, password: string): Promise<FirstLoginChallenge | undefined>;
+  completeFirstLogin(token: string, newPassword: string): Promise<void>;
   logout(): Promise<void>;
   clearSession(): void;
 };
@@ -26,11 +27,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { active = false; window.removeEventListener('practice-session-expired', expired); };
   }, []);
 
-  async function login(email: string, password: string) {
-    const { data } = await api.post<{ user: SessionUser; accessToken: string }>('/auth/login', { email, password });
+  async function acceptSession(data: AuthSession) {
     await clearReadingStorage().catch(() => { /* Public cache cleanup must not block sign-in. */ });
     saveToken(data.accessToken);
     setUser(data.user);
+  }
+
+  async function login(email: string, password: string) {
+    const { data } = await api.post<LoginResult>('/auth/login', { email, password });
+    if ('mustResetPassword' in data) {
+      clearSession();
+      return data;
+    }
+    await acceptSession(data);
+  }
+
+  async function completeFirstLogin(token: string, newPassword: string) {
+    const { data } = await api.post<AuthSession>('/auth/first-login-reset', { token, newPassword });
+    await acceptSession(data);
   }
 
   function clearSession() {
@@ -43,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await api.post('/auth/logout');
     clearSession();
   }
-  return <Context.Provider value={{ user, loading, login, logout, clearSession }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ user, loading, login, completeFirstLogin, logout, clearSession }}>{children}</Context.Provider>;
 }
 
 export function useSession() {

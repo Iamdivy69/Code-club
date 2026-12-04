@@ -1,3 +1,5 @@
+import type { SessionUser } from './modules/practice/contracts.js';
+import { requireAdmin, requireSuperAdmin } from './auth/rbac.js';
 import { readingRoutes } from './modules/practice/reading.js';
 import { progressResetRoutes } from './modules/admin/progress-reset.js';
 import { operationalRoutes, operationalSettings } from './modules/admin/settings.js';
@@ -17,13 +19,20 @@ import { billingRoutes } from './modules/billing/routes.js';
 import { practiceAuditRoutes } from './modules/admin/audit.js';
 import { practiceAccountRoutes } from './modules/admin/accounts.js';
 import { practiceAnalyticsRoutes } from './modules/admin/analytics.js';
+import { adminUserRoutes } from './modules/admin/users.js';
+import { adminClassRoutes } from './modules/admin/classes.js';
+import { adminUniversityRoutes } from './modules/admin/universities.js';
+import { adminBulkRoutes } from './modules/admin/bulk-accounts.js';
 
-export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecret?: string; billingEnabled?: boolean }> = async (app, { db, execute, authenticate: identify, proofSecret, billingEnabled, executionPolicy }) => {
+export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authenticate'> & {
+  authenticate: (request: FastifyRequest) => Promise<SessionUser>; proofSecret?: string; billingEnabled?: boolean;
+}> = async (app, { db, execute, authenticate: identify, proofSecret, billingEnabled, executionPolicy }) => {
   async function authenticate(request: FastifyRequest) {
     const user = await identify(request);
     if (await db.practiceAccountRestriction.findUnique({ where: { userId: user.id }, select: { userId: true } })) {
       throw new AppError(403, 'PRACTICE_ACCESS_SUSPENDED', 'Your Practice access is suspended. Contact an administrator.');
     }
+    if (user.role === 'ADMIN') await requireAdmin(db, user.id);
     return user;
   }
 
@@ -33,7 +42,8 @@ export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecre
     if (path === base + '/availability' || path === base + '/settings/public') return;
     if (!(await operationalSettings(db)).maintenance) return;
     try { const user = await authenticate(request);
-      if (await db.user.findFirst({ where: { id: user.id, role: 'SUPER_ADMIN' }, select: { id: true } })) return; } catch { /* Public maintenance response. */ }
+      await requireSuperAdmin(db, user.id);
+      return; } catch { /* Public maintenance response. */ }
     throw new AppError(503, 'MAINTENANCE', 'Practice is temporarily under maintenance. Please try again later.');
   });
   await app.register(readingRoutes, { db, billingEnabled });
@@ -54,4 +64,8 @@ export const practicePlatform: FastifyPluginAsync<PracticeOptions & { proofSecre
   await app.register(practiceAuditRoutes, { prefix: '/admin', db, authenticate });
   await app.register(practiceAnalyticsRoutes, { prefix: '/admin', db, authenticate });
   await app.register(practiceAccountRoutes, { prefix: '/admin', db, authenticate });
+  await app.register(adminUserRoutes, { prefix: '/admin', db, authenticate });
+  await app.register(adminClassRoutes, { prefix: '/admin', db, authenticate });
+  await app.register(adminUniversityRoutes, { prefix: '/admin', db, authenticate });
+  await app.register(adminBulkRoutes, { prefix: '/admin', db, authenticate });
 };

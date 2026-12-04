@@ -1,4 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { lockAccount } from '../../auth/account-state.js';
+import { requireApprovedTeacher } from '../../auth/rbac.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import { AppError } from '../../errors.js';
 import { studentAccess } from './cohort-roster.js';
@@ -10,8 +12,9 @@ const userSummary = { id: true, name: true, email: true } as const;
 const universitySummary = { id: true, name: true } as const;
 
 export async function teachingScope(db: Prisma.TransactionClient, id: string) {
+  const { universityId } = await requireApprovedTeacher(db, id);
   const teacher = await db.teacher.findFirst({
-    where: { ...verifiedTeacher, userId: id },
+    where: { ...verifiedTeacher, userId: id, universityId },
     select: { universityId: true, practicePlacementMember: { select: { universityId: true } } },
   });
   if (!teacher) throw new AppError(403, 'FORBIDDEN', 'A verified DSA teacher account is required.');
@@ -21,6 +24,7 @@ export async function teachingScope(db: Prisma.TransactionClient, id: string) {
 export async function lockTeachingScope(tx: Prisma.TransactionClient, id: string) {
   const { universityId } = await teachingScope(tx, id);
   await tx.$queryRaw`SELECT id FROM universities WHERE id = ${universityId}::uuid FOR SHARE`;
+  await lockAccount(tx, id);
   const scope = await teachingScope(tx, id);
   if (scope.universityId !== universityId) throw new AppError(409, 'UNIVERSITY_CHANGED', 'Your university changed. Refresh and try again.');
   return scope;

@@ -8,6 +8,7 @@ import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
 import type { SessionUser } from '../modules/practice/contracts.js';
 import { lockAccount } from './account-state.js';
+import { issueFirstLoginReset, prepareFirstLoginReset } from './first-login.js';
 
 const issuer = 'dsa-visualizer';
 const accessHours = 1;
@@ -16,14 +17,20 @@ const account = { id: true, name: true, email: true, role: true, isActive: true,
   emailVerified: true, mustResetPassword: true, mfaEnabled: true } satisfies Prisma.UserSelect;
 type Account = Prisma.UserGetPayload<{ select: typeof account }>;
 
-function principal(user: Account | null, verificationRequired: boolean): SessionUser {
+function eligible(user: Account | null, verificationRequired: boolean): Account {
   if (!user || !user.isActive || user.deletedAt || user.approvalStatus !== 'APPROVED' ||
-      user.mustResetPassword || user.mfaEnabled) {
+      user.mfaEnabled) {
     throw new AppError(401, 'UNAUTHORIZED', 'Sign in with an eligible practice account.');
   }
   if (verificationRequired && !user.emailVerified) {
     throw new AppError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Verify your email before signing in.');
   }
+  return user;
+}
+
+function principal(account: Account | null, verificationRequired: boolean): SessionUser {
+  const user = eligible(account, verificationRequired);
+  if (user.mustResetPassword) throw new AppError(401, 'UNAUTHORIZED', 'Set a new password before continuing.');
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
@@ -115,7 +122,20 @@ export function makeSessions(db: PrismaClient, config: Config, verificationRequi
       if (!valid || !user) throw new AppError(401, 'UNAUTHORIZED', 'Email or password is incorrect.');
       return db.$transaction(async (tx) => {
         await lockAccount(tx, user.id);
-        const current = await tx.user.findUnique({ where: { id: user.id, email, passwordHash: user.passwordHash }, select: account });
+        const current = eligible(await tx.user.findUnique({
+          where: { id: user.id, email, passwordHash: user.passwordHash }, select: account,
+        }), verificationRequired);
+        if (current.mustResetPassword) {
+          return issueFirstLoginReset(tx, current.id);
+        }
+        return issue(tx, principal(current, verificationRequired), request);
+      });
+    },
+    async completeFirstLogin(token: string, password: string, request: FastifyRequest) {
+      const reset = await prepareFirstLoginReset(db, token, password, verificationRequired);
+      return db.$transaction(async (tx) => {
+        await reset.apply(tx);
+        const current = await tx.user.findUnique({ where: { id: reset.userId }, select: account });
         return issue(tx, principal(current, verificationRequired), request);
       });
     },

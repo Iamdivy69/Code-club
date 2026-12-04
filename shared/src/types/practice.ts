@@ -260,3 +260,55 @@ export interface WeeklyReviewPreference {
   enabled: boolean;
   lastSentAt: string | null;
 }
+
+export type AuthSession = { user: SessionUser; accessToken: string };
+export type FirstLoginChallenge = { mustResetPassword: true; resetToken: string; expiresIn: number };
+export type LoginResult = AuthSession | FirstLoginChallenge;
+
+export type AdminPagination = { page: number; limit: number; total: number; totalPages: number };
+type UniversityReference = { id: string; name: string };
+export type AdminUniversity = UniversityReference & {
+  shortName: string | null; emailDomains: string[]; maxStudents: number | null; maxTeachers: number | null; isActive: boolean;
+};
+export type UniversityAdmin = Pick<SessionUser, 'id' | 'name' | 'email' | 'role'> & {
+  isActive: boolean; adminProfile: { university: UniversityReference } | null;
+};
+export type AdminStudentFields = { registerNumber: string; degree: string; batch: string };
+export type AdminUserSummary = {
+  userId: string; name: string; email: string; role: SessionUser['role']; isActive: boolean;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED'; approvedAt: string | null;
+  rejectionReason: string | null; emailVerified: boolean; loginCount: number; lastLoginAt: string | null; createdAt: string;
+};
+export type AdminUser = AdminUserSummary & {
+  approvedBy: string | null; updatedAt: string; emailVerifiedAt: string | null;
+  student: (AdminStudentFields & { university: UniversityReference; universityName: string }) | null;
+  teacher: { department: string | null; university: UniversityReference; universityName: string } | null;
+  adminProfile: UniversityAdmin['adminProfile'];
+};
+export type AdminUsers = { users: AdminUserSummary[]; pagination: AdminPagination };
+export type AdminStats = {
+  total: number; active: number; inactive: number; pendingApprovals: number; byRole: Record<SessionUser['role'], number>;
+};
+export type AdminClassSummary = {
+  id: string; name: string; code: string; degree: string; batch: string; university: UniversityReference;
+  primaryTeacher: { userId: string; name: string; email: string } | null;
+  enrollmentCount: number; isActive: boolean; archivedAt: string | null;
+  startDate: string | null; endDate: string | null; createdAt: string;
+};
+export type AdminClass = AdminClassSummary & {
+  semester: string | null; academicYear: string | null; maxStudents: number; updatedAt: string;
+  enrollments: { studentId: string; studentName: string; studentEmail: string; enrolledAt: string }[];
+};
+export type AdminClasses = { classes: AdminClassSummary[]; pagination: AdminPagination & { hasNext: boolean; hasPrev: boolean } };
+export type AdminClassStats = { total: number; active: number; inactive: number; byDegree: Record<string, number>; lastComputedAt: string };
+
+export type AdminBulkKind = 'students' | 'teachers';
+export type AdminBulkFailure = { row: number; email: string; error: string };
+export type AdminBulkPreview = {
+  valid: ({ row: number; name: string; email: string } & (AdminStudentFields | { department: string }))[];
+  invalid: AdminBulkFailure[]; summary: { total: number; valid: number; invalid: number };
+};
+export type AdminBulkImport = {
+  importId: string; success: { row: number; userId: string; name: string; email: string; temporaryPassword?: string }[];
+  failed: AdminBulkFailure[]; summary: { total: number; successful: number; failed: number }; mustResetPassword: true;
+};
