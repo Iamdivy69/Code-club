@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { recordPracticeAudit } from '../admin/audit.js';
 import { openCompetitions } from '../competition/lifecycle.js';
+import { hasExamPin } from '../exam/pins.js';
 import { problemSlug, problemSpec, testCases, validateDrivers, type ProblemSpec } from './problem-spec.js';
 import type { PracticeOptions } from './routes.js';
 import { versionTransaction } from './version-transaction.js';
@@ -34,7 +35,10 @@ export async function createPracticeProblem(tx: Prisma.TransactionClient, userId
   return problem;
 }
 
-export async function requireNoActiveUse(tx: Prisma.TransactionClient, problemId: string) {
+export async function requireNoActiveUse(tx: Prisma.TransactionClient, problemId: string, options: { unpublish?: boolean } = {}) {
+  if (!options.unpublish && await hasExamPin(tx, problemId)) {
+    throw new AppError(409, 'PROBLEM_IN_USE', 'This problem is pinned by an open exam.');
+  }
   const contest = await tx.practiceCompetitionProblem.findFirst({ where: {
     problemId, competition: openCompetitions(),
   }, select: { problemId: true } });
@@ -114,7 +118,7 @@ export const authoringRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       if (!problem) throw new AppError(404, 'NOT_FOUND', 'Practice problem not found.');
       const contract = problem.practiceContract!;
       if (contract.teacherPrivate) throw new AppError(409, 'APPROVAL_REQUIRED', 'Use Approve to publish this teacher problem.');
-      if (!published) await requireNoActiveUse(tx, problem.id);
+      if (!published) await requireNoActiveUse(tx, problem.id, { unpublish: true });
       const isLegacy = !contract.contestOnly && Boolean(contract.catalogue?.mappedLegacy);
       // Contest-only contracts stay hidden in the native DSA Problem table.
       const nativePublished = !contract.contestOnly && published;

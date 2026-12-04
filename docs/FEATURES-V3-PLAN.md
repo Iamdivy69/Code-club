@@ -305,4 +305,4 @@ Tests:
 - Phase 1 RBAC: done (4 Dec 2026)
 - Phase 2 Bulk problems / publish: done (4 Dec 2026)
 - Phase 3 Roadmap: done (4 Dec 2026)
-- Phase 4 Live exams: planned
+- Phase 4 Live exams: done (4 Dec 2026). Open owner questions: exam solves counting toward roadmap/analytics (currently no), auto-enrol students added to a class after scheduling (currently no), class primary teacher seeing admin-created exams, releasing results when a grading attempt failed (currently warned), 5 s submit grace.

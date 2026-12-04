@@ -38,12 +38,12 @@ function status(...progress: Array<ProgressStatus | undefined>) {
 async function submissionStatus(db: Prisma.TransactionClient, userId: string, problemId: string): Promise<ProgressStatus | undefined> {
   // Accepted sorts first in PracticeVerdict. A later failed attempt cannot remove a solve.
   const best = await db.practiceSubmission.findFirst({
-    where: { userId, problemId }, orderBy: { verdict: 'asc' }, select: { verdict: true },
+    where: { userId, problemId, examId: null }, orderBy: { verdict: 'asc' }, select: { verdict: true },
   });
   return best ? (best.verdict === 'ACCEPTED' ? 'SOLVED' : 'ATTEMPTED') : undefined;
 }
 
-function publicCase(test: TestCase, design: unknown) {
+export function publicCase(test: TestCase, design: unknown) {
   return {
     index: test.position, input: test.inputJson, expected: test.expectedOutputJson,
     ...(isWeightedTest(design, test.expectedOutputJson) && { comparison: 'weighted-indices' as const }),
@@ -84,6 +84,37 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   };
 }
 
+export async function runSamples(execute: Execute, contract: Parameters<typeof evaluate>[1] & { cases: TestCase[] },
+  input: Pick<z.infer<typeof runInput>, 'language' | 'code' | 'testcases'>): Promise<RunResult> {
+  const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
+    position, hidden: false, inputJson: JSON.stringify(args), expectedOutputJson: JSON.stringify(expectedOutput),
+  })) ?? contract.cases;
+  if (cases.length > 10) throw new AppError(503, 'SUITE_INVALID', 'This problem has more than ten visible tests and needs an authoring correction.');
+  if (cases.length === 0) {
+    throw new AppError(503, 'SUITE_UNAVAILABLE', 'Visible tests are temporarily unavailable for this problem.');
+  }
+  const prepared = cases.map((test) => {
+    try { return { test, program: buildProgram(input.language, contract, test.inputJson, input.code, test.expectedOutputJson) }; }
+    catch (error) {
+      if (input.testcases && error instanceof AppError && error.code === 'SUITE_INVALID') {
+        throw new AppError(400, 'INVALID_TEST_CASE', 'Custom test ' + (test.position + 1) + ' does not match this problem’s input format.');
+      }
+      throw error;
+    }
+  });
+  const results: RunResult['results'] = [];
+  for (const { test, program } of prepared) {
+    const item = await evaluateSource(execute, contract, test, program.source, input.language, program.stdin);
+    if (item.verdict === 'COMPILATION_ERROR') return { results, compileFailed: true, error: publicDiagnostic(item) };
+    results.push({
+      ...publicCase(test, contract.designContract), actual: (item.publicOutput ?? item.execution.stdout).trim().slice(0, 2000), passed: item.verdict === 'ACCEPTED',
+      error: publicDiagnostic(item), time: item.execution.time, memory: item.execution.memory,
+    });
+    if (item.verdict === 'RUNTIME_ERROR' || item.verdict === 'TIME_LIMIT_EXCEEDED' || item.verdict === 'MEMORY_LIMIT_EXCEEDED') break;
+  }
+  return { results, compileFailed: false, error: null };
+}
+
 export function practiceService(db: PrismaClient, execute: Execute, billingEnabled = false, policy: ExecutionPolicy = executionPolicy()) {
   return {
     async list(userId: string) {
@@ -108,33 +139,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
       const { contract, starterCode } = await getProblem(db, input.problemSlug, userId, false, 'judge', input);
       policy.require(contract.catalogue, input.language);
       available(starterCode, input.language);
-      const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
-        position, hidden: false, inputJson: JSON.stringify(args), expectedOutputJson: JSON.stringify(expectedOutput),
-      })) ?? contract.cases;
-      if (cases.length > 10) throw new AppError(503, 'SUITE_INVALID', 'This problem has more than ten visible tests and needs an authoring correction.');
-      if (cases.length === 0) {
-        throw new AppError(503, 'SUITE_UNAVAILABLE', 'Visible tests are temporarily unavailable for this problem.');
-      }
-      const prepared = cases.map((test) => {
-        try { return { test, program: buildProgram(input.language, contract, test.inputJson, input.code, test.expectedOutputJson) }; }
-        catch (error) {
-          if (input.testcases && error instanceof AppError && error.code === 'SUITE_INVALID') {
-            throw new AppError(400, 'INVALID_TEST_CASE', 'Custom test ' + (test.position + 1) + ' does not match this problem’s input format.');
-          }
-          throw error;
-        }
-      });
-      const results: RunResult['results'] = [];
-      for (const { test, program } of prepared) {
-        const item = await evaluateSource(execute, contract, test, program.source, input.language, program.stdin);
-        if (item.verdict === 'COMPILATION_ERROR') return { results, compileFailed: true, error: publicDiagnostic(item) };
-        results.push({
-          ...publicCase(test, contract.designContract), actual: (item.publicOutput ?? item.execution.stdout).trim().slice(0, 2000), passed: item.verdict === 'ACCEPTED',
-          error: publicDiagnostic(item), time: item.execution.time, memory: item.execution.memory,
-        });
-        if (item.verdict === 'RUNTIME_ERROR' || item.verdict === 'TIME_LIMIT_EXCEEDED' || item.verdict === 'MEMORY_LIMIT_EXCEEDED') break;
-      }
-      return { results, compileFailed: false, error: null };
+      return runSamples(execute, contract, input);
     },
     async submit(userId: string, input: z.infer<typeof submitInput>): Promise<SubmitResult> {
       const resetGeneration = (await db.practiceProgressEpoch.findUnique({ where: { userId }, select: { resetId: true } }))?.resetId ?? null;
@@ -193,7 +198,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         userId, problemId: id, language: input.language, code: input.code,
         requestKey: input.requestKey, requestDigest: digest, problemVersion: contract.contentVersion,
         verdict: failure?.verdict ?? 'ACCEPTED', passed: visiblePassed + hiddenPassed, total: contract.cases.length,
-        visiblePassed, hiddenPassed, runtimeMs, memoryKb,
+        visiblePassed, hiddenPassed, hiddenTotal: contract.cases.filter((test) => test.hidden).length, runtimeMs, memoryKb,
         diagnostic: failure && !failedOnHidden ? publicDiagnostic(failure) : null,
       }, { competitionId: input.competitionId, assessmentId: input.assessmentId, contestOnly, resetGeneration });
       const progress = contestOnly
@@ -204,13 +209,13 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
     async history(userId: string, slug: string, event: ProblemEvent) {
       const { id } = await getProblem(db, slug, userId, false, 'solver', event);
       const records = await db.practiceSubmission.findMany({
-        where: { userId, problemId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30,
+        where: { userId, problemId: id, examId: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30,
       });
       return records.map(toSubmission);
     },
     async saveReflection(userId: string, id: string, rating: PracticeReflectionRating, event: ProblemEvent) {
       return db.$transaction(async (tx) => {
-        const owner = { id, userId, problem: await submissionProblemScope(tx, userId, event) };
+        const owner = { id, userId, examId: null, problem: await submissionProblemScope(tx, userId, event) };
         const updated = await tx.practiceSubmission.updateMany({
           where: { ...owner, verdict: 'ACCEPTED', reflectionRating: null },
           data: { reflectionRating: rating, reflectedAt: new Date() },
@@ -227,7 +232,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
       });
     },
     async submission(userId: string, id: string, event: ProblemEvent) {
-      const record = await db.practiceSubmission.findFirst({ where: { id, userId, problem: await submissionProblemScope(db, userId, event) } });
+      const record = await db.practiceSubmission.findFirst({ where: { id, userId, examId: null, problem: await submissionProblemScope(db, userId, event) } });
       if (!record) throw new AppError(404, 'NOT_FOUND', 'Submission not found.');
       return { ...await toSubmissionResult(db, record), code: record.code };
     },

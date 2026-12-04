@@ -58,3 +58,9 @@ export async function requireTeacherOrAdmin(db: Prisma.TransactionClient, id: st
   const user = await teacherOrAdmin(db, id);
   return user.role === 'TEACHER' ? approvedTeacher(user) : adminScope(user);
 }
+
+/** Like requireTeacherOrAdmin, but also returns the database role so callers can narrow staff scope. */
+export async function requireTeacherOrAdminActor(db: Prisma.TransactionClient, id: string) {
+  const user = await teacherOrAdmin(db, id);
+  return { ...(user.role === 'TEACHER' ? approvedTeacher(user) : adminScope(user)), role: user.role };
+}

@@ -21,7 +21,7 @@ const cooldownMs = 120_000;
 const failureRetryMs = 10_000;
 const leaseMs = 60_000;
 
-const publicAttempts = (userId: string, now: Date) => ({ userId, createdAt: { lte: now }, problem: publishedPractice });
+const publicAttempts = (userId: string, now: Date) => ({ userId, examId: null, createdAt: { lte: now }, problem: publishedPractice });
 const publicSolves = (userId: string, now: Date) => ({ userId, firstSolvedAt: { not: null, lte: now }, problem: publishedPractice });
 
 async function status(db: PrismaClient, userId: string, enabled: boolean): Promise<CoachingStatus> {

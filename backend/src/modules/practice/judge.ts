@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AppError } from '../../errors.js';
 import type { PracticeLanguage } from './contracts.js';
-import { boundedExecutionQueue, type Schedule } from './execution-queue.js';
+import { boundedExecutionQueue, type ExecutionPriority, type Schedule } from './execution-queue.js';
 import { languages } from './languages.js';
 
 export const judgeMemoryLimitKb = 256_000;
@@ -27,7 +27,7 @@ export type Execution = {
   exitSignal?: number;
   memoryLimitExceeded?: boolean;
 };
-export type Execute = (source: string, language?: PracticeLanguage, stdin?: string, priority?: 'verification') => Promise<Execution>;
+export type Execute = (source: string, language?: PracticeLanguage, stdin?: string, priority?: ExecutionPriority) => Promise<Execution>;
 
 function unavailable() {
   return new AppError(503, 'JUDGE_UNAVAILABLE', 'The code runner is unavailable. Your draft is still in the editor.');

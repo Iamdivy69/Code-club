@@ -379,3 +379,100 @@ export type AdminBulkImport = {
   importId: string; success: { row: number; userId: string; name: string; email: string; temporaryPassword?: string }[];
   failed: AdminBulkFailure[]; summary: { total: number; successful: number; failed: number }; mustResetPassword: true;
 };
+export type ExamStatus = 'DRAFT' | 'SCHEDULED' | 'LIVE' | 'ENDED' | 'RESULTS_RELEASED';
+export type ExamCandidateStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'DISQUALIFIED';
+export type ExamEventType = 'FULLSCREEN_EXIT' | 'TAB_HIDDEN' | 'FOCUS_LOST' | 'PASTE' | 'COPY' | 'RECONNECT' | 'DEVTOOLS_SUSPECT';
+
+export type ExamSettings = {
+  title: string;
+  instructions: string;
+  startsAt: string;
+  endsAt: string;
+  durationMinutes: number;
+  lateJoinMinutes: number;
+  requireFullscreen: boolean;
+  blockPaste: boolean;
+  maxFocusLosses: number;
+  autoDisqualify: boolean;
+  autoSubmitDrafts: boolean;
+  allowedLanguages: PracticeLanguage[];
+};
+
+export type ExamSummary = ExamSettings & { id: string; status: ExamStatus };
+export type ExamProblemTab = { id: string; title: string; slug: string; marks: number };
+export type ExamBuilderOptions = {
+  universities: { id: string; name: string }[];
+  universityId: string | null;
+  classes: { id: string; name: string; code: string }[];
+  problems: { slug: string; title: string; topic: string; difficulty: string; languages: PracticeLanguage[] }[];
+};
+export type ExamBuilderInput = ExamSettings & {
+  universityId?: string;
+  classIds: string[];
+  problems: { slug: string; marks: number }[];
+};
+export type ExamLobby = {
+  exam: ExamSummary;
+  serverNow: string;
+  status: ExamCandidateStatus;
+  canStart: boolean;
+  canWork: boolean;
+  deadline: string | null;
+  submittedAt: string | null;
+  focusLosses: number;
+  flagged: boolean;
+  problems: ExamProblemTab[];
+  latestReceipt: ExamReceipt | null;
+};
+export type ExamDraft = { language: PracticeLanguage; code: string; updatedAt: string };
+export type ExamProblem = ExamProblemTab & Pick<ProblemDetail, 'description' | 'constraints' | 'examples' | 'cases' | 'starterCode' | 'languages'> & {
+  drafts: ExamDraft[];
+};
+export type ExamReceipt = { id: string; status: 'QUEUED' | 'GRADED' | 'FAILED'; problemId: string };
+export type ExamProblemResult = {
+  problemId: string;
+  awarded: number;
+  verdict: Submission['verdict'] | null;
+  hiddenPassed: number | null;
+  hiddenTotal: number | null;
+};
+export type ExamStudentResult = {
+  exam: ExamSummary;
+  status: ExamCandidateStatus;
+  score: number;
+  maxScore: number;
+  problems: (ExamProblemResult & ExamProblemTab)[];
+};
+export type ExamStaffCandidate = {
+  id: string;
+  name: string;
+  registerNumber: string | null;
+  classNames: string[];
+  status: ExamCandidateStatus;
+  startedAt: string | null;
+  deadline: string | null;
+  submittedAt: string | null;
+  score: number;
+  bestScoreAt: string | null;
+  problemsSolved: number;
+  eventCount: number;
+  focusLosses: number;
+  flagged: boolean;
+};
+export type ExamDashboard = {
+  exam: ExamSummary;
+  serverNow: string;
+  classIds: string[];
+  universityId: string;
+  problems: ExamProblemTab[];
+  counts: { enrolled: number; joined: number; started: number; submitted: number; pendingGrading: number; failedGrading: number };
+  candidates: ExamStaffCandidate[];
+};
+export type ExamStaffResults = ExamDashboard & { marks: Record<string, ExamProblemResult[]> };
+export type ExamStaffDetail = {
+  candidate: ExamStaffCandidate;
+  problems: ExamProblemTab[];
+  hasMore: boolean;
+  submissions: (Submission & { problemId: string; code: string; hiddenTotal: number | null })[];
+  events: { id: string; type: ExamEventType; at: string; detail: string | null }[];
+};

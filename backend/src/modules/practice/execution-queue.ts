@@ -3,7 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Redis } from 'ioredis';
 import { AppError } from '../../errors.js';
 
-export type Schedule = <Result>(job: (signal: AbortSignal) => Promise<Result>, priority?: 'verification') => Promise<Result>;
+export type ExecutionPriority = 'exam' | 'verification';
+export type Schedule = <Result>(job: (signal: AbortSignal) => Promise<Result>, priority?: ExecutionPriority) => Promise<Result>;
 type RedisClient = Pick<Redis, 'eval' | 'zrem'>;
 type LeaseOptions = { key: string; concurrency?: number; leaseMs?: number; acquireTimeoutMs?: number };
 
@@ -19,29 +20,31 @@ export function unavailableCoordination() {
 
 export function boundedExecutionQueue(schedule?: Schedule, capacity = 8): Schedule {
   let active = 0;
-  const waiting = new Map<() => void, boolean>();
+  const waiting = new Map<() => void, number>();
   const localSignal = new AbortController().signal;
 
-  function acquire(background: boolean) {
+  function acquire(priority?: ExecutionPriority) {
     if (active < capacity) { active++; return; }
     const queued = [...waiting.values()];
-    if (background ? queued.includes(true) : queued.filter((item) => !item).length >= 32) throw busy();
+    const rank = priority === 'exam' ? 0 : priority === 'verification' ? 2 : 1;
+    const limit = rank === 2 ? 1 : 32;
+    if (queued.filter((item) => item === rank).length >= limit) throw busy();
     return new Promise<void>((resolve, reject) => {
       const grant = () => { clearTimeout(timeout); resolve(); };
       const timeout = setTimeout(() => {
         waiting.delete(grant);
         reject(busy());
       }, waitForCapacity);
-      waiting.set(grant, background);
+      waiting.set(grant, rank);
     });
   }
 
   return async (job, priority) => {
-    await acquire(priority === 'verification');
+    await acquire(priority);
     try {
       return await (schedule ? schedule(job, priority) : job(localSignal));
     } finally {
-      const next = [...waiting].find(([, background]) => !background)?.[0] ?? waiting.keys().next().value;
+      const next = [...waiting].sort(([, first], [, second]) => first - second)[0]?.[0];
       if (next) {
         waiting.delete(next);
         next();
@@ -57,9 +60,17 @@ local now = time[1] * 1000 + math.floor(time[2] / 1000)
 
 const claimLease = serverClock + `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
+if ARGV[4] == 'exam' then
+  redis.call('ZADD', KEYS[2], now + 500, ARGV[1])
+  redis.call('PEXPIRE', KEYS[2], 1000)
+elseif redis.call('ZCARD', KEYS[2]) > 0 then
+  return 0
+end
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3]) then return 0 end
 redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]), ARGV[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
+if ARGV[4] == 'exam' then redis.call('ZREM', KEYS[2], ARGV[1]) end
 return 1
 `;
 
@@ -72,11 +83,11 @@ return 1
 `;
 
 export function redisExecutionQueue(redis: RedisClient, { key, concurrency = 8, leaseMs = 30_000, acquireTimeoutMs = waitForCapacity }: LeaseOptions): Schedule {
-  async function acquire(token: string, limit: number) {
+  async function acquire(token: string, limit: number, priority?: ExecutionPriority) {
     const deadline = performance.now() + acquireTimeoutMs;
     do {
       try {
-        if (await redis.eval(claimLease, 1, key, token, leaseMs, limit) === 1) return;
+        if (await redis.eval(claimLease, 2, key, '{' + key + '}:exam-waiters', token, leaseMs, limit, priority ?? '') === 1) return;
       } catch { throw unavailableCoordination(); }
       const remaining = deadline - performance.now();
       if (remaining <= 0) throw busy();
@@ -87,7 +98,7 @@ export function redisExecutionQueue(redis: RedisClient, { key, concurrency = 8, 
 
   return async (job, priority) => {
     const token = randomUUID();
-    await acquire(token, priority === 'verification' ? Math.max(1, concurrency - 1) : concurrency);
+    await acquire(token, priority === 'verification' ? Math.max(1, concurrency - 1) : concurrency, priority);
     const controller = new AbortController();
     let pending: Promise<void> | undefined;
 

@@ -234,7 +234,7 @@ describe.skipIf(!connection)('catalogue apply on PostgreSQL', () => {
       const updated = await review(root, slug, { target, expectedContentVersion: 1 }, 'r2');
       const next = await scanCatalogue(root, updated);
       expect(await persistCatalogue(db, updated, next, true)).toEqual([
-        expect.objectContaining({ status: 'conflicting', reason: 'An open competition or assessment uses this version.' }),
+        expect.objectContaining({ status: 'conflicting', reason: 'An open competition, assessment or exam uses this version.' }),
       ]);
       await db.practiceCompetition.delete({ where: { id: scheduled.id } });
       const lobby = await db.practiceCompetition.create({ data: {
@@ -243,7 +243,7 @@ describe.skipIf(!connection)('catalogue apply on PostgreSQL', () => {
         problems: { create: { problemId: target.id, position: 0, version: 1 } },
       } });
       expect(await persistCatalogue(db, updated, next, true)).toEqual([
-        expect.objectContaining({ status: 'conflicting', reason: 'An open competition or assessment uses this version.' }),
+        expect.objectContaining({ status: 'conflicting', reason: 'An open competition, assessment or exam uses this version.' }),
       ]);
       await db.practiceCompetition.delete({ where: { id: lobby.id } });
       expect(await persistCatalogue(db, updated, next, true)).toEqual([expect.objectContaining({ status: 'updated', target, contentVersion: 2 })]);

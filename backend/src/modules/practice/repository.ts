@@ -41,8 +41,12 @@ export async function getProblem(db: Prisma.TransactionClient, slug: string, use
       ...await pinnedBankProblem(db, userId, event, scope === 'solver'));
   }
   if (scope === 'solver') visible.push(bankDraftOwner(userId));
+  return readPracticeProblem(db, { slug, OR: visible }, userId, withHidden);
+}
+
+export async function readPracticeProblem(db: Prisma.TransactionClient, where: Prisma.ProblemWhereInput, userId: string, withHidden: boolean) {
   const item = await db.problem.findFirst({
-    where: { slug, OR: visible },
+    where,
     select: {
       ...displayFields,
       practiceStudyItems: { where: { userId }, select: { saved: true, note: true } },
@@ -70,6 +74,9 @@ export async function getProblem(db: Prisma.TransactionClient, slug: string, use
 
 export async function existingSubmission(db: PrismaClient, userId: string, requestKey: string, requestDigest: string) {
   const record = await db.practiceSubmission.findUnique({ where: { userId_requestKey: { userId, requestKey } } });
+  if (record?.examId) {
+    throw new AppError(409, 'SUBMISSION_CONFLICT', 'That submission reference belongs to an exam submission.');
+  }
   if (record && record.requestDigest !== requestDigest) {
     throw new AppError(409, 'SUBMISSION_CONFLICT', 'That submission reference was already used for different code.');
   }
@@ -198,6 +205,7 @@ export async function toSubmissionResult(db: PrismaClient, record: PracticeSubmi
       SELECT DISTINCT ON (user_id) runtime_ms, memory_kb
       FROM practice_submissions
       WHERE problem_id = ${problemId}::uuid AND problem_version = ${problemVersion}
+        AND exam_id IS NULL
         AND language = ${language} AND verdict = 'ACCEPTED' AND user_id <> ${userId}::uuid
       ORDER BY user_id, runtime_ms ASC NULLS LAST, created_at DESC, id DESC
     ) AS peers

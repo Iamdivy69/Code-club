@@ -33,7 +33,7 @@ function completedWeek(now: Date) {
 async function summaryFor(db: PrismaClient, userId: string, start: Date, end: Date) {
   const submissionCounts = db.practiceSubmission.groupBy({
     by: ['problemId', 'verdict'], orderBy: [{ problemId: 'asc' }, { verdict: 'asc' }],
-    where: { userId, createdAt: { gte: start, lt: end }, problem: publishedPractice,
+    where: { userId, examId: null, createdAt: { gte: start, lt: end }, problem: publishedPractice,
       competitionScore: null, assessmentScore: null },
     _count: { _all: true },
   });
@@ -108,7 +108,7 @@ export async function sendWeeklyReviews(db: PrismaClient, delivery: Delivery | n
       { period, dispatchAt: null, OR: [{ leaseUntil: null }, { leaseUntil: { lte: new Date() } }] },
     ],
     user: { ...eligibleStudent, practiceSubmissions: { some: {
-      verdict: 'ACCEPTED', createdAt: { gte: start, lt: end }, problem: publishedPractice,
+      verdict: 'ACCEPTED', examId: null, createdAt: { gte: start, lt: end }, problem: publishedPractice,
       competitionScore: null, assessmentScore: null,
     } } },
   } satisfies Prisma.PracticeWeeklyReviewWhereInput;

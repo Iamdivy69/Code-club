@@ -20,6 +20,7 @@ import TeacherRoadmap from '../roadmap/TeacherRoadmap';
 const Compiler = lazy(() => import('./Compiler'));
 const Solver = lazy(() => import('./Solver'));
 const MockInterviews = lazy(() => import('./MockInterviews'));
+const Exams = lazy(() => import('../exams/Exams'));
 
 function Loading({ children }: { children: string }) {
   return <div className="screen-status" role="status">{children}</div>;
@@ -39,6 +40,7 @@ export function WorkspaceRoutes({ privatePage, publicPage = (page) => page, lega
     <Route path="roadmap" element={privatePage(<RoadmapPage />)} />
     <Route path="roadmap/classes/:id" element={privatePage(<TeacherRoadmap />)} />
     <Route path="roadmap/classes/:id/students/:studentId" element={privatePage(<TeacherRoadmap />)} />
+    <Route path="exams/*" element={privatePage(<Suspense fallback={<Loading>Loading exams...</Loading>}><Exams /></Suspense>)} />
     <Route path="editions" element={privatePage(<Editions />)} />
     <Route path="plans" element={privatePage(<PracticePlans />)} />
     <Route path="certifications" element={privatePage(<CertificationsView />)} />

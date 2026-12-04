@@ -27,6 +27,7 @@ model University {
   teachers      Teacher[]
   practicePlacementTeam PracticePlacementMember[]
   practiceBankProblems PracticeProblemContract[]
+  practiceExams PracticeExam[]
   practiceOfficerApplications PracticeOfficerApplication[]
   practiceInstitutionApplications PracticeInstitutionApplication[]
 
@@ -68,6 +69,8 @@ model User {
   practiceMockInterviews PracticeMockInterview[]
   practiceHintAllowances PracticeHintAllowance[]
   practiceSubmissions     PracticeSubmission[]
+  practiceExams            PracticeExam[]
+  practiceExamCandidates  PracticeExamCandidate[]
   practiceStudyItems      PracticeStudyItem[]
   practiceProfile         PracticeProfile?
   practiceExternalStats   PracticeExternalStats?
@@ -269,6 +272,7 @@ model Problem {
   practiceStudyItems PracticeStudyItem[]
   practiceDailyChallenges PracticeDailyChallenge[]
   practiceContestProblems PracticeCompetitionProblem[]
+  practiceExamProblems PracticeExamProblem[]
   practiceContestSolves PracticeCompetitionSolve[]
   practiceTestProblems PracticeAssessmentProblem[]
   practiceSubmissions PracticeSubmission[]
@@ -796,6 +800,8 @@ enum PracticeReflectionRating {
 }
 
 model PracticeSubmission {
+  examId         String?         @map("exam_id") @db.Uuid
+  exam           PracticeExam?   @relation(fields: [examId], references: [id], onDelete: Cascade)
   progressEpoch String? @map("progress_epoch") @db.Uuid
   progressEligible Boolean @default(true) @map("progress_eligible")
   id             String          @id @default(uuid()) @db.Uuid
@@ -809,6 +815,7 @@ model PracticeSubmission {
   total          Int
   visiblePassed  Int             @map("visible_passed")
   hiddenPassed   Int             @map("hidden_passed")
+  hiddenTotal    Int?            @map("hidden_total")
   runtimeMs      Int?            @map("runtime_ms")
   memoryKb       Int?            @map("memory_kb")
   diagnostic     String?
@@ -828,7 +835,164 @@ model PracticeSubmission {
   @@index([problemId, verdict])
   @@index([problemId, problemVersion, language, verdict, userId, runtimeMs, createdAt(sort: Desc), id(sort: Desc)], map: "practice_submissions_percentile_idx")
   @@index([createdAt])
+  @@index([examId, userId, problemId, hiddenPassed(sort: Desc), createdAt, id], map: "practice_exam_submission_best_idx")
   @@map("practice_submissions")
+}
+
+enum PracticeExamStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+  ENDED
+  RESULTS_RELEASED
+}
+
+enum PracticeExamCandidateStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  DISQUALIFIED
+}
+
+enum PracticeExamEventType {
+  FULLSCREEN_EXIT
+  TAB_HIDDEN
+  FOCUS_LOST
+  PASTE
+  COPY
+  RECONNECT
+  DEVTOOLS_SUSPECT
+}
+
+model PracticeExam {
+  id                 String              @id @default(uuid()) @db.Uuid
+  ownerId            String              @map("owner_id") @db.Uuid
+  universityId       String              @map("university_id") @db.Uuid
+  classIds           String[]            @map("class_ids") @db.Uuid
+  title              String
+  instructions       String
+  startsAt           DateTime            @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime            @map("ends_at") @db.Timestamptz(3)
+  endedEarlyAt       DateTime?           @map("ended_early_at") @db.Timestamptz(3)
+  durationMinutes    Int                 @map("duration_minutes")
+  lateJoinMinutes    Int                 @map("late_join_minutes")
+  status             PracticeExamStatus  @default(DRAFT)
+  requireFullscreen  Boolean             @map("require_fullscreen")
+  blockPaste         Boolean             @map("block_paste")
+  maxFocusLosses     Int                 @map("max_focus_losses")
+  autoDisqualify     Boolean             @default(false) @map("auto_disqualify")
+  autoSubmitDrafts   Boolean             @default(true) @map("auto_submit_drafts")
+  allowedLanguages   String[]            @map("allowed_languages")
+  showResults        Boolean             @default(false) @map("show_results")
+  owner              User                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  university         University          @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  problems           PracticeExamProblem[]
+  candidates         PracticeExamCandidate[]
+  submissions        PracticeSubmission[]
+
+  @@index([status, startsAt])
+  @@index([status, endsAt])
+  @@index([universityId, startsAt])
+  @@index([ownerId, startsAt])
+  @@map("practice_exams")
+}
+
+model PracticeExamProblem {
+  examId         String              @map("exam_id") @db.Uuid
+  problemId      String              @map("problem_id") @db.Uuid
+  position       Int
+  marks          Int
+  contentVersion Int                 @map("content_version")
+  exam           PracticeExam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  problem        Problem             @relation(fields: [problemId], references: [id], onDelete: Restrict)
+
+  @@id([examId, problemId])
+  @@unique([examId, position])
+  @@index([problemId])
+  @@map("practice_exam_problems")
+}
+
+model PracticeExamCandidate {
+  examId            String                       @map("exam_id") @db.Uuid
+  userId            String                       @map("user_id") @db.Uuid
+  classNames        String[]                     @map("class_names")
+  joinedAt          DateTime?                    @map("joined_at") @db.Timestamptz(3)
+  startedAt         DateTime?                    @map("started_at") @db.Timestamptz(3)
+  deadline          DateTime?                    @db.Timestamptz(3)
+  extensionMinutes  Int                          @default(0) @map("extension_minutes")
+  submittedAt       DateTime?                    @map("submitted_at") @db.Timestamptz(3)
+  status            PracticeExamCandidateStatus  @default(NOT_STARTED)
+  priorStatus       PracticeExamCandidateStatus? @map("prior_status")
+  score             Decimal                      @default(0) @db.Decimal(24, 12)
+  bestScoreAt       DateTime?                    @map("best_score_at") @db.Timestamptz(3)
+  problemsSolved    Int                          @default(0) @map("problems_solved")
+  eventCount        Int                          @default(0) @map("event_count")
+  focusLosses       Int                          @default(0) @map("focus_losses")
+  ip                String?
+  userAgent         String?                      @map("user_agent")
+  exam              PracticeExam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events            PracticeExamEvent[]
+  drafts            PracticeExamDraft[]
+  attempts          PracticeExamAttempt[]
+
+  @@id([examId, userId])
+  @@index([userId, status, deadline])
+  @@index([status, deadline])
+  @@map("practice_exam_candidates")
+}
+
+model PracticeExamEvent {
+  id         String                 @id @default(uuid()) @db.Uuid
+  examId     String                 @map("exam_id") @db.Uuid
+  userId     String                 @map("user_id") @db.Uuid
+  type       PracticeExamEventType
+  at         DateTime               @default(now()) @db.Timestamptz(3)
+  detail     String?                @db.VarChar(200)
+  candidate  PracticeExamCandidate  @relation(fields: [examId, userId], references: [examId, userId], onDelete: Cascade)
+
+  @@index([examId, userId, at])
+  @@map("practice_exam_events")
+}
+
+model PracticeExamDraft {
+  examId    String                @map("exam_id") @db.Uuid
+  userId    String                @map("user_id") @db.Uuid
+  problemId String                @map("problem_id") @db.Uuid
+  language  String
+  code      String
+  updatedAt DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  candidate PracticeExamCandidate @relation(fields: [examId, userId], references: [examId, userId], onDelete: Cascade)
+
+  @@id([examId, userId, problemId, language])
+  @@map("practice_exam_drafts")
+}
+
+// Durable admission keeps full classes out of the runner's in-memory waiting line.
+model PracticeExamAttempt {
+  id          String                @id @default(uuid()) @db.Uuid
+  examId      String                @map("exam_id") @db.Uuid
+  userId      String                @map("user_id") @db.Uuid
+  problemId   String                @map("problem_id") @db.Uuid
+  language    String
+  code        String
+  requestKey  String                @map("request_key") @db.Uuid
+  digest      String
+  automatic   Boolean               @default(false)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  availableAt DateTime              @default(now()) @map("available_at") @db.Timestamptz(3)
+  lease       String?               @db.Uuid
+  leaseUntil  DateTime?             @map("lease_until") @db.Timestamptz(3)
+  failures    Int                   @default(0)
+  completedAt DateTime?             @map("completed_at") @db.Timestamptz(3)
+  failed      Boolean               @default(false)
+  candidate   PracticeExamCandidate @relation(fields: [examId, userId], references: [examId, userId], onDelete: Cascade)
+
+  @@unique([examId, userId, requestKey])
+  @@index([examId, userId, completedAt])
+  @@index([completedAt, availableAt, createdAt])
+  @@map("practice_exam_attempts")
 }
 
 model PracticeProgress {

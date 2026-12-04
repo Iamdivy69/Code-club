@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { openCompetitions } from '../competition/lifecycle.js';
+import { hasExamPin } from '../exam/pins.js';
 import type { Candidate, EntryReport, Manifest, Scan } from './catalogue-source.js';
 import { importedDisplay, testCases, type ProblemSpec } from './problem-spec.js';
 import { versionTransaction } from './version-transaction.js';
@@ -10,6 +11,7 @@ type Plan = Pick<EntryReport, 'status' | 'reason' | 'target' | 'contentVersion'>
 const conflict = (reason: string): Plan => ({ status: 'conflicting', reason });
 
 async function pinned(db: Database, problemId: string) {
+  if (await hasExamPin(db, problemId)) return true;
   const now = new Date();
   const competition = await db.practiceCompetitionProblem.findFirst({
     where: { problemId, competition: openCompetitions(now) }, select: { problemId: true },
@@ -42,7 +44,7 @@ async function classify(db: Database, manifest: Manifest, candidate: Candidate):
     }
     if (found.sourceVersion === manifest.version) return conflict('Changed content requires a new source version.');
     if (review.expectedContentVersion !== found.contract.contentVersion) return conflict('The reviewed content version does not match the database.');
-    if (await pinned(db, target.id)) return conflict('An open competition or assessment uses this version.');
+    if (await pinned(db, target.id)) return conflict('An open competition, assessment or exam uses this version.');
     return { status: 'updated', target, contentVersion: found.contract.contentVersion + 1 };
   }
   if (review.expectedContentVersion !== undefined) return conflict('No previous version exists for this source ID.');

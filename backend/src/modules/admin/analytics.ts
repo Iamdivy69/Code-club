@@ -43,7 +43,7 @@ async function trend(db: PrismaClient, bucket: Bucket, now: Date) {
     db.$queryRaw<Array<{ day: string; submissions: number; accepted: number }>>`
       SELECT ${key} AS day, COUNT(*)::int AS submissions,
         COUNT(*) FILTER (WHERE verdict = 'ACCEPTED')::int AS accepted
-      FROM practice_submissions WHERE created_at >= ${first}::timestamptz AND created_at < ${cutoff}::timestamptz
+      FROM practice_submissions WHERE exam_id IS NULL AND created_at >= ${first}::timestamptz AND created_at < ${cutoff}::timestamptz
       GROUP BY 1`,
   ], { isolationLevel: 'RepeatableRead' });
   const byAccount = new Map(accounts.map((row) => [row.day, row.registrations]));
@@ -81,7 +81,7 @@ async function overview(db: PrismaClient, now: Date) {
       WITH engagement AS (
         SELECT user_id, bool_or(created_at >= ${seven}::timestamptz) AS current_week,
           bool_or(created_at >= ${fourteen}::timestamptz AND created_at < ${seven}::timestamptz) AS previous_week
-        FROM practice_submissions WHERE created_at >= ${thirty}::timestamptz AND created_at < ${cutoff}::timestamptz
+        FROM practice_submissions WHERE exam_id IS NULL AND created_at >= ${thirty}::timestamptz AND created_at < ${cutoff}::timestamptz
         GROUP BY user_id
       )
       SELECT COUNT(*)::int AS "active30Days", COUNT(*) FILTER (WHERE current_week)::int AS "active7Days",
@@ -89,14 +89,14 @@ async function overview(db: PrismaClient, now: Date) {
         COUNT(*) FILTER (WHERE previous_week AND current_week)::int AS retained FROM engagement`,
     db.$queryRaw<Array<{ language: string; submissions: number; accepted: number }>>`
       SELECT language, COUNT(*)::int AS submissions, COUNT(*) FILTER (WHERE verdict = 'ACCEPTED')::int AS accepted
-      FROM practice_submissions WHERE created_at < ${cutoff}::timestamptz
+      FROM practice_submissions WHERE exam_id IS NULL AND created_at < ${cutoff}::timestamptz
       GROUP BY language ORDER BY submissions DESC, language ASC`,
     db.$queryRaw<Array<{ published: number; neverSolved: number; mostSolved: ProblemRank[]; leastSolved: ProblemRank[] }>>`
       WITH counts AS (
         SELECT p.slug, p.title, p.difficulty::text AS difficulty, COUNT(s.id)::int AS "acceptedCount"
         FROM problems p JOIN practice_problem_contracts c ON c.problem_id = p.id
         LEFT JOIN practice_catalogue_entries ce ON ce.problem_id = p.id
-        LEFT JOIN practice_submissions s ON s.problem_id = p.id AND s.verdict = 'ACCEPTED' AND s.created_at < ${cutoff}::timestamptz
+        LEFT JOIN practice_submissions s ON s.problem_id = p.id AND s.exam_id IS NULL AND s.verdict = 'ACCEPTED' AND s.created_at < ${cutoff}::timestamptz
         WHERE c.enabled AND NOT c.contest_only AND (p.is_published OR ce.mapped_legacy)
         GROUP BY p.id
       )

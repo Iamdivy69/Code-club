@@ -26,11 +26,20 @@ import { adminUniversityRoutes } from './modules/admin/universities.js';
 import { adminBulkRoutes } from './modules/admin/bulk-accounts.js';
 import { roadmapRoutes } from './modules/roadmap/routes.js';
 import { adminRoadmapRoutes } from './modules/roadmap/admin.js';
+import { examRoutes } from './modules/exam/routes.js';
 
 export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authenticate'> & {
   authenticate: (request: FastifyRequest) => Promise<SessionUser>; proofSecret?: string; billingEnabled?: boolean;
 }> = async (app, { db, execute, authenticate: identify, proofSecret, billingEnabled, executionPolicy }) => {
-  async function authenticate(request: FastifyRequest) {
+  const identified = new WeakMap<FastifyRequest, Promise<SessionUser>>();
+  function authenticate(request: FastifyRequest) {
+    const cached = identified.get(request);
+    if (cached) return cached;
+    const pending = checkAccess(request);
+    identified.set(request, pending);
+    return pending;
+  }
+  async function checkAccess(request: FastifyRequest) {
     const user = await identify(request);
     if (await db.practiceAccountRestriction.findUnique({ where: { userId: user.id }, select: { userId: true } })) {
       throw new AppError(403, 'PRACTICE_ACCESS_SUSPENDED', 'Your Practice access is suspended. Contact an administrator.');
@@ -53,6 +62,20 @@ export const practicePlatform: FastifyPluginAsync<Omit<PracticeOptions, 'authent
   await app.register(operationalRoutes, { db, authenticate });
   await app.register(progressResetRoutes, { db, authenticate });
   app.get('/availability' , async () => ({ enabled: true }));
+  app.addHook('preHandler', async (request) => {
+    const path = request.url.split('?')[0]!;
+    if (!request.headers.authorization || path === app.prefix + '/availability' || path === app.prefix + '/settings/public' ||
+      path.startsWith(app.prefix + '/exams/')) return;
+    const user = await authenticate(request).catch(() => null);
+    if (user?.role !== 'STUDENT') return;
+    const active = await db.practiceExamCandidate.findFirst({
+      where: { userId: user.id, status: 'IN_PROGRESS', deadline: { gt: new Date() },
+        exam: { status: { in: ['SCHEDULED', 'LIVE'] }, endedEarlyAt: null } },
+      select: { examId: true },
+    });
+    if (active) throw new AppError(403, 'EXAM_ACTIVE', 'Return to Exams to continue your active exam.');
+  });
+  await app.register(examRoutes, { prefix: '/exams', db, execute, authenticate, executionPolicy });
   await app.register(practiceRoutes, { db, execute, authenticate, billingEnabled, executionPolicy });
   await app.register(roadmapRoutes, { db, authenticate, executionPolicy });
   await app.register(adminRoadmapRoutes, { db, authenticate, executionPolicy });

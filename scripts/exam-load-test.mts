@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import bcrypt from 'bcrypt';
+import { createApp } from '../backend/src/app.js';
+import { createDatabase } from '../backend/src/database.js';
+
+const code = 'function echo(value) { return value; }';
+const password = 'local-exam-load-password';
+const api = '/api/practice/exams';
+
+function percentile(values: number[]) {
+  const sorted = [...values].sort((left, right) => left - right);
+  return Math.round(sorted[Math.ceil(sorted.length * .95) - 1]! * 10) / 10;
+}
+
+export async function runExamLoadTest(connection: string, count: number) {
+  const url = new URL(connection);
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/practice_test') {
+    throw new Error('Use the local practice_test database.');
+  }
+  if (!Number.isInteger(count) || count < 1 || count > 600) throw new Error('Choose between 1 and 600 candidates.');
+  const tag = 'exam-load-' + randomUUID();
+  const observer = createDatabase(connection);
+  url.searchParams.set('application_name', tag);
+  const db = createDatabase(url.toString());
+  let judgeCalls = 0;
+  const app = createApp(db, { NODE_ENV: 'test', PORT: 5010, DATABASE_URL: url.toString(), JWT_SECRET: 'exam-load-local-only-signing-secret' },
+    async () => {
+      judgeCalls++;
+      await delay(2);
+      return { status: 3, stdout: '1', stderr: '', compileOutput: '', time: .001, memory: 1024 };
+    });
+  const universityId = randomUUID(), teacherId = randomUUID(), classId = randomUUID(), problemId = randomUUID();
+  const students = Array.from({ length: count }, (_, i) => ({ id: randomUUID(), email: tag + '-' + i + '@example.test' }));
+  const actorIds = [teacherId, ...students.map(({ id }) => id)];
+  const email = tag + '@example.test';
+  const timings = new Map<string, number[]>();
+  let peakConnections = 0;
+  let peakActiveConnections = 0;
+  let monitor: Promise<void> | undefined;
+  let monitoring = true;
+  const sample = async () => {
+    const [stats] = await observer.$queryRaw<{ total: number; active: number }[]>`
+      SELECT count(*)::int AS total, count(*) FILTER (WHERE state = 'active')::int AS active
+      FROM pg_stat_activity WHERE datname = current_database() AND application_name = ${tag}
+    `;
+    peakConnections = Math.max(peakConnections, stats?.total ?? 0);
+    peakActiveConnections = Math.max(peakActiveConnections, stats?.active ?? 0);
+  };
+
+  async function request(method: 'GET' | 'POST' | 'PUT', path: string, token?: string, payload?: object, timing?: string) {
+    const start = performance.now();
+    const response = await app.inject({ method, url: path, headers: token ? { authorization: 'Bearer ' + token } : undefined, payload });
+    if (response.statusCode >= 400) {
+      throw new Error(method + ' ' + (timing ?? path) + ' returned ' + response.statusCode + ' (' + response.json().error + ').');
+    }
+    if (timing) {
+      const entries = timings.get(timing) ?? [];
+      entries.push(performance.now() - start);
+      timings.set(timing, entries);
+    }
+    return response.json();
+  }
+  const login = async (address: string) => (await request('POST', '/api/auth/login', undefined, { email: address, password })).accessToken as string;
+  try {
+    const passwordHash = await bcrypt.hash(password, 4);
+    await db.university.create({ data: { id: universityId, name: tag, emailDomains: [] } });
+    await db.user.createMany({ data: [
+      { id: teacherId, email, name: 'Load teacher', passwordHash, role: 'TEACHER', emailVerified: true },
+      ...students.map((student) => ({ ...student, name: 'Load candidate', passwordHash, role: 'STUDENT' as const, emailVerified: true })),
+    ] });
+    await db.teacher.create({ data: { userId: teacherId, universityId } });
+    await db.student.createMany({ data: students.map(({ id }, index) => ({ userId: id, universityId, registerNumber: String(index + 1), degree: 'CS', batch: '2026' })) });
+    await db.class.create({ data: { id: classId, universityId, primaryTeacherId: teacherId, name: 'Load class', code: tag.slice(0, 40), degree: 'CS', batch: '2026' } });
+    await db.classStudent.createMany({ data: students.map(({ id }) => ({ studentId: id, classId })) });
+    await db.problem.create({ data: {
+      id: problemId, slug: tag, title: 'Load echo', topic: 'Arrays', difficulty: 'EASY', description: 'Return the input.',
+      starterCode: { javascript: code }, isPublished: true,
+      practiceContract: { create: { functionName: 'echo', parameterOrder: ['value'], enabled: true, cases: { create: [
+        { position: 0, hidden: false, inputJson: '{"value":1}', expectedOutputJson: '1' },
+        ...Array.from({ length: 5 }, (_, position) => ({ position, hidden: true, inputJson: '{"value":1}', expectedOutputJson: '1' })),
+      ] } } },
+    } });
+    const teacher = await login(email);
+    const tokens: string[] = [];
+    for (let offset = 0; offset < count; offset += 30) {
+      tokens.push(...await Promise.all(students.slice(offset, offset + 30).map((student) => login(student.email))));
+    }
+    const { id } = await request('POST', api + '/staff', teacher, {
+      classIds: [classId], problems: [{ slug: tag, marks: 10 }], title: 'Concurrent load exam',
+      startsAt: new Date(Date.now() - 1_000).toISOString(), endsAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      durationMinutes: 5, lateJoinMinutes: 2, allowedLanguages: ['javascript'],
+    });
+    await request('POST', api + '/staff/' + id + '/schedule', teacher);
+    const exam = api + '/' + id;
+    const problem = exam + '/problems/' + problemId;
+    monitor = (async () => {
+      while (monitoring) {
+        await sample();
+        await delay(20);
+      }
+    })();
+    const started = performance.now();
+    const poll = (async () => {
+      while (monitoring) {
+        await request('GET', api + '/staff/' + id + '/live', teacher, undefined, 'dashboard');
+        if (monitoring) await delay(250);
+      }
+    })();
+    try {
+      await Promise.all(tokens.map((token) => request('GET', exam + '/lobby', token, undefined, 'lobby')));
+      await Promise.all(tokens.map((token) => request('POST', exam + '/start', token, {}, 'start')));
+      await Promise.all(tokens.map((token) => request('PUT', problem + '/draft', token, { code, language: 'javascript' }, 'autosave')));
+      await Promise.all(tokens.map((token) => request('POST', problem + '/submit', token,
+        { code, language: 'javascript', requestKey: randomUUID() }, 'submitAdmission')));
+      const admittedMs = Math.round(performance.now() - started);
+      while (await observer.practiceSubmission.count({ where: { examId: id } }) < count) {
+        if (performance.now() - started > 120_000) throw new Error('The grading queue did not drain in two minutes.');
+        await delay(100);
+      }
+      if (judgeCalls !== count * 6) throw new Error('Unexpected number of fake judge calls.');
+      return { candidates: count, p95Ms: Object.fromEntries([...timings].map(([key, samples]) => [key, percentile(samples)])),
+        peakConnections, peakActiveConnections, admittedMs, allGradedMs: Math.round(performance.now() - started), judgeCalls };
+    } finally {
+      monitoring = false;
+      await poll;
+    }
+  } finally {
+    monitoring = false;
+    await monitor;
+    await app.close();
+    await db.practiceExam.deleteMany({ where: { universityId } });
+    await db.auditLog.deleteMany({ where: { userId: teacherId } });
+    await db.class.deleteMany({ where: { id: classId } });
+    await db.problem.deleteMany({ where: { id: problemId } });
+    await db.user.deleteMany({ where: { id: { in: actorIds } } });
+    await db.university.deleteMany({ where: { id: universityId } });
+    await db.$disconnect();
+    await observer.$disconnect();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const connection = process.env.PRACTICE_TEST_DATABASE_URL;
+  if (!connection) throw new Error('Set PRACTICE_TEST_DATABASE_URL for local practice_test.');
+  const count = process.argv[2] === '--ci' ? 6 : Number(process.argv[2] ?? 300);
+  console.log(JSON.stringify(await runExamLoadTest(connection, count), null, 2));
+}

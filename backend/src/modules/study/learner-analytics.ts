@@ -32,7 +32,7 @@ function rank(level: number) {
 export async function learnerAnalytics(db: PrismaClient, userId: string, now: Date): Promise<LearnerAnalytics> {
   const publishedPractice = publishedPracticeFor(await practiceUniversity(db, userId));
   const problem = { OR: [{ practiceContract: { publicationScope: null } }, publishedPractice] };
-  const submitted = { userId, createdAt: { lte: now }, problem };
+  const submitted = { userId, examId: null, createdAt: { lte: now }, problem };
   const firstSolvedAt = { not: null, lte: now };
   const submissionCounts = db.practiceSubmission.groupBy({
     by: ['language', 'verdict'], where: submitted, orderBy: [{ language: 'asc' }, { verdict: 'asc' }],

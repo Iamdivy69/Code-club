@@ -112,7 +112,7 @@ export async function institutionReadiness(db: PrismaClient, actor: string, inpu
         count(*) FILTER (WHERE cardinality(a.problem_ids) > 0 AND NOT EXISTS (
           SELECT 1 FROM unnest(a.problem_ids) AS wanted(problem_id) WHERE NOT EXISTS (
             SELECT 1 FROM practice_submissions q
-            WHERE q.user_id = m.student_id AND q.problem_id = wanted.problem_id AND q.verdict = 'ACCEPTED'
+            WHERE q.user_id = m.student_id AND q.problem_id = wanted.problem_id AND q.verdict = 'ACCEPTED' AND q.exam_id IS NULL
               AND q.created_at BETWEEN a.starts_at AND a.due_at
           )
         ))::int AS completed

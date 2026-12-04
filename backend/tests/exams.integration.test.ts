@@ -1,0 +1,387 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import bcrypt from 'bcrypt';
+import type { UserRole } from '@prisma/client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createDatabase } from '../src/database.js';
+import { sweepExams } from '../src/modules/exam/grading.js';
+import { eventCap, submissionGraceMs, touchesDeadline } from '../src/modules/exam/model.js';
+
+const connection = process.env.PRACTICE_TEST_DATABASE_URL;
+const password = 'exam-test-password';
+const prefix = 'exams-' + randomUUID();
+const code = 'function answer(value) { return 1; }';
+const hiddenMarker = '710002';
+const api = '/exams';
+const staff = api + '/staff';
+const time = (offset: number) => new Date(Date.now() + offset);
+type Actor = { id: string; token: string };
+type Method = 'GET' | 'POST' | 'PUT';
+
+it('bounds grace to requests already received when the deadline passed', () => {
+  const deadline = new Date(100_000);
+  expect(touchesDeadline(null, new Date(0), new Date(0))).toBe(false);
+  expect(touchesDeadline(deadline, new Date(+deadline - 1), new Date(+deadline + submissionGraceMs - 1))).toBe(true);
+  expect(touchesDeadline(deadline, deadline, deadline)).toBe(false);
+  expect(touchesDeadline(deadline, new Date(+deadline - 1), new Date(+deadline + submissionGraceMs))).toBe(false);
+});
+
+describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
+  let db: ReturnType<typeof createDatabase>;
+  let app: ReturnType<typeof createApp>;
+  let teacher: Actor, peer: Actor, admin: Actor, wrongAdmin: Actor, superAdmin: Actor, unverified: Actor;
+  let first: Actor, second: Actor, outsider: Actor, wrongSchool: Actor;
+  let problem: { id: string; slug: string }, extra: { id: string; slug: string }, bank: { id: string; slug: string };
+  let unverifiedDraft: { id: string; slug: string }, ownDraft: { id: string; slug: string }, unreleased: { id: string; slug: string };
+  let classId: string, peerClass: string, otherClass: string;
+  const school = randomUUID(), otherSchool = randomUUID();
+  const actors: string[] = [];
+  const calls: { input: string; priority?: string }[] = [];
+  let held: Promise<void> | undefined;
+  let moveDeadline: { examId: string; userId: string } | undefined;
+
+  beforeAll(async () => {
+    const url = new URL(connection!);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/practice_test') throw new Error('Use local practice_test.');
+    db = createDatabase(connection!);
+    app = createApp(db, {
+      NODE_ENV: 'test', PORT: 5010, DATABASE_URL: connection!, JWT_SECRET: 'local-live-exam-integration-key',
+    }, async (source, _language, stdin, priority) => {
+      if (source.includes('WAIT')) await held;
+      const input = source + ' ' + stdin;
+      calls.push({ input, priority });
+      const stdout = source.includes('ZERO') || (source.includes('PART') && input.includes(hiddenMarker)) ? '0' : '1';
+      return { status: 3, stdout, stderr: hiddenMarker, compileOutput: '', time: .001, memory: 1024 };
+    });
+    app.addHook('preHandler', async (req) => {
+      if (moveDeadline && req.url.includes('/submit')) {
+        const key = moveDeadline;
+        moveDeadline = undefined;
+        await delay(25);
+        await db.practiceExamCandidate.update({ where: { examId_userId: key }, data: { deadline: time(-5) } });
+      }
+    });
+    await db.university.createMany({ data: [{ id: school, name: prefix, emailDomains: [] }, { id: otherSchool, name: prefix + '-other', emailDomains: [] }] });
+    const passwordHash = await bcrypt.hash(password, 4);
+    async function account(name: string, role: UserRole, universityId = school, emailVerified = true): Promise<Actor> {
+      const email = prefix + '-' + name + '@example.test';
+      const { id } = await db.user.create({ data: { name, email, role, emailVerified, passwordHash,
+        ...(role === 'STUDENT' && { student: { create: { universityId, degree: 'CS', batch: '2026', registerNumber: name } } }),
+        ...(role === 'TEACHER' && { teacher: { create: { universityId } } }),
+        ...(role === 'ADMIN' && { adminProfile: { create: { universityId } } }),
+      } });
+      actors.push(id);
+      const response = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } });
+      expect(response.statusCode, response.body).toBe(200);
+      return { id, token: response.json().accessToken };
+    }
+    teacher = await account('teacher', 'TEACHER');
+    peer = await account('peer', 'TEACHER');
+    admin = await account('admin', 'ADMIN');
+    wrongAdmin = await account('wrong-admin', 'ADMIN', otherSchool);
+    superAdmin = await account('super-admin', 'SUPER_ADMIN');
+    unverified = await account('unverified', 'TEACHER', school, false);
+    first = await account('first', 'STUDENT');
+    second = await account('second', 'STUDENT');
+    outsider = await account('outsider', 'STUDENT');
+    wrongSchool = await account('wrong-school', 'STUDENT', otherSchool);
+    const otherTeacher = await account('other-teacher', 'TEACHER', otherSchool);
+    async function classroom(suffix: string, universityId: string, primaryTeacherId: string) {
+      const row = await db.class.create({ data: { universityId, primaryTeacherId, name: suffix, code: prefix.slice(0, 32) + '-' + suffix, degree: 'CS', batch: '2026' } });
+      return row.id;
+    }
+    classId = await classroom('main', school, teacher.id);
+    peerClass = await classroom('peer', school, peer.id);
+    otherClass = await classroom('other', otherSchool, otherTeacher.id);
+    await db.classStudent.createMany({ data: [
+      { classId, studentId: first.id }, { classId, studentId: second.id }, { classId: peerClass, studentId: outsider.id },
+      { classId: otherClass, studentId: wrongSchool.id },
+    ] });
+    async function fixture(name: string, scope?: 'UNIVERSITY' | 'DRAFT', verified = true, catalogue = false) {
+      const slug = prefix + '-' + name;
+      return db.problem.create({ data: { slug, title: name, topic: 'Arrays', difficulty: 'EASY', description: 'Return one.',
+        isPublished: scope !== 'DRAFT', createdByUserId: teacher.id, starterCode: { javascript: code, python: 'def answer(value):\n    return 1' },
+        hints: ['Private exam hint'], practiceContract: { create: {
+          enabled: true, functionName: 'answer', parameterOrder: ['value'], editorial: 'Private exam editorial',
+          ...(scope && { publicationScope: scope, bankUniversityId: school, verificationState: verified ? 'VERIFIED' : 'UNVERIFIED' }),
+          ...(catalogue && { catalogue: { create: { source: prefix, sourceId: name, sourceSlug: slug, sourceDigest: 'a'.repeat(64),
+            contentDigest: 'b'.repeat(64), sourceVersion: 'one', review: {}, display: {} } } }),
+          cases: { create: [{ hidden: false, position: 0, inputJson: '{"value":1}', expectedOutputJson: '1' },
+            ...[710001, +hiddenMarker, 710003].map((value, position) => ({ hidden: true, position, inputJson: JSON.stringify({ value }), expectedOutputJson: '1' }))] },
+        } },
+      }, select: { id: true, slug: true } });
+    }
+    problem = await fixture('published');
+    extra = await fixture('second-problem');
+    bank = await fixture('university', 'UNIVERSITY');
+    ownDraft = await fixture('draft', 'DRAFT');
+    unverifiedDraft = await fixture('unverified-draft', 'DRAFT', false);
+    unreleased = await fixture('unreleased', undefined, true, true);
+  }, 30_000);
+
+  afterAll(async () => {
+    await app?.close();
+    if (!db) return;
+    await db.practiceExam.deleteMany({ where: { universityId: { in: [school, otherSchool] } } });
+    await db.auditLog.deleteMany({ where: { userId: { in: actors } } });
+    await db.class.deleteMany({ where: { universityId: { in: [school, otherSchool] } } });
+    await db.problem.deleteMany({ where: { slug: { startsWith: prefix } } });
+    await db.user.deleteMany({ where: { id: { in: actors } } });
+    await db.university.deleteMany({ where: { id: { in: [school, otherSchool] } } });
+    await db.$disconnect();
+  });
+
+  function request(method: Method, path: string, actor?: Actor, payload?: object) {
+    return app.inject({ method, url: '/api/practice' + path, headers: actor ? { authorization: 'Bearer ' + actor.token } : undefined, payload });
+  }
+  function values(overrides = {}) {
+    return { title: 'Class exam', instructions: 'Answer each question.', startsAt: time(-2_000).toISOString(), endsAt: time(300_000).toISOString(),
+      durationMinutes: 1, lateJoinMinutes: 2, classIds: [classId], problems: [{ slug: problem.slug, marks: 30 }],
+      allowedLanguages: ['javascript'], ...overrides };
+  }
+  async function create(overrides = {}, owner = teacher, schedule = true) {
+    const draft = await request('POST', staff, owner, values(overrides));
+    expect(draft.statusCode, draft.body).toBe(201);
+    const id = draft.json().id as string;
+    if (schedule) {
+      const response = await request('POST', staff + '/' + id + '/schedule', owner);
+      expect(response.statusCode, response.body).toBe(200);
+    }
+    return id;
+  }
+  const studentPath = (id: string, action: string) => api + '/' + id + '/' + action;
+  const manage = (id: string, action: string) => staff + '/' + id + '/' + action;
+  const task = (id: string, problemId: string, action = '') => studentPath(id, 'problems/' + problemId + action);
+  async function start(id: string, actor = first) {
+    const response = await request('POST', studentPath(id, 'start'), actor);
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json();
+  }
+  async function send(id: string, actor = first, marker = '', requestKey = randomUUID()) {
+    return request('POST', task(id, problem.id, '/submit'), actor, { language: 'javascript', code: code + ' /* ' + marker + ' */', requestKey });
+  }
+  function waitForGrade(id: string, receiptId: string, actor = first) {
+    return expect.poll(async () => {
+      const result = await request('GET', studentPath(id, 'receipts/' + receiptId), actor);
+      return result.json().status;
+    }, { timeout: 12_000 }).toBe('GRADED');
+  }
+  async function close(id: string) {
+    const ended = await request('POST', manage(id, 'end'), teacher);
+    expect(ended.statusCode, ended.body).toBe(200);
+    await expect.poll(async () => (await db.practiceExam.findUnique({ where: { id } }))?.status,
+      { timeout: 8000 }).toBe('ENDED');
+  }
+
+  it('scopes staff and picker access to classes, universities, approvals, verified drafts and releases', async () => {
+    expect((await request('GET', staff + '/options', first)).statusCode).toBe(403);
+    expect((await request('GET', staff + '/options', unverified)).statusCode).toBe(403);
+    expect((await request('GET', staff + '/options')).statusCode).toBe(401);
+    const teacherOptions = (await request('GET', staff + '/options', teacher)).json();
+    expect(teacherOptions.classes.map((row: { id: string }) => row.id)).toEqual([classId]);
+    const slugs = teacherOptions.problems.map((row: { slug: string }) => row.slug);
+    expect(slugs).toEqual(expect.arrayContaining([problem.slug, bank.slug, ownDraft.slug]));
+    expect(slugs).not.toEqual(expect.arrayContaining([unverifiedDraft.slug]));
+    expect(slugs).not.toEqual(expect.arrayContaining([unreleased.slug]));
+    const peerOptions = (await request('GET', staff + '/options', peer)).json();
+    expect(peerOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(ownDraft.slug);
+    const foreignOptions = (await request('GET', staff + '/options', wrongAdmin)).json();
+    expect(foreignOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(bank.slug);
+    expect((await request('GET', staff + '/options?universityId=' + otherSchool, admin)).statusCode).toBe(404);
+    expect((await request('POST', staff, teacher, values({ classIds: [peerClass] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, admin, values({ classIds: [otherClass] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, admin, values({ problems: [{ slug: ownDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, teacher, values({ problems: [{ slug: unverifiedDraft.slug, marks: 3 }] }))).statusCode).toBe(404);
+    expect((await request('POST', staff, teacher, values({ problems: [{ slug: unreleased.slug, marks: 3 }] }))).statusCode).toBe(404);
+    const examId = await create({ classIds: [classId, peerClass] }, admin);
+    const platformExamId = await create({ classIds: [otherClass], universityId: otherSchool }, superAdmin, false);
+    expect((await request('GET', manage(platformExamId, 'live'), wrongAdmin)).statusCode).toBe(200);
+    for (const path of ['live', 'results', 'results.csv', 'candidates/' + first.id]) {
+      expect((await request('GET', manage(examId, path), wrongAdmin)).statusCode).toBe(404);
+      expect((await request('GET', manage(examId, path), teacher)).statusCode).toBe(404);
+      expect((await request('GET', manage(examId, path), first)).statusCode).toBe(403);
+    }
+    for (const [path, payload] of [
+      ['extend', { minutes: 1 }], ['end', {}], ['release', { release: true }], ['candidates/' + first.id + '/status', { disqualified: true, reason: 'test' }],
+    ] as const) expect((await request('POST', manage(examId, path), wrongAdmin, payload)).statusCode).toBe(404);
+    expect((await request('GET', manage(examId, 'live'), admin)).json().counts.enrolled).toBe(3);
+    expect((await request('GET', studentPath(platformExamId, 'lobby'), wrongSchool)).statusCode).toBe(404);
+  });
+
+  it('enforces check-in timing and computes deadlines and staff extensions on the server', async () => {
+    const id = await create({ startsAt: time(120_000).toISOString(), endsAt: time(240_000).toISOString(), lateJoinMinutes: 1 });
+    expect((await request('GET', studentPath(id, 'lobby'), first)).json()).toMatchObject({ canStart: false, problems: [] });
+    expect((await request('POST', studentPath(id, 'start'), first)).statusCode).toBe(409);
+    await db.practiceExam.update({ where: { id }, data: { startsAt: time(-90_000), endsAt: time(20_000) } });
+    expect((await request('POST', studentPath(id, 'start'), first)).statusCode).toBe(409);
+    await db.practiceExam.update({ where: { id }, data: { startsAt: time(-3_000) } });
+    const knownEnd = (await db.practiceExam.findUniqueOrThrow({ where: { id } })).endsAt;
+    const both = await Promise.all([start(id), start(id)]);
+    expect(both[0].deadline).toBe(knownEnd.toISOString());
+    expect(both[0].deadline).toBe(both[1].deadline);
+    expect(new Date(both[0].serverNow).getTime()).toBeGreaterThan(0);
+    const started = await db.practiceExamCandidate.findUniqueOrThrow({ where: { examId_userId: { examId: id, userId: first.id } } });
+    expect(started.ip).toBeTruthy();
+    expect((await request('POST', manage(id, 'extend'), teacher, { candidateId: first.id, minutes: 5 })).json()).toEqual({ updated: 1 });
+    expect((await request('POST', manage(id, 'extend'), admin, { minutes: 2 })).json()).toEqual({ updated: 2 });
+    expect((await request('GET', studentPath(id, 'lobby'), first)).json().deadline).toBe(new Date(+knownEnd + 7 * 60_000).toISOString());
+    expect((await request('POST', studentPath(id, 'finish'), first)).statusCode).toBe(200);
+    expect((await request('POST', studentPath(id, 'finish'), first)).json().status).toBe('SUBMITTED');
+  });
+
+  it('restricts the workspace to enrolled candidates and keeps pinned content through unpublish', async () => {
+    const id = await create({ problems: [{ slug: bank.slug, marks: 12 }] });
+    for (const actor of [outsider, wrongSchool, teacher]) {
+      expect((await request('GET', studentPath(id, 'lobby'), actor)).statusCode).toBe(404);
+      expect((await request('POST', studentPath(id, 'start'), actor)).statusCode).toBe(404);
+      expect((await request('GET', task(id, bank.id), actor)).statusCode).toBe(404);
+      expect((await request('PUT', task(id, bank.id, '/draft'), actor, { code, language: 'javascript' })).statusCode).toBe(404);
+      expect((await request('POST', task(id, bank.id, '/run'), actor, { code, language: 'javascript' })).statusCode).toBe(404);
+      expect((await request('POST', task(id, bank.id, '/submit'), actor, { code, language: 'javascript', requestKey: randomUUID() })).statusCode).toBe(404);
+      expect((await request('POST', studentPath(id, 'events'), actor, { type: 'COPY' })).statusCode).toBe(404);
+      expect((await request('POST', studentPath(id, 'finish'), actor)).statusCode).toBe(404);
+      expect((await request('GET', studentPath(id, 'results'), actor)).statusCode).toBe(404);
+    }
+    expect((await request('GET', task(id, bank.id), first)).statusCode).toBe(404);
+    expect((await request('POST', '/problem-bank/actions', teacher, { action: 'unpublish', slugs: [bank.slug] })).statusCode).toBe(200);
+    expect((await request('GET', '/problems/' + bank.slug, first)).statusCode).toBe(404);
+    await start(id);
+    expect((await request('GET', '/problems/' + problem.slug, first)).json().error).toBe('EXAM_ACTIVE');
+    expect((await request('GET', task(id, problem.id), first)).statusCode).toBe(404);
+    const pinned = await request('GET', task(id, bank.id), first);
+    expect(pinned.statusCode, pinned.body).toBe(200);
+    expect(pinned.body).not.toMatch(/Private exam hint|Private exam editorial|710002/);
+    expect(pinned.json().languages.map((row: { key: string }) => row.key)).toEqual(['javascript']);
+    expect((await request('POST', task(id, bank.id, '/run'), first, { code, language: 'python' })).statusCode).toBe(400);
+    expect((await request('POST', task(id, bank.id, '/run'), first, { code, language: 'javascript', testcases: [] })).statusCode).toBe(400);
+    const before = calls.length;
+    const run = await request('POST', task(id, bank.id, '/run'), first, { code, language: 'javascript' });
+    expect(run.statusCode, run.body).toBe(200);
+    expect(calls.slice(before).every((call) => !call.input.includes(hiddenMarker))).toBe(true);
+    expect(run.json().results).toHaveLength(1);
+    await db.classStudent.delete({ where: { classId_studentId: { classId, studentId: second.id } } });
+    try { expect((await request('GET', studentPath(id, 'lobby'), second)).statusCode).toBe(404); }
+    finally { await db.classStudent.create({ data: { classId, studentId: second.id } }); }
+    await close(id);
+    expect((await request('GET', task(id, bank.id), first)).statusCode).toBe(404);
+  }, 30_000);
+
+  it('keeps exam verdicts private until release and ranks partial marks by earliest best total', async () => {
+    const id = await create();
+    await start(id, first);
+    await start(id, second);
+    const one = await send(id, first, 'PART');
+    expect(one.statusCode, one.body).toBe(202);
+    expect(one.body).not.toMatch(/verdict|hiddenPassed|score/i);
+    expect((await request('GET', studentPath(id, 'receipts/' + one.json().id), second)).statusCode).toBe(404);
+    await waitForGrade(id, one.json().id);
+    const two = await send(id, second, 'PART');
+    expect(two.statusCode, two.body).toBe(202);
+    await waitForGrade(id, two.json().id, second);
+    const worse = await send(id, first, 'ZERO');
+    expect(worse.statusCode, worse.body).toBe(202);
+    await waitForGrade(id, worse.json().id);
+    const scores = (await request('GET', manage(id, 'results'), teacher)).json();
+    expect(scores.candidates.map((row: { id: string; score: number }) => [row.id, row.score])).toEqual([[first.id, 20], [second.id, 20]]);
+    expect(scores.marks[first.id][0]).toMatchObject({ awarded: 20, hiddenPassed: 2, hiddenTotal: 3, verdict: 'Wrong Answer' });
+    expect(calls.some((call) => call.priority === 'exam')).toBe(true);
+    const detail = await request('GET', manage(id, 'candidates/' + first.id), admin);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json().submissions.some((row: { code: string }) => row.code.includes('PART'))).toBe(true);
+    expect(detail.body).not.toContain(hiddenMarker);
+    const row = await db.practiceSubmission.findFirstOrThrow({ where: { examId: id, userId: first.id } });
+    expect((await request('GET', studentPath(id, 'results'), first)).statusCode).toBe(404);
+    expect((await request('POST', manage(id, 'release'), teacher, { release: true })).statusCode).toBe(409);
+    await close(id);
+    const leak = await request('POST', '/judge/submit', first, { problemSlug: problem.slug, language: 'javascript',
+      code: code + ' /* PART */', requestKey: one.json().id });
+    expect(leak.statusCode, leak.body).toBe(409);
+    expect(leak.json().error).toBe('SUBMISSION_CONFLICT');
+    expect((await request('GET', '/submissions?slug=' + problem.slug, first)).json().submissions).toEqual([]);
+    expect((await request('GET', '/submissions/' + row.id, first)).statusCode).toBe(404);
+    expect((await request('POST', '/submissions/' + row.id + '/reflection', first, { rating: 'easy' })).statusCode).toBe(404);
+    expect((await request('POST', manage(id, 'release'), teacher, { release: true })).statusCode).toBe(200);
+    const visible = await request('GET', studentPath(id, 'results'), first);
+    expect(visible.json()).toMatchObject({ score: 20, maxScore: 30, problems: [{ marks: 30, awarded: 20, verdict: 'Wrong Answer' }] });
+    expect(visible.body).not.toContain(hiddenMarker);
+    expect(visible.body).not.toContain('PART');
+    const csv = await request('GET', manage(id, 'results.csv'), teacher);
+    expect(csv.headers['content-type']).toMatch(/text\/csv/);
+    expect(csv.body).toContain('Name,Register number,Class,published,Total,Integrity events,Submitted time,Status');
+    expect((await request('POST', manage(id, 'release'), teacher, { release: false })).statusCode).toBe(200);
+    expect((await request('GET', studentPath(id, 'results'), first)).statusCode).toBe(404);
+  }, 30_000);
+
+  it('deduplicates concurrent submits, permits in-flight grace, and refuses late new requests', async () => {
+    const id = await create();
+    await start(id);
+    let unblock: () => void = () => undefined;
+    held = new Promise<void>((resolve) => { unblock = resolve; });
+    try {
+      const key = randomUUID();
+      const [one, same] = await Promise.all([send(id, first, 'WAIT', key), send(id, first, 'WAIT', key)]);
+      expect(one.statusCode, one.body).toBe(202);
+      expect(same.json().id).toBe(one.json().id);
+      expect((await send(id, first, 'different', key)).json().error).toBe('SUBMISSION_CONFLICT');
+      expect((await send(id, first, 'WAIT')).json().error).toBe('EXAM_SUBMISSION_PENDING');
+      unblock();
+      await waitForGrade(id, one.json().id);
+      moveDeadline = { examId: id, userId: first.id };
+      const inFlight = await send(id, first, 'inside grace');
+      expect(inFlight.statusCode, inFlight.body).toBe(202);
+      expect((await send(id, first, 'received late')).statusCode).toBe(404);
+      expect(await db.practiceExamAttempt.count({ where: { examId: id, userId: first.id } })).toBe(2);
+    } finally { unblock(); held = undefined; moveDeadline = undefined; }
+  });
+
+  it('auto-finalizes closed browsers and grades only the latest draft for never-submitted problems', async () => {
+    const id = await create({ problems: [{ slug: problem.slug, marks: 9 }, { slug: extra.slug, marks: 5 }] });
+    expect((await start(id)).exam.autoSubmitDrafts).toBe(true);
+    await start(id, second);
+    for (const [problemId, text] of [[problem.id, code], [extra.id, code + ' /* ZERO */'], [extra.id, code + ' /* latest */']]) {
+      const draft = await request('PUT', task(id, problemId!, '/draft'), first, { code: text, language: 'javascript' });
+      expect(draft.statusCode, draft.body).toBe(200);
+    }
+    expect((await request('GET', task(id, extra.id), first)).json().drafts[0].code).toContain('latest');
+    expect((await request('GET', task(id, extra.id), second)).json().drafts).toEqual([]);
+    const manual = await send(id);
+    expect(manual.statusCode, manual.body).toBe(202);
+    await waitForGrade(id, manual.json().id);
+    await db.practiceExamCandidate.updateMany({ where: { examId: id }, data: { deadline: time(-submissionGraceMs - 50) } });
+    await expect.poll(async () => (await db.practiceExamCandidate.findUniqueOrThrow({
+      where: { examId_userId: { examId: id, userId: first.id } },
+    })).status, { timeout: 8000 }).toBe('AUTO_SUBMITTED');
+    await sweepExams(db);
+    const auto = await db.practiceExamAttempt.findMany({ where: { examId: id, automatic: true } });
+    expect(auto.map((row) => row.problemId)).toEqual([extra.id]);
+    await waitForGrade(id, auto[0]!.id);
+    expect((await db.practiceSubmission.findFirstOrThrow({ where: { examId: id, problemId: extra.id } })).code).toContain('latest');
+    const off = await create({ autoSubmitDrafts: false });
+    await start(off);
+    expect((await request('PUT', task(off, problem.id, '/draft'), first, { code, language: 'javascript' })).statusCode).toBe(200);
+    await db.practiceExamCandidate.updateMany({ where: { examId: off, userId: first.id }, data: { deadline: time(-submissionGraceMs - 50) } });
+    await sweepExams(db);
+    expect(await db.practiceExamAttempt.count({ where: { examId: off } })).toBe(0);
+  }, 30_000);
+
+  it('caps integrity events, flags by default, and audits opt-in disqualification and reinstatement', async () => {
+    const id = await create({ maxFocusLosses: 0 });
+    await start(id);
+    expect((await request('POST', studentPath(id, 'events'), first, { type: 'FOCUS_LOST' })).statusCode).toBe(204);
+    expect((await request('GET', studentPath(id, 'lobby'), first)).json()).toMatchObject({ flagged: true, status: 'IN_PROGRESS' });
+    const key = { examId: id, userId: first.id };
+    await db.practiceExamCandidate.update({ where: { examId_userId: key }, data: { eventCount: eventCap - 1 } });
+    const responses = await Promise.all([1, 2].map(() => request('POST', studentPath(id, 'events'), first, { type: 'PASTE' })));
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([204, 429]);
+    expect((await request('POST', studentPath(id, 'finish'), first)).statusCode).toBe(200);
+    const auto = await create({ maxFocusLosses: 0, autoDisqualify: true });
+    await start(auto);
+    expect((await request('POST', studentPath(auto, 'events'), first, { type: 'FOCUS_LOST' })).statusCode).toBe(204);
+    expect((await request('GET', task(auto, problem.id), first)).statusCode).toBe(404);
+    expect((await request('GET', studentPath(auto, 'lobby'), first)).json().status).toBe('DISQUALIFIED');
+    const result = await request('POST', manage(auto, 'candidates/' + first.id + '/status'), teacher, { disqualified: false, reason: 'Reviewed event' });
+    expect(result.json()).toEqual({ status: 'IN_PROGRESS' });
+    expect(await db.auditLog.count({ where: { resourceId: auto, eventType: { in: ['practice_exam_disqualified', 'practice_exam_reinstated'] } } })).toBe(2);
+  });
+});

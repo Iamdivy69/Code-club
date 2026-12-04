@@ -40,7 +40,7 @@ export async function editorialAccess(db: Prisma.TransactionClient, userId: stri
   const actor = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (actor?.role === 'SUPER_ADMIN' || actor?.role === 'ADMIN') return true;
   if (await activeMembership(db, userId)) return true;
-  if (await db.practiceSubmission.findFirst({ where: { userId, problemId, verdict: 'ACCEPTED' }, select: { id: true } })) return true;
+  if (await db.practiceSubmission.findFirst({ where: { userId, problemId, verdict: 'ACCEPTED', examId: null }, select: { id: true } })) return true;
   return Boolean(await db.studentProgress.findFirst({ where: { studentId: userId, problemId, status: 'SOLVED' }, select: { problemId: true } }));
 }
 function billingMonth(now: Date) {

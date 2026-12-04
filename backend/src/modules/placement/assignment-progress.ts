@@ -17,7 +17,7 @@ export function assignmentEnd(assignment: AssignmentWindow, cohortArchivedAt?: D
 export async function assignmentProgress(db: Prisma.TransactionClient, assignment: AssignmentWindow, userIds: string[], cohortArchivedAt?: Date | null) {
   const rows = await db.practiceSubmission.groupBy({
     by: ['userId', 'problemId'],
-    where: { userId: { in: userIds }, problemId: { in: assignment.problemIds }, verdict: 'ACCEPTED',
+    where: { userId: { in: userIds }, problemId: { in: assignment.problemIds }, verdict: 'ACCEPTED', examId: null,
       createdAt: { gte: assignment.startsAt, lte: assignmentEnd(assignment, cohortArchivedAt) } },
   });
   const accepted = new Map<string, Set<string>>();
