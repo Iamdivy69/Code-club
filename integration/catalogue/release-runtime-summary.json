@@ -2,9 +2,9 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-04T03:10:48.134Z",
+  "generatedAt": "2026-12-04T03:23:05.494Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
-  "passed": true,
+  "passed": false,
   "checkedPairs": 1488,
   "entries": [
     {
@@ -7205,141 +7205,139 @@
     },
     {
       "slug": "n-queens",
-      "status": "passed",
-      "contentDigest": "73d003e14104ad31295d5dd9fba84cb3b8209e1679fa1f92c46c48d81600c7d3",
+      "status": "failed",
+      "contentDigest": "c3948ae536e84b3b86dc7e9e38f307a3919cbf2d4546a18611a70f051f66a7b6",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "python",
-          "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "status": "wrong-fixture-invalid",
+          "acceptedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 4,
+          "totalCases": 5
         },
         {
           "language": "cpp",
-          "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 3,
-          "totalCases": 4
+          "status": "wrong-fixture-invalid",
+          "acceptedCases": 5,
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "n-queens-ii",
       "status": "passed",
-      "contentDigest": "3dc1f35fcf694949f96229cd5941906ef12f5c6b464e0d32eb45f0d833bbbbae",
+      "contentDigest": "a1dba259bafb126272dd8008473b5e0715dd98610fbe9ce2c743b5fe2581acd9",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 4,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 5,
+          "totalCases": 6
         }
       ]
     },
     {
       "slug": "network-delay-time",
       "status": "passed",
-      "contentDigest": "9e9a0b65446fe5e4ab2a987d0823bb35f2686c1a008980d5bbf58ce936a5980f",
+      "contentDigest": "73ba6017a92e7c9771a097606f8904b8ea9e8c175570614ea69fc2e3e48db3a9",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 1,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 2,
+          "totalCases": 5
         }
       ]
     },
@@ -7836,147 +7834,147 @@
     {
       "slug": "optimize-water-distribution",
       "status": "passed",
-      "contentDigest": "ced0aa9de019c51066685b5277eae1f77e22d89cb6b9755a9a6d95de34136e51",
+      "contentDigest": "fe1d7b2f6e28707b00f246779f4e55ea7d0f675daccc5f2f796901bc861117b1",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 4,
-          "rejectedCases": 4,
-          "totalCases": 4
+          "acceptedCases": 5,
+          "rejectedCases": 5,
+          "totalCases": 5
         }
       ]
     },
     {
       "slug": "pacific-atlantic-water-flow",
       "status": "passed",
-      "contentDigest": "e7212be678cc339522e09d59ca9d1a12038ff17fbbcfc90a84e70f84b96f3cae",
+      "contentDigest": "a460b338f4c89ed0c0fc4cf898f497a9777c4eb1e9c14d30a6c8ecfc059dfa8a",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 3,
-          "rejectedCases": 2,
-          "totalCases": 3
+          "acceptedCases": 4,
+          "rejectedCases": 3,
+          "totalCases": 4
         }
       ]
     },
     {
       "slug": "palindrome-linked-list",
       "status": "passed",
-      "contentDigest": "bf0a324f840be84dc2c059d5b6713271b8c1a70614c6749a7345da49ab46927f",
+      "contentDigest": "f38106b2343c0e5b2bb2aa488aeb3a4733287ac99f276d7950d189af6ac29f77",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
+          "acceptedCases": 6,
           "rejectedCases": 2,
-          "totalCases": 5
+          "totalCases": 6
         }
       ]
     },
@@ -8074,49 +8072,49 @@
     {
       "slug": "palindromic-substrings",
       "status": "passed",
-      "contentDigest": "91e6ffa1fcbbd0a0210be204dae8c0d0fd971beef8138a472fb688a9705c6760",
+      "contentDigest": "b7683d22d2d42c50f2812f3e07570623bedcf70c2322c88ea08b05e60e09c7ee",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 2,
-          "totalCases": 5
+          "acceptedCases": 6,
+          "rejectedCases": 3,
+          "totalCases": 6
         }
       ]
     },
@@ -12174,7 +12172,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-04T03:10:48.134Z",
+  "updatedAt": "2026-12-04T03:23:05.494Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -13883,6 +13881,19 @@
         "number-of-islands",
         "number-of-lis",
         "number-of-ways-k-steps"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-04T03:23:05.494Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "n-queens",
+        "n-queens-ii",
+        "network-delay-time",
+        "optimize-water-distribution",
+        "pacific-atlantic-water-flow",
+        "palindrome-linked-list",
+        "palindromic-substrings"
       ]
     }
   ]
