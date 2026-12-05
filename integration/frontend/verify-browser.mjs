@@ -355,7 +355,7 @@ try {
   assert.equal(await collegeTeacher.getByRole('button', { name: 'Import roster', exact: true }).count(), 0);
   const assignmentHistory = collegeTeacher.getByRole('navigation', { name: 'Assignment status' });
   await assignmentHistory.getByRole('button', { name: 'Archived', exact: true }).click();
-  const historyItem = collegeTeacher.locator('article.assignment-item').filter({ hasText: 'Existing cohort exercise' });
+  const historyItem = collegeTeacher.locator('article.place-assignment').filter({ hasText: 'Existing cohort exercise' });
   await historyItem.getByRole('button', { name: 'View completion', exact: true }).click();
   await historyItem.getByRole('region', { name: 'Student completion' }).getByText('Merge Student', { exact: true }).waitFor();
   await historyItem.getByRole('list', { name: 'Remaining problems' }).getByRole('link', { name: 'Count Above a Threshold', exact: true }).waitFor();

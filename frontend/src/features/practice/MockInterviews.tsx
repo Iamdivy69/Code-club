@@ -14,6 +14,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { EmptyState, ErrorState } from '../../ui/States';
 import { slugUrl, useResource } from '../platform/resource';
 import { editorTheme } from './monaco';
+import './practice.css';
 import '../platform/learner.css';
 
 const base = '/practice/interviews';
@@ -250,10 +251,13 @@ function InterviewRoom({ session, reload }: { session: MockInterview; reload(): 
           <div className="mi-statement">
             <p>{session.problem.description}</p>
             {!!session.problem.constraints.length && <ul>{session.problem.constraints.map((line, index) => <li key={index}>{line}</li>)}</ul>}
-            {session.problem.cases.map((item) => <div className="example" key={item.index}>
-              <strong>Example {item.index + 1}</strong><p>Input</p><pre>{item.input}</pre>
-              <p>Expected output</p><pre>{item.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : item.expected}</pre>
-            </div>)}
+            {session.problem.cases.map((item) => <section className="example-block" key={item.index}>
+              <header className="example-block__head"><strong>Example {item.index + 1}</strong></header>
+              <div className="example-block__rows">
+                <div className="example-block__row"><span className="example-block__label">Input</span><pre>{item.input}</pre></div>
+                <div className="example-block__row"><span className="example-block__label">Output</span><pre>{item.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : item.expected}</pre></div>
+              </div>
+            </section>)}
           </div>
         </details>
       </section>

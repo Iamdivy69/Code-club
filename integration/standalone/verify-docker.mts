@@ -45,7 +45,7 @@ async function login(page: any, email: string, password: string) {
   results.push('Docker health and disabled Google/account mail options');
   await login(student, 'student@practice.test', env.PRACTICE_SEED_PASSWORD!);
   await student.getByLabel('Language', { exact: true }).selectOption('javascript');
-  await student.getByLabel('Topic', { exact: true }).selectOption('Arrays'); assert.ok(await student.locator('.problem-row').count() > 0);
+  await student.getByLabel('Topic', { exact: true }).selectOption('Arrays'); assert.ok(await student.locator('[data-testid^="problem-row-"]').count() > 0);
   results.push('Existing learner sign-in and catalogue topic/language filters');
   await student.goto(origin + '/practice/dashboard'); await student.getByRole('heading', { name: 'Daily quiz', exact: true }).waitFor();
   const skip = student.getByRole('button', { name: /Skip/ }); if (await skip.count()) await skip.click();
