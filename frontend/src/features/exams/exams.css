@@ -1,4 +1,4 @@
-.exam-page { max-width: 78rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3.5rem); display: grid; gap: 1.15rem; }
+.exam-page { max-width: 78rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3.5rem); display: grid; gap: 1.15rem; align-content: start; }
 .exam-page > h1, .exam-heading h1 { overflow-wrap: anywhere; }
 .exam-back { justify-self: start; color: var(--accent-text); }
 .exam-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
@@ -34,13 +34,8 @@
 .exam-metrics > div { flex: 1 1 6rem; }
 .exam-metrics dt { color: var(--text-muted); font-size: .86rem; }
 .exam-metrics dd, .exam-score { font: 600 1.25rem 'JetBrains Mono', monospace; color: var(--text-primary); margin: .25rem 0 0; }
-.exam-table-wrap { overflow: auto; border: 1px solid var(--border-default); border-radius: 8px; }
-.exam-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .87rem; }
-.exam-table td, .exam-table th { padding: .7rem .8rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border-default); }
-.exam-table td { font-variant-numeric: tabular-nums; }
-.exam-table th:first-child { position: sticky; left: 0; background: var(--surface-card); z-index: 1; }
-.exam-table thead th { background: var(--surface-card); }
-.exam-table small { display: block; font-weight: 400; }
+/* Exam result tables are also rendered on the dashboard, so their shared
+   styles live in styles/index.css rather than this route-only sheet. */
 .exam-flag, .exam-warning { color: var(--amber); }
 .exam-warning { background: color-mix(in srgb, var(--amber) 8%, var(--surface-panel)); border-bottom: 1px solid var(--border-default); padding: .65rem 1rem; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem; }
 .exam-clockbar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; background: var(--surface-panel); border-bottom: 1px solid var(--border-default); padding: .75rem 1rem; }

@@ -100,7 +100,7 @@ export function AdminAnalytics() {
     {error && <p className="error" role="alert">{error}</p>}
     <section className="feature-card">
       <h2>{data?.scope.universityName ?? 'Analytics overview'}</h2>
-      {universities.length > 0 && <label>University
+      {universities.length > 0 && <label className="analytics-scope">University
         <select value={universityId} onChange={(event) => setUniversityId(event.target.value)}>
           <option value="">All universities</option>
           {universities.map((school) => <option value={school.id} key={school.id}>{school.name}</option>)}

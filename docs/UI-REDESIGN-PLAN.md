@@ -146,7 +146,7 @@ fails its gates, DeepSeek gets one fix-up run; if that also fails, the chain sto
 changes uncommitted for review. Nothing is pushed.
 
 ## Status
-- R0 Foundation: planned
+- R0 Foundation: done (tokens, theme, UI kit, app shell; screenshots in `.v3-qa/redesign-shots/R0/`)
 - R1 Problems and solver: planned
 - R2 Learner pages: planned
 - R3 Contests, exams, classes: planned

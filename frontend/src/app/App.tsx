@@ -1,19 +1,16 @@
 import { useAuthOptions } from './auth-options';
-import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { lazy, Suspense, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, BriefcaseBusiness, ClipboardCheck, Code2, ListChecks, LogOut, Moon, Route as RouteIcon, ShieldCheck, Sun, Terminal, Trophy, UserRound, UsersRound } from 'lucide-react';
+import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Code2 } from 'lucide-react';
 import { useSession } from './session';
-import { useTheme } from './theme';
 import { api, errorMessage } from './api';
 import { AccountLinkForm } from './account-links';
 import { FirstLoginPassword } from './first-login-password';
-import { adminPages } from '../features/admin/admin-pages';
+import { Brand, LegalLinks, Shell, ThemeButton } from './Shell';
 import type { FirstLoginChallenge } from '../../../shared/src/types/practice';
 import { GoogleResult, SignInMethods } from './google-account';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
-import { NotificationLink } from '../features/platform/Notifications';
 import { VerifyCertificate } from '../features/platform/Certifications';
 import { Privacy } from '../features/legal/Privacy';
 import { Terms } from '../features/legal/Terms';
@@ -21,72 +18,12 @@ import { Terms } from '../features/legal/Terms';
 const AdminConsole = lazy(() => import('../features/admin/AdminConsole'));
 const Solver = lazy(() => import('../features/practice/Solver'));
 
-function Brand() {
-  return <Link className="brand" to="/practice" aria-label="DSA V2 Practice"><img src="/practice.svg" alt="" width="38" height="38" /></Link>;
-}
-
-function ThemeButton() {
-  const { theme, toggle } = useTheme();
-  const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
-  return <button className="icon-button" onClick={toggle} title={label} aria-label={label}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>;
-}
-
-function LegalLinks() {
-  const feedback = import.meta.env.VITE_FEEDBACK_URL;
-  return <nav className="public-footer" aria-label="Legal and feedback">
-    <Link to="/privacy">Privacy</Link>
-    <Link to="/terms">Terms</Link>
-    {feedback ? <a href={feedback} target="_blank" rel="noreferrer">Send feedback</a> : null}
-  </nav>;
-}
-
 function SignedIn({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
   const location = useLocation();
   if (loading) return <div className="screen-status" role="status">Loading your workspace…</div>;
   if (!user) return <Navigate replace to="/login" state={{ next: location.pathname + location.search }} />;
   return children;
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  const { user, logout } = useSession();
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function signOut() {
-    setBusy(true);
-    setMessage('');
-    try { await logout(); }
-    catch { setMessage('Could not sign out. Try again.'); }
-    finally { setBusy(false); }
-  }
-  return (
-    <div className="app-shell">
-      <aside className="rail" aria-label="Practice tools">
-        <Brand />
-        <NavLink end to="/practice" className="rail-link" title="Practice Problems" aria-label="Practice Problems"><ListChecks size={20} /></NavLink>
-        <NavLink to="/practice/dashboard" className="rail-link" title="Your practice" aria-label="Your practice"><Activity size={19} /></NavLink>
-        {(user?.role === 'STUDENT' || user?.role === 'TEACHER') && <NavLink to="/practice/roadmap" className="rail-link" title="Roadmap" aria-label="Roadmap"><RouteIcon size={19} /></NavLink>}
-        <NavLink to="/practice/competitions" className="rail-link" title="Competitions" aria-label="Competitions"><Trophy size={19} /></NavLink>
-        <NavLink to="/practice/exams" className="rail-link" title="Exams" aria-label="Exams"><ClipboardCheck size={19} /></NavLink>
-        <NavLink to="/practice/placement" className="rail-link" title="Placement" aria-label="Placement"><BriefcaseBusiness size={19} /></NavLink>
-        <NavLink to="/practice/community" className="rail-link" title="Community" aria-label="Community"><UsersRound size={19} /></NavLink>
-        <NavLink to="/practice/compiler" className="rail-link" title="Compiler" aria-label="Compiler"><Terminal size={19} /></NavLink>
-        {adminPages(user?.role).length > 0 && <NavLink to="/practice/admin" className="rail-link" title="Administration" aria-label="Administration"><ShieldCheck size={19} /></NavLink>}
-        <NotificationLink className="rail-link" compact />
-        <div className="rail-end">
-          <NavLink to="/account" className="rail-link" title="Sign-in methods" aria-label="Sign-in methods"><UserRound size={19} /></NavLink>
-          <ThemeButton />
-          <button className="icon-button" disabled={busy} onClick={() => void signOut()} aria-label="Sign out" title={user ? 'Sign out as ' + user.name : 'Sign out'}><LogOut size={18} /></button>
-        </div>
-      </aside>
-      <div className="shell-content">
-        <PublicAnnouncement />
-        {message && <div className="shell-message" role="alert">{message}</div>}
-        {children}
-        <LegalLinks />
-      </div>
-    </div>
-  );
 }
 
 function AccountLayout({ children }: { children: ReactNode }) {
