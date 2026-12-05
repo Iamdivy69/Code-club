@@ -156,7 +156,6 @@
 .roadmap-matrix th .muted { display: block; font-weight: 400; }
 .roadmap-matrix td { font-variant-numeric: tabular-nums; }
 .roadmap-matrix td[data-complete='true'] { color: var(--success); }
-.roadmap-order { display: flex; align-items: center; gap: .35rem; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1020px) {

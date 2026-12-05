@@ -68,7 +68,7 @@
 }
 .contest-tabs button[aria-pressed='true'] { color: var(--accent-text); border-bottom-color: var(--accent); }
 .contest-type-filter { display: grid; gap: 4px; color: var(--text-muted); font-size: .7rem; font-weight: 600; }
-.contest-type-filter select { min-height: 38px; padding: 5px 32px 5px 10px; font-size: .8rem; }
+.contest-type-filter select { min-height: 38px; padding: 5px 32px 5px 12px; font-size: .8rem; }
 
 /* ---------- Grouped list ---------- */
 .contest-groups { display: grid; gap: 20px; }
@@ -128,7 +128,7 @@
 .contest-count { color: var(--text-faint); font: 500 .72rem/1 'JetBrains Mono', monospace; }
 .contest-search { position: relative; display: flex; align-items: center; flex: 1 1 200px; min-width: 0; }
 .contest-search svg { position: absolute; left: 11px; color: var(--text-faint); pointer-events: none; }
-.contest-search input { width: 100%; padding-left: 34px; min-height: 38px; font-size: .82rem; }
+.contest-search input { width: 100%; padding: 6px 12px 6px 34px; min-height: 38px; font-size: .82rem; }
 .contest-problem-picker { max-height: 320px; padding: 7px 10px; border: 1px solid var(--border-default); border-radius: var(--radius-md); overflow: auto; background: var(--surface-raised); }
 .contest-problem-picker .check-label { min-height: 38px; padding-block: 4px; border-bottom: 1px solid var(--border-subtle); }
 .contest-problem-picker .check-label:last-child { border-bottom: 0; }
@@ -216,7 +216,7 @@
 .contest-roster__team--1 { border-color: color-mix(in srgb, var(--violet) 40%, var(--border-strong)); background: color-mix(in srgb, var(--violet) 10%, transparent); color: var(--violet); }
 .contest-roster__name { flex: 1 1 140px; min-width: 0; color: var(--text-secondary); font-size: .86rem; overflow-wrap: anywhere; }
 .contest-roster__select { display: flex; align-items: center; gap: 6px; color: var(--text-faint); font-size: .7rem; }
-.contest-roster__select select { min-height: 34px; padding: 4px 30px 4px 8px; font-size: .78rem; }
+.contest-roster__select select { min-height: 34px; padding: 4px 30px 4px 12px; font-size: .78rem; }
 .contest-roster__team-label { font-size: .76rem; }
 .contest-lobby__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .contest-lobby > .cc-btn { justify-self: start; }

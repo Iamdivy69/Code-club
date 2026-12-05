@@ -165,7 +165,7 @@
 .place-segment button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); }
 .place-search { position: relative; display: flex; align-items: center; width: 100%; }
 .place-search svg { position: absolute; left: 11px; color: var(--text-faint); pointer-events: none; }
-.place-search input { width: 100%; min-width: 0; flex: 1 1 auto; padding-left: 34px; min-height: 40px; font-size: .84rem; }
+.place-search input { width: 100%; min-width: 0; flex: 1 1 auto; padding: 6px 12px 6px 34px; min-height: 40px; font-size: .84rem; }
 .place-college__main { display: grid; gap: 16px; min-width: 0; }
 .place-cohort-detail { display: grid; gap: 16px; min-width: 0; }
 .place-cohort-detail__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 18px; }

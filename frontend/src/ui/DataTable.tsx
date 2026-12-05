@@ -101,7 +101,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cx('cc-table-wrap', stickyHeader && 'cc-table-wrap--sticky', className)} data-testid={testId}>
+    <div className={cx('cc-table-wrap', stickyHeader && 'cc-table-wrap--sticky', className)} data-testid={testId} tabIndex={0} role="region" aria-label={caption}>
       <table className="cc-table" aria-busy={loading || undefined}>
         <caption className="sr-only">{caption}</caption>
         <thead>

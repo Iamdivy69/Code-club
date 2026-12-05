@@ -3,6 +3,8 @@ import { Code2 } from 'lucide-react';
 import { api, errorMessage } from '../../app/api';
 import { ActionForm } from './ActionForm';
 import { useResource } from './resource';
+import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 
 const path = '/practice/admin/problems';
 type BankProblem = {
@@ -32,22 +34,39 @@ export function ProblemBankAdmin() {
       bank.reload();
       setMessage(row.teacherPrivate ? 'Teacher problem approved.' : 'Catalogue updated.');
     }
-    catch (error) { setError(errorMessage(error, row.teacherPrivate ? 'Could not approve this problem.' : 'Could not update publishing state.')); }
+    catch (failure) { setError(errorMessage(failure, row.teacherPrivate ? 'Could not approve this problem.' : 'Could not update publishing state.')); }
     finally { setPending(undefined); }
   }
 
   return <>
-    <section className="feature-card">
-      <h2><Code2 size={18} /> Problem catalogue</h2>
+    <section className="cc-card admin-panel" data-testid="problem-bank-admin">
+      <div className="admin-panel__head">
+        <div>
+          <h2><Code2 size={18} aria-hidden="true" /> Problem catalogue</h2>
+          <p>Approve teacher submissions and publish or unpublish catalogue problems.</p>
+        </div>
+        <Badge tone="neutral" size="sm">{bank.data?.problems.length ?? '—'} problems</Badge>
+      </div>
       {bank.data?.problems.map((row) => <div className="feature-row" key={row.slug}>
-        <div><strong>{row.title}</strong><p className="muted">{row.topic} · {row.teacherPrivate ? 'Pending approval' : row.isPublished ? 'Published' : 'Draft'}{row.contestOnly ? ' · Contest only' : ''}</p>
+        <div>
+          <strong>{row.title}</strong>
+          <p className="muted">{row.topic}</p>
+          <div className="admin-tags">
+            <Badge tone={row.teacherPrivate ? 'warning' : row.isPublished ? 'success' : 'neutral'} size="sm">
+              {row.teacherPrivate ? 'Pending approval' : row.isPublished ? 'Published' : 'Draft'}
+            </Badge>
+            {row.contestOnly && <Badge tone="violet" size="sm">Contest only</Badge>}
+          </div>
           {row.owner && <p className="muted">{row.owner.name} ({row.owner.email})</p>}
         </div>
-        <button className="button" disabled={!!pending} onClick={() => void update(row)}>{row.teacherPrivate ? 'Approve' : row.isPublished ? 'Unpublish' : 'Publish'}</button>
+        <Button size="sm" variant={row.teacherPrivate || !row.isPublished ? 'primary' : 'secondary'} disabled={!!pending} onClick={() => void update(row)}>
+          {row.teacherPrivate ? 'Approve' : row.isPublished ? 'Unpublish' : 'Publish'}
+        </Button>
       </div>)}
-      {!bank.data && !bank.error && <p role="status">Loading problem catalogue...</p>}
+      {!bank.data && !bank.error && <p role="status">Loading problem catalogue…</p>}
+      {bank.data?.problems.length === 0 && <p className="muted">No problems in the catalogue yet.</p>}
       {(error || bank.error) && <p className="error" role="alert">{error || bank.error}</p>}
-      {(message) && <p className="muted" role="status">{message || bank.error}</p>}
+      {message && <p className="admin-note admin-note--success" role="status">{message}</p>}
     </section>
     <ActionForm submit="Save as draft" onDone={bank.reload} action={async (form) => {
       let spec: unknown;

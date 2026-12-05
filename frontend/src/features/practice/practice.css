@@ -470,7 +470,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
 .stepper button:hover:not(:disabled) { background: var(--surface-hover); }
 .stepper button:disabled { opacity: .35; }
 .stepper output { min-width: 34px; text-align: center; color: var(--text-primary); font: 600 .78rem/1 'JetBrains Mono', monospace; }
-.editor-settings select { min-height: 32px; width: auto; font-size: .78rem; }
+.editor-settings select { min-height: 32px; width: auto; padding: 4px 32px 4px 12px; font-size: .78rem; }
 .editor-settings__reset { justify-self: start; }
 .editor-container { flex: 1; min-height: 0; background: var(--surface-card); }
 
