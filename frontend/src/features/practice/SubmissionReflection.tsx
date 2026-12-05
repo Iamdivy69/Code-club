@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PracticeReflectionRating, ProblemEvent, Submission } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { Button } from '../../ui/Button';
 
 const ratings = {
   easy: 'Easy',
@@ -33,8 +34,8 @@ export function SubmissionReflection({ submission, onSaved, event }:  {
   return <fieldset className="submission-reflection" disabled={pending}>
     <legend>How difficult did this problem feel?</legend>
     {submission.reflectionRating ? <p className="muted" role="status">You rated this {ratings[submission.reflectionRating].toLowerCase()}.</p>
-      : <div className="inline-controls">{(Object.keys(ratings) as PracticeReflectionRating[]).map((rating) =>
-        <button className="button" key={rating} type="button" onClick={() => void save(rating)}>{ratings[rating]}</button>,
+      : <div className="inline-controls submission-reflection__choices">{(Object.keys(ratings) as PracticeReflectionRating[]).map((rating) =>
+        <Button variant="secondary" size="sm" key={rating} type="button" onClick={() => void save(rating)}>{ratings[rating]}</Button>,
       )}</div>}
     {pending && <p className="muted" role="status">Saving your rating…</p>}
     {error && <p className="error" role="alert">{error}</p>}

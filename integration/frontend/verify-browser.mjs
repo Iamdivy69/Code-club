@@ -227,7 +227,7 @@ try {
   assert.equal(saved.status(), 200);
   const { submission } = await saved.json();
   assert.equal(submission.hiddenPassed, 2);
-  await page.getByText('4 / 4 tests passed.', { exact: true }).waitFor();
+  await page.getByText(/4 \/ 4 testcases passed/).waitFor();
   assert.equal(calls, 6);
   const rating = responseFor('/api/practice/submissions/' + submission.id + '/reflection');
   await page.getByRole('group', { name: 'How difficult did this problem feel?' }).getByRole('button', { name: 'Challenging', exact: true }).click();
@@ -600,9 +600,9 @@ try {
   await startApi(true);
   await open('/solve/count-above');
   await heading(problemName).waitFor();
-  await page.getByRole('button', { name: 'Submissions', exact: true }).click();
+  await page.getByRole('tab', { name: /^Submissions/ }).click();
   await page.getByRole('button', { name: /Accepted/ }).first().click();
-  await page.locator('.history-list').getByText('You rated this challenging.', { exact: true }).waitFor();
+  await page.locator('[data-testid="submissions-list"]').getByText('You rated this challenging.', { exact: true }).waitFor();
   await open('/practice/placement?view=student');
   await page.locator('#recruiter-messages').getByText(note, { exact: true }).waitFor();
   await open('/practice/plans');

@@ -537,21 +537,6 @@ label.check-label, .feature-form label.check-label { display: flex; align-items:
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .external-practice-stats { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .external-practice-form { display: grid; gap: 12px; }
-.custom-test { display: grid; gap: 12px; }
-.custom-test-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-.custom-test label, .compiler-input { display: grid; gap: 6px; }
-.custom-test textarea, .compiler-input textarea { font-family: "JetBrains Mono", monospace; font-size: .87rem; resize: vertical; }
-.custom-test > .button { justify-self: start; }
-.compiler-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.compiler-editor { height: clamp(350px, 64dvh, 760px); border: 1px solid var(--border-default); border-radius: 11px; overflow: hidden; }
-.compiler-console { display: grid; gap: 14px; min-width: 0; }
-.compiler-status { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
-.compiler-output h3 { font-size: .88rem; }
-.compiler-output pre { margin: 0; max-height: 280px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-@media (max-width: 800px) {
-  .compiler-grid { grid-template-columns: minmax(0, 1fr); }
-  .compiler-editor { height: clamp(270px, 43dvh, 600px); }
-}
 .join-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .join-form label { display: grid; gap: 5px; }
 .event-card:hover { border-color: var(--accent); }

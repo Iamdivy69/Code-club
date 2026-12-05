@@ -34,7 +34,7 @@ export interface DataTableProps<T> {
   sort?: SortState | null;
   defaultSort?: SortState | null;
   onSortChange?(sort: SortState | null): void;
-  rowProps?(row: T, index: number): HTMLAttributes<HTMLTableRowElement>;
+  rowProps?(row: T, index: number): HTMLAttributes<HTMLTableRowElement> & { [key: `data-${string}`]: string | undefined };
   className?: string;
   'data-testid'?: string;
 }

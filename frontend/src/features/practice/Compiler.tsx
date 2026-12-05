@@ -1,10 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Code2, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Code2, Play, RotateCcw, Terminal } from 'lucide-react';
+import { Group, Panel, Separator } from 'react-resizable-panels';
 import Editor from '@monaco-editor/react';
 import type { CompilerResult, LanguageChoice, PracticeLanguage } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useTheme } from '../../app/theme';
-import './monaco';
+import { Button } from '../../ui/Button';
+import { IconButton } from '../../ui/IconButton';
+import { Tabs } from '../../ui/Tabs';
+import { Spinner } from '../../ui/Spinner';
+import { editorTheme } from './monaco';
+import './practice.css';
 
 const templates: Record<PracticeLanguage, string> = {
   javascript: 'console.log("Hello, world!");\n',
@@ -26,6 +32,7 @@ export default function Compiler() {
   const [error, setError] = useState('');
   const [languageError, setLanguageError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [consoleTab, setConsoleTab] = useState<'input' | 'output'>('input');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,12 +47,12 @@ export default function Compiler() {
 
   const choice = languages.find((item) => item.key === language);
   const code = drafts[language] ?? templates[language];
-  async function run(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function runProgram() {
     if (busy || !choice || !code.trim()) return;
     setBusy(true);
     setError('');
     setResult(null);
+    setConsoleTab('output');
     try {
       const { data } = await api.post<CompilerResult>('/practice/compiler/run', { language, code, stdin }, { timeout: 100_000 });
       setResult(data);
@@ -56,50 +63,197 @@ export default function Compiler() {
     }
   }
 
-  return <main className="catalogue feature-page compiler-page">
-    <header className="catalogue-header"><h1>Compiler</h1></header>
-    <>{languageError && <div><p className="error" role="alert">{languageError}</p><button className="button" onClick={() => setRevision(value => value + 1)}>Retry languages</button></div>}<form className="compiler-grid" onSubmit={run}>
-      <section className="editor-section compiler-editor" aria-label="Code editor">
-        <div className="pane-toolbar">
-          <span><Code2 size={17} aria-hidden="true" /><select className="editor-language" aria-label="Compiler language" disabled={busy || !languages.length} value={language} onChange={(event) => {
-            setLanguage(event.target.value as PracticeLanguage);
-            setResult(null);
-            setError('');
-          }}>
-            {languages.length ? languages.map((item) => <option key={item.key} value={item.key}>{item.label}</option>) : <option value="javascript">JavaScript</option>}
-          </select></span>
-          <button className="button primary" type="submit" disabled={!choice || busy || !code.trim()}><Play size={16} />Run code</button>
+  const runRef = useRef(runProgram);
+  runRef.current = runProgram;
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
+      event.preventDefault();
+      void runRef.current();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const outputStatus = result?.status === 'Finished'
+    ? <strong className="is-ok">Finished</strong>
+    : result ? <strong className="is-bad">{result.status}</strong> : null;
+
+  return (
+    <main className="compiler-workspace" data-testid="compiler-page">
+      <header className="compiler-workspace__header">
+        <div className="compiler-workspace__heading">
+          <h1>Compiler</h1>
+          <p>A scratchpad for quick programs. Standard input goes to your process; stdout and diagnostics land below.</p>
         </div>
-        <div className="editor-container">
-          <Editor height="100%" language={choice?.editor ?? 'javascript'} path={'compiler:' + language} value={code}
-            theme={theme === 'dark' ? 'vs-dark' : 'light'}
-            onChange={(value) => setDrafts((items) => ({ ...items, [language]: value ?? '' }))}
-            options={{ automaticLayout: true, minimap: { enabled: false }, fontFamily: 'JetBrains Mono, monospace', fontSize: 14, tabSize: choice?.indentSize ?? 2, padding: { top: 14 }, readOnly: busy, ariaLabel: 'Program source', scrollBeyondLastLine: false }} />
+        <div className="compiler-workspace__actions">
+          <Button
+            variant="primary"
+            type="submit"
+            form="compiler-form"
+            icon={<Play size={15} />}
+            loading={busy}
+            disabled={!choice || !code.trim()}
+            aria-keyshortcuts="Control+Enter"
+          >
+            Run code
+          </Button>
         </div>
-      </section>
-      <div className="compiler-console">
-        <section className="feature-card compiler-input">
-          <label htmlFor="compiler-stdin">Standard input</label>
-          <textarea id="compiler-stdin" spellCheck={false} rows={5} maxLength={20_000} disabled={busy} value={stdin} onChange={(event) => setStdin(event.target.value)} />
-        </section>
-        <section className="feature-card compiler-output" aria-labelledby="compiler-output-title">
-          <h2 id="compiler-output-title">Output</h2>
-          {busy && <p className="muted" role="status">Running program…</p>}
-          {error && <p className="error" role="alert">{error}</p>}
-          {result && <>
-            <div className="compiler-status" role="status">
-              <strong className={result.status === 'Finished' ? 'accepted' : 'error'}>{result.status}</strong>
-              {result.time !== null && <span className="muted">{Math.round(result.time * 1000)} ms</span>}
-              {result.memory !== null && <span className="muted">{result.memory.toLocaleString()} KB</span>}
-            </div>
-            {(result.stdout || result.status === 'Finished') && <pre aria-label="Standard output">{result.stdout || 'No output'}</pre>}
-            {result.stderr && <><h3>Standard error</h3><pre>{result.stderr}</pre></>}
-            {result.compileOutput && <><h3>Compiler diagnostics</h3><pre>{result.compileOutput}</pre></>}
-            {result.truncated && <p className="muted">Output exceeded the display limit.</p>}
-          </>}
-          {!busy && !result && !error && <p className="muted">Run code to see its output.</p>}
-        </section>
-      </div>
-    </form></>
-  </main>;
+      </header>
+      <form id="compiler-form" className="compiler-workspace__body" onSubmit={(event) => { event.preventDefault(); void runProgram(); }}>
+        <Group orientation="vertical" className="compiler-panels">
+          <Panel id="compiler-editor" defaultSize="68%" minSize="30%">
+            <section className="compiler-pane" aria-label="Code editor">
+              <div className="editor-toolbar">
+                <div className="editor-toolbar__group">
+                  <Code2 size={16} aria-hidden="true" className="muted" />
+                  <span className="editor-language-wrap">
+                    <select
+                      className="editor-language"
+                      aria-label="Compiler language"
+                      disabled={busy || !languages.length}
+                      value={language}
+                      onChange={(event) => {
+                        setLanguage(event.target.value as PracticeLanguage);
+                        setResult(null);
+                        setError('');
+                      }}
+                    >
+                      {languages.length ? languages.map((item) => <option key={item.key} value={item.key}>{item.label}</option>) : <option value="javascript">JavaScript</option>}
+                    </select>
+                    <ChevronDown size={13} aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="editor-toolbar__group">
+                  <IconButton
+                    label="Reset program"
+                    size="sm"
+                    disabled={busy || !choice}
+                    onClick={() => setDrafts((items) => ({ ...items, [language]: templates[language] }))}
+                  >
+                    <RotateCcw size={16} />
+                  </IconButton>
+                </div>
+              </div>
+              <div className="editor-container">
+                <Editor
+                  height="100%"
+                  language={choice?.editor ?? 'javascript'}
+                  path={'compiler:' + language}
+                  value={code}
+                  theme={editorTheme(theme)}
+                  onChange={(value) => setDrafts((items) => ({ ...items, [language]: value ?? '' }))}
+                  options={{
+                    automaticLayout: true,
+                    minimap: { enabled: false },
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: 14,
+                    tabSize: choice?.indentSize ?? 2,
+                    padding: { top: 14 },
+                    readOnly: busy,
+                    ariaLabel: 'Program source',
+                    scrollBeyondLastLine: false,
+                    smoothScrolling: true,
+                    cursorBlinking: 'smooth',
+                    cursorSmoothCaretAnimation: 'on',
+                    renderLineHighlight: 'line',
+                    lineNumbersMinChars: 3,
+                    glyphMargin: false,
+                    overviewRulerBorder: false,
+                    hideCursorInOverviewRuler: true,
+                    scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
+                  }}
+                />
+              </div>
+            </section>
+          </Panel>
+          <Separator className="resize-handle horizontal" aria-label="Resize editor and output" />
+          <Panel id="compiler-console" minSize="18%">
+            <section className="compiler-pane" aria-label="Program input and output">
+              {languageError && (
+                <div className="compiler-output" role="alert">
+                  <p className="error">{languageError}</p>
+                  <Button size="sm" variant="secondary" onClick={() => setRevision((value) => value + 1)}>Retry languages</Button>
+                </div>
+              )}
+              <Tabs
+                ariaLabel="Compiler console"
+                value={consoleTab}
+                onChange={(id) => setConsoleTab(id as 'input' | 'output')}
+                items={[
+                  {
+                    id: 'input',
+                    label: <><Terminal size={14} aria-hidden="true" /> Input</>,
+                    content: (
+                      <div className="compiler-stdin">
+                        <label htmlFor="compiler-stdin">Standard input</label>
+                        <textarea
+                          id="compiler-stdin"
+                          spellCheck={false}
+                          rows={5}
+                          maxLength={20_000}
+                          disabled={busy}
+                          value={stdin}
+                          onChange={(event) => setStdin(event.target.value)}
+                          placeholder="Anything you want to send to the program’s stdin."
+                        />
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'output',
+                    label: <><Terminal size={14} aria-hidden="true" /> Output</>,
+                    content: (
+                      <div className="compiler-output" data-testid="compiler-output" aria-live="polite">
+                        {busy && <p className="console-busy" role="status"><Spinner size={16} /> Running your program…</p>}
+                        {!busy && !result && !error && <p className="compiler-output__empty">Run code to see its output.</p>}
+                        {error && (
+                          <div className={'verdict ' + (/runner|unavailable|not configured|not available/i.test(error) ? 'verdict--warning' : 'verdict--danger')} role="alert">
+                            <div className="verdict__copy">
+                              <h3 className="verdict__title">{/runner|unavailable|not configured|not available/i.test(error) ? 'Code runner unavailable' : 'Could not run'}</h3>
+                              <p className="verdict__sub">{error}</p>
+                            </div>
+                          </div>
+                        )}
+                        {result && (
+                          <>
+                            <div className="compiler-output__status">
+                              {outputStatus}
+                              {result.time !== null && <span className="compiler-output__meta">{Math.round(result.time * 1000)} ms</span>}
+                              {result.memory !== null && <span className="compiler-output__meta">{result.memory.toLocaleString()} KB</span>}
+                            </div>
+                            {(result.stdout || result.status === 'Finished') && (
+                              <>
+                                <h3>Standard output</h3>
+                                <pre aria-label="Standard output">{result.stdout || 'No output'}</pre>
+                              </>
+                            )}
+                            {result.stderr && (
+                              <>
+                                <h3>Standard error</h3>
+                                <pre className="is-error">{result.stderr}</pre>
+                              </>
+                            )}
+                            {result.compileOutput && (
+                              <>
+                                <h3>Compiler diagnostics</h3>
+                                <pre className="is-error">{result.compileOutput}</pre>
+                              </>
+                            )}
+                            {result.truncated && <p className="result-footnote">Output exceeded the display limit.</p>}
+                          </>
+                        )}
+                      </div>
+                    ),
+                  },
+                ]}
+                panelClassName="compiler-console-panel"
+                data-testid="compiler-console-tabs"
+              />
+            </section>
+          </Panel>
+        </Group>
+      </form>
+    </main>
+  );
 }

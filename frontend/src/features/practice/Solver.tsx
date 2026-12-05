@@ -1,23 +1,83 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Bookmark, Check, Code2, FileText, FlaskConical, History, Play, RotateCcw, Send, Terminal } from 'lucide-react';
+import {
+  ArrowLeft, Bookmark, BookOpen, ChevronDown, Code2, FileText, History, Minus, Play, Plus, RotateCcw, Send, Settings2, Terminal,
+} from 'lucide-react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
+import type { Layout } from 'react-resizable-panels';
 import Editor from '@monaco-editor/react';
-import type { PracticeCase, PracticeLanguage, PracticeReflectionRating, ProblemDetail, ProblemEvent, RunResult, Submission, SubmissionDetail, SubmissionResult, SubmitResult } from '../../../../shared/src/types/practice';
+import type { editor as MonacoEditor } from 'monaco-editor';
+import type {
+  PracticeLanguage, PracticeReflectionRating, ProblemDetail, ProblemEvent, RunResult, Submission,
+  SubmissionDetail, SubmissionResult, SubmitResult,
+} from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { useTheme } from '../../app/theme';
-import { DifficultyBadge, practiceLanguageLabels } from './Catalogue';
-import { SolverHints } from './SolverHints';
-import { SubmissionReflection } from './SubmissionReflection';
-import './monaco';
+import { Button } from '../../ui/Button';
+import { IconButton } from '../../ui/IconButton';
+import { Tabs } from '../../ui/Tabs';
+import { EmptyState, ErrorState } from '../../ui/States';
+import { EditorStatus, EditorialView, ResultConsole, StatementView, SubmissionsView, TestcaseConsole } from './solver-views';
+import { editorTheme } from './monaco';
+import './practice.css';
 
-type Tab = 'problem' | 'code' | 'results';
+type WorkspaceTab = 'problem' | 'code' | 'results';
+type ConsoleTab = 'testcase' | 'result';
 type Attempt = { code: string; language: PracticeLanguage; key: string };
+type PaneLayouts = { horizontal?: Layout; vertical?: Layout };
+type EditorPrefs = { fontSize: number; tabSize: number };
+
+const horizontalKeys = ['statement', 'work'];
+const verticalKeys = ['editor', 'console'];
+const editorPrefsKey = 'practice:editor:prefs';
 
 function fromStorage(key: string, fallback: string) {
   try { return localStorage.getItem(key) ?? fallback; }
   catch { return fallback; }
+}
+
+function toStorage(key: string, value: string) {
+  try { localStorage.setItem(key, value); }
+  catch { /* The current session still works when storage is disabled. */ }
+}
+
+function sanitiseLayout(value: unknown, keys: string[]): Layout | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const entries = keys.map((key) => [key, Number(record[key])] as const);
+  if (entries.some(([, number]) => !Number.isFinite(number) || number <= 0)) return undefined;
+  return Object.fromEntries(entries) as Layout;
+}
+
+function readLayouts(key: string): PaneLayouts {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (!raw || typeof raw !== 'object') return {};
+    const record = raw as Record<string, unknown>;
+    return {
+      horizontal: sanitiseLayout(record.horizontal, horizontalKeys),
+      vertical: sanitiseLayout(record.vertical, verticalKeys),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function readEditorPrefs(defaultTabSize = 2): EditorPrefs {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(editorPrefsKey) ?? 'null');
+    const record = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+    const fontSize = Number(record.fontSize);
+    const tabSize = Number(record.tabSize);
+    return {
+      fontSize: Number.isFinite(fontSize) ? Math.min(22, Math.max(11, Math.round(fontSize))) : 14,
+      tabSize: Number.isFinite(tabSize) && tabSize >= 1 && tabSize <= 8 ? Math.round(tabSize) : defaultTabSize,
+    };
+  } catch {
+    return { fontSize: 14, tabSize: defaultTabSize };
+  }
 }
 
 function useDesktop() {
@@ -32,72 +92,8 @@ function useDesktop() {
   return wide;
 }
 
-function expectedLabel(test: PracticeCase) {
-  return test.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : test.expected;
-}
-
-function Statement({ problem }: { problem: ProblemDetail }) {
-  return <div className="statement">
-    <div className="problem-heading"><span className="muted eyebrow">{problem.topic}</span><DifficultyBadge difficulty={problem.difficulty} />{problem.status === 'SOLVED' && <span className="solved-label accepted"><Check size={15} />Solved</span>}</div>
-    <h1>{problem.title}</h1>
-    {!problem.contestOnly && problem.publicReading !== false && <a className="inline-link" href={'/practice-reading/?slug=' + encodeURIComponent(problem.slug)} target="_blank" rel="noreferrer">Read public copy offline</a>}
-    <p>{problem.description}</p>
-    <h2>Examples</h2>
-    {problem.examples ? problem.examples.map((item, index) => <div className="example" key={index}>
-      <strong>Example {index + 1}</strong>
-      <div><span className="muted">Input</span><pre>{item.input}</pre></div>
-      <div><span className="muted">Output</span><pre>{item.output}</pre></div>
-      {item.explanation && <p>{item.explanation}</p>}
-    </div>) : problem.cases.map((item) => <div className="example" key={item.index}>
-      <strong>Case {item.index + 1}</strong>
-      <div><span className="muted">Input</span><pre>{item.input}</pre></div>
-      <div><span className="muted">Output</span><pre>{expectedLabel(item)}</pre></div>
-    </div>)}
-    <h2>Constraints</h2>
-    <ul className="constraints">{problem.constraints.map((line) => <li key={line}>{line}</li>)}</ul>
-    {problem.editorialLocked && <p className="muted">Solve this problem to unlock its editorial, or use an active Practice membership.</p>}
-    {problem.editorial && <details className="hint"><summary>Editorial</summary><p>{problem.editorial}</p></details>}
-    {problem.hints.map((hint, i) => <details className="hint" key={i}><summary>Hint {i + 1}</summary><p>{hint}</p></details>)}
-  </div>;
-}
-
-function SubmissionMetrics({ submission }: { submission: SubmissionResult }) {
-  const { runtimeMs, memoryKb, percentiles } = submission;
-  if (submission.verdict !== 'Accepted') return <p className="muted submission-metrics">
-    {runtimeMs !== null && <span>{runtimeMs} ms</span>}
-    {memoryKb !== null && <span>{memoryKb.toLocaleString()} KB</span>}
-  </p>;
-  const runtime = percentiles?.runtime ?? null;
-  const memory = percentiles?.memory ?? null;
-  return <div className="muted">
-    {runtimeMs !== null && <p className="submission-metrics">
-      <span>Runtime {runtimeMs.toLocaleString()} ms{runtime !== null && ` · beats ${runtime}% of ${practiceLanguageLabels[submission.language]} submissions`}</span>
-    </p>}
-    {memoryKb !== null && <p className="submission-metrics">
-      <span>Memory {(memoryKb / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB{memory !== null && ` · beats ${memory}%`}</span>
-    </p>}
-    {runtime === null && memory === null && <p>Not enough submissions to compare yet</p>}
-  </div>;
-}
-
-function Result({ run, submission, error, busy }: { run: RunResult | null; submission: SubmissionResult | null; error: string; busy: string | null }) {
-  if (busy) return <p className="muted" role="status">{busy === 'submit' ? 'Grading submission…' : 'Running tests…'}</p>;
-  if (error) return <p className="error" role="alert">{error}</p>;
-  if (submission) return <div role="status">
-    <strong className={submission.verdict === 'Accepted' ? 'accepted' : 'error'}>{submission.verdict}</strong>
-    <p>{submission.passed} / {submission.total} tests passed.</p>
-    {submission.diagnostic && <pre>{submission.diagnostic}</pre>}
-    <SubmissionMetrics submission={submission} />
-  </div>;
-  if (!run) return <p className="muted">Run your code to see example results here.</p>;
-  if (run.compileFailed) return <><strong className="error">Compilation Error</strong><pre>{run.error}</pre></>;
-  return <ul className="test-results">{run.results.map((item) => <li key={item.index}>
-    <details open={!item.passed}>
-      <summary><span>Case {item.index + 1}</span><span className={item.passed ? 'accepted' : 'error'}>{item.passed ? 'Passed' : 'Failed'}</span></summary>
-      <div className="case-details"><span>Expected</span><code>{expectedLabel(item)}</code><span>Actual</span><code>{item.actual || 'No output'}</code></div>
-      {item.error && <pre className="error">{item.error}</pre>}
-    </details>
-  </li>)}</ul>;
+function difficultyLabel(difficulty: ProblemDetail['difficulty']) {
+  return difficulty.charAt(0) + difficulty.slice(1).toLowerCase();
 }
 
 function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemEvent }) {
@@ -111,6 +107,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const desktop = useDesktop();
   const { competitionId, assessmentId, assignmentId } = event;
   const draftRoot = 'practice:draft:' + user?.id + ':' + initial.id + ':';
+  const layoutStoreKey = 'practice:layout:' + (user?.id ?? 'anon') + ':' + initial.id;
   const [language, setLanguage] = useState<PracticeLanguage>(() => {
     const saved = fromStorage(draftRoot + 'selected', 'javascript');
     return initial.languages.find((choice) => choice.key === saved)?.key ?? initial.languages[0]?.key ?? 'javascript';
@@ -123,8 +120,8 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const [note, setNote] = useState(initial.note);
   const [studyMessage, setStudyMessage] = useState('');
   const [studyBusy, setStudyBusy] = useState(false);
-  const [tab, setTab] = useState<Tab>('problem');
-  const [resultTab, setResultTab] = useState<'results' | 'custom' | 'history'>('results');
+  const [tab, setTab] = useState<WorkspaceTab>('problem');
+  const [consoleTab, setConsoleTab] = useState<ConsoleTab>('testcase');
   const [testInput, setTestInput] = useState(initial.cases[0]?.input ?? '{}');
   const [testExpected, setTestExpected] = useState(initial.cases[0]?.expected ?? 'null');
   const [testError, setTestError] = useState('');
@@ -137,6 +134,18 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'run' | 'custom' | 'submit' | null>(null);
   const pending = useRef<Attempt | null>(null);
+  const [layouts, setLayouts] = useState<PaneLayouts>(() => readLayouts(layoutStoreKey));
+  const [prefs, setPrefs] = useState<EditorPrefs>(() => readEditorPrefs(languageInfo?.indentSize ?? 2));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
+
+  useEffect(() => {
+    if (desktop || tab !== 'code') return;
+    const frame = window.requestAnimationFrame(() => editorRef.current?.layout());
+    return () => window.cancelAnimationFrame(frame);
+  }, [desktop, tab]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,10 +158,29 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     return () => controller.abort();
   }, [initial.slug, event]);
 
+  useEffect(() => {
+    if (!settingsOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (settingsRef.current?.contains(target) || settingsTriggerRef.current?.contains(target)) return;
+      setSettingsOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setSettingsOpen(false);
+      settingsTriggerRef.current?.focus();
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [settingsOpen]);
+
   function changeDraft(value: string) {
     setCode(value);
-    try { localStorage.setItem(key, value); }
-    catch { /* Keep the current editor usable when storage is disabled. */ }
+    toStorage(key, value);
   }
 
   function selectLanguage(value: PracticeLanguage) {
@@ -161,7 +189,23 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     setRun(null);
     setSubmission(null);
     setError('');
-    try { localStorage.setItem(draftRoot + 'selected', value); } catch { /* The current selection is still applied. */ }
+    toStorage(draftRoot + 'selected', value);
+  }
+
+  function updateLayout(side: keyof PaneLayouts, layout: Layout) {
+    setLayouts((current) => {
+      const next = { ...current, [side]: layout };
+      toStorage(layoutStoreKey, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function updatePrefs(patch: Partial<EditorPrefs>) {
+    setPrefs((current) => {
+      const next = { ...current, ...patch };
+      toStorage(editorPrefsKey, JSON.stringify(next));
+      return next;
+    });
   }
 
   async function saveStudy(changes: { note?: string; saved?: boolean }) {
@@ -196,7 +240,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     setSubmission(null);
     setError('');
     setBusy(action);
-    setResultTab('results');
+    setConsoleTab('result');
     setTab('results');
     try {
       const body = { problemSlug: problem.slug, language, code, ...event };
@@ -218,6 +262,18 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     }
   }
 
+  const executeRef = useRef(execute);
+  executeRef.current = execute;
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
+      event.preventDefault();
+      void executeRef.current(event.shiftKey ? 'submit' : 'run');
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   function refreshRating(id: string, reflectionRating: PracticeReflectionRating) {
     setSubmission((current) => current?.id === id ? { ...current, reflectionRating } : current);
     setDetail((current) => current?.id === id ? { ...current, reflectionRating } : current);
@@ -235,85 +291,280 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     }
   }
 
-  const statement = <div className="statement-pane"><Statement problem={problem} />
-    {!assessmentId && !problem.contestOnly && <SolverHints key={problem.slug} slug={problem.slug} />}
-    {!assessmentId && !competitionId && !problem.contestOnly && <div className="solver-mock-entry">
-      <Link className="button" to={'/practice/interviews/start/' + encodeURIComponent(problem.slug)}>Mock interview</Link>
-    </div>}
-    {!problem.contestOnly && <section className="solver-note">
-    <label htmlFor="personal-note">Your notes</label>
-    <textarea id="personal-note" maxLength={10000} value={note} onChange={(event) => setNote(event.target.value)} />
-    <button className="button" onClick={() => void saveStudy({ note })} disabled={studyBusy}>Save note</button>
-    {studyMessage && <p className="muted" role="status">{studyMessage}</p>}
-  </section>}</div>;
-  const editor = <div className="editor-section">
-    <div className="pane-toolbar"><span><Code2 size={17} /><select className="editor-language" aria-label="Editor language" value={language} disabled={Boolean(busy)} onChange={(event) => selectLanguage(event.target.value as PracticeLanguage)}>{problem.languages.map((choice) => <option key={choice.key} value={choice.key}>{choice.label}</option>)}</select></span><button className="icon-button" aria-label="Reset draft" title="Reset draft" disabled={Boolean(busy)} onClick={() => { if (code === starter || confirm('Replace the current draft with the starter code?')) changeDraft(starter); }}><RotateCcw size={17} /></button></div>
-    <div className="editor-container"><Editor height="100%" language={languageInfo?.editor ?? "javascript"} path={key} value={code} theme={theme === 'dark' ? 'vs-dark' : 'light'} onChange={(value) => changeDraft(value ?? '')} options={{ automaticLayout: true, minimap: { enabled: false }, fontFamily: 'JetBrains Mono, monospace', fontSize: 14, tabSize: languageInfo?.indentSize ?? 2, padding: { top: 14 }, readOnly: Boolean(busy), ariaLabel: (languageInfo?.label ?? 'Code') + ' solution', scrollBeyondLastLine: false }} /></div>
-  </div>;
-  const output = <div className="result-section">
-    <div className="pane-toolbar result-tabs" aria-label="Output views">
-      <button aria-pressed={resultTab === 'results'} onClick={() => setResultTab('results')}><Terminal size={16} /> Results</button>
-      <button aria-pressed={resultTab === 'custom'} onClick={() => setResultTab('custom')}><FlaskConical size={16} /> Custom test</button>
-      <button aria-pressed={resultTab === 'history'} onClick={() => setResultTab('history')}><History size={16} /> Submissions</button>
+  const backTo = competitionId ? '/practice/competitions/' + competitionId : assessmentId || assignmentId ? '/practice/placement' : '/practice';
+  const backLabel = competitionId ? 'Competition' : assessmentId ? 'Skills test' : assignmentId ? 'Class assignments' : 'Problems';
+  const canRun = !busy && Boolean(code.trim()) && !problem.executionPending;
+
+  const statement: ReactNode = (
+    <StatementView
+      problem={problem}
+      note={note}
+      onNoteChange={setNote}
+      noteBusy={studyBusy}
+      noteMessage={studyMessage}
+      onSaveNote={() => void saveStudy({ note })}
+      showHints={!assessmentId && !problem.contestOnly}
+      showInterview={!assessmentId && !competitionId && !problem.contestOnly}
+    />
+  );
+  const editorial: ReactNode = <EditorialView problem={problem} />;
+  const submissions: ReactNode = (
+    <SubmissionsView
+      history={history}
+      loading={historyLoading}
+      error={historyError}
+      detail={detail}
+      onOpen={(id) => void showSource(id)}
+      onSaved={refreshRating}
+      event={event}
+    />
+  );
+  const leftPane = (
+    <div className="solver-left">
+      <Tabs
+        ariaLabel="Problem views"
+        defaultValue="description"
+        items={[
+          { id: 'description', label: <><FileText size={14} aria-hidden="true" /> Description</>, content: statement },
+          { id: 'editorial', label: <><BookOpen size={14} aria-hidden="true" /> Editorial</>, content: editorial },
+          { id: 'submissions', label: <><History size={14} aria-hidden="true" /> Submissions{history.length > 0 && <span className="tab-count">{history.length}</span>}</>, content: submissions },
+        ]}
+        panelClassName="solver-left-panel"
+        data-testid="solver-view-tabs"
+      />
     </div>
-    <div className="result-body">
-      {resultTab === 'results' ? <>
-        <Result run={run} submission={submission} busy={busy} error={error} />
-        {submission?.verdict === 'Accepted' && <SubmissionReflection key={submission.id} submission={submission} onSaved={refreshRating} event={event} />}
-      </> : resultTab === 'custom' ?
-        <form className="custom-test" onSubmit={(event) => { event.preventDefault(); void execute('custom'); }}>
-          <div className="custom-test-fields">
-            <label>Input (JSON object)<textarea rows={3} maxLength={30_000} disabled={Boolean(busy)} spellCheck={false} value={testInput} onChange={(event) => setTestInput(event.target.value)} /></label>
-            <label>Expected output (JSON)<textarea rows={3} maxLength={30_000} disabled={Boolean(busy)} spellCheck={false} value={testExpected} onChange={(event) => setTestExpected(event.target.value)} /></label>
+  );
+  const editorPane = (
+    <div className="solver-editor-pane">
+      <div className="editor-toolbar">
+        <div className="editor-toolbar__group">
+          <Code2 size={16} aria-hidden="true" className="muted" />
+          <span className="editor-language-wrap">
+            <select
+              className="editor-language"
+              aria-label="Editor language"
+              value={language}
+              disabled={Boolean(busy)}
+              onChange={(event) => selectLanguage(event.target.value as PracticeLanguage)}
+            >
+              {problem.languages.map((choice) => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
+            </select>
+            <ChevronDown size={13} aria-hidden="true" />
+          </span>
+          <IconButton
+            label="Reset draft"
+            size="sm"
+            disabled={Boolean(busy)}
+            onClick={() => { if (code === starter || confirm('Replace the current draft with the starter code?')) changeDraft(starter); }}
+          >
+            <RotateCcw size={16} />
+          </IconButton>
+        </div>
+        <div className="editor-toolbar__group">
+          <IconButton
+            ref={settingsTriggerRef}
+            label="Editor settings"
+            size="sm"
+            aria-expanded={settingsOpen}
+            aria-controls="editor-settings-panel"
+            onClick={() => setSettingsOpen((value) => !value)}
+            data-testid="editor-settings-trigger"
+          >
+            <Settings2 size={16} />
+          </IconButton>
+        </div>
+        {settingsOpen && (
+          <div className="editor-settings" ref={settingsRef} id="editor-settings-panel" role="group" aria-label="Editor settings" data-testid="editor-settings">
+            <div className="editor-settings__row">
+              <span className="editor-settings__label"><strong>Font size</strong><span>Editor text size</span></span>
+              <div className="stepper" role="group" aria-label="Font size">
+                <button type="button" aria-label="Decrease font size" disabled={prefs.fontSize <= 11} onClick={() => updatePrefs({ fontSize: prefs.fontSize - 1 })}><Minus size={14} /></button>
+                <output aria-live="polite">{prefs.fontSize}</output>
+                <button type="button" aria-label="Increase font size" disabled={prefs.fontSize >= 22} onClick={() => updatePrefs({ fontSize: prefs.fontSize + 1 })}><Plus size={14} /></button>
+              </div>
+            </div>
+            <div className="editor-settings__row">
+              <span className="editor-settings__label"><strong>Tab size</strong><span>Spaces per indent</span></span>
+              <select aria-label="Tab size" value={prefs.tabSize} onChange={(event) => updatePrefs({ tabSize: Number(event.target.value) })}>
+                {[2, 4, 8].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </div>
+            <Button size="sm" variant="ghost" className="editor-settings__reset" onClick={() => updatePrefs({ fontSize: 14, tabSize: languageInfo?.indentSize ?? 2 })}>Reset editor settings</Button>
           </div>
-          {testError && <p className="error" role="alert">{testError}</p>}
-          <button type="submit" className="button" disabled={!code.trim() || Boolean(busy) || problem.executionPending}><Play size={16} />Run custom test</button>
-        </form> : <>
-        {historyError && <p className="error" role="alert">{historyError}</p>}
-        {historyLoading ? <p className="muted" role="status">Loading history…</p> : history.length === 0 ? <p className="muted">Your submissions will appear here.</p> : <ul className="history-list">
-          {history.map((item) => <li key={item.id}>
-            <button onClick={() => void showSource(item.id)} aria-expanded={detail?.id === item.id}><span className={item.verdict === 'Accepted' ? 'accepted' : 'error'}>{item.verdict}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time><span>{item.passed}/{item.total}</span></button>
-            {detail?.id === item.id && <>
-              <SubmissionMetrics submission={detail} />
-              <pre>{detail.code}</pre>
-              {detail.verdict === 'Accepted' && <SubmissionReflection key={detail.id} submission={detail} onSaved={refreshRating} event={event} />}
-            </>}
-          </li>)}
-        </ul>}
-      </>}
+        )}
+      </div>
+      <div className="editor-container">
+        <Editor
+          height="100%"
+          language={languageInfo?.editor ?? 'javascript'}
+          path={key}
+          value={code}
+          theme={editorTheme(theme)}
+          onChange={(value) => changeDraft(value ?? '')}
+          onMount={(editor) => { editorRef.current = editor; }}
+          options={{
+            automaticLayout: true,
+            minimap: { enabled: false },
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: prefs.fontSize,
+            tabSize: prefs.tabSize,
+            padding: { top: 14 },
+            readOnly: Boolean(busy),
+            ariaLabel: (languageInfo?.label ?? 'Code') + ' solution',
+            scrollBeyondLastLine: false,
+            smoothScrolling: true,
+            cursorBlinking: 'smooth',
+            cursorSmoothCaretAnimation: 'on',
+            renderLineHighlight: 'line',
+            lineNumbersMinChars: 3,
+            glyphMargin: false,
+            overviewRulerBorder: false,
+            hideCursorInOverviewRuler: true,
+            scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
+          }}
+        />
+      </div>
     </div>
-  </div>;
-  return <main className="solver">
-    {problem.executionPending && <p className="shell-message" role="status">Read &amp; edit · Code execution is not available for this problem yet.</p>}
-    <header className="solver-header">
-      <Link className="back-link" to={competitionId ? '/practice/competitions/' + competitionId : assessmentId || assignmentId ? '/practice/placement' : '/practice'}><ArrowLeft size={18} /> <span>{competitionId ? 'Competition' : assessmentId ? 'Skills test' : assignmentId ? 'Class assignments' : 'Practice Problems'}</span></Link>
-      <div className="solver-actions">
-        {!problem.contestOnly && <button className="icon-button solver-bookmark" aria-label={problem.saved ? 'Remove bookmark' : 'Bookmark problem'} aria-pressed={problem.saved} disabled={studyBusy} onClick={() => void saveStudy({ saved: !problem.saved })}><Bookmark size={18} fill={problem.saved ? 'currentColor' : 'none'} /></button>}
-        <button className="button" disabled={!code.trim() || Boolean(busy) || problem.executionPending} onClick={() => void execute('run')}><Play size={16} /> Run</button>
-        <button className="button primary" disabled={!code.trim() || Boolean(busy) || problem.executionPending} onClick={() => void execute('submit')}><Send size={16} /> Submit</button>
+  );
+  const consolePane = (
+    <div className="solver-console-pane">
+      <Tabs
+        ariaLabel="Test and result console"
+        value={consoleTab}
+        onChange={(id) => setConsoleTab(id as ConsoleTab)}
+        items={[
+          {
+            id: 'testcase',
+            label: <><FileText size={14} aria-hidden="true" /> Testcase</>,
+            content: (
+              <TestcaseConsole
+                problem={problem}
+                input={testInput}
+                expected={testExpected}
+                error={testError}
+                busy={Boolean(busy)}
+                executionPending={Boolean(problem.executionPending)}
+                hasCode={Boolean(code.trim())}
+                onInput={setTestInput}
+                onExpected={setTestExpected}
+                onRun={() => void execute('custom')}
+              />
+            ),
+          },
+          {
+            id: 'result',
+            label: <><Terminal size={14} aria-hidden="true" /> Result</>,
+            content: (
+              <ResultConsole
+                run={run}
+                submission={submission}
+                busy={busy}
+                error={error}
+                executionPending={Boolean(problem.executionPending)}
+                event={event}
+                onSaved={refreshRating}
+              />
+            ),
+          },
+        ]}
+        panelClassName="solver-console-panel"
+        data-testid="solver-console-tabs"
+      />
+    </div>
+  );
+
+  return (
+    <main className="solver-workspace" data-testid="solver">
+      <header className="solver-workspace__header">
+        <div className="solver-workspace__lead">
+          <Link className="back-link" to={backTo} aria-label={backLabel}><ArrowLeft size={17} aria-hidden="true" /><span>{backLabel}</span></Link>
+          <div className="solver-workspace__title">
+            <strong>{problem.title}</strong>
+            <span>{problem.topic} · {difficultyLabel(problem.difficulty)}{problem.status === 'SOLVED' ? ' · Solved' : ''}</span>
+          </div>
+        </div>
+        <div className="solver-workspace__actions">
+          <EditorStatus busy={busy} />
+          {!problem.contestOnly && (
+            <IconButton
+              label={problem.saved ? 'Remove bookmark' : 'Bookmark problem'}
+              aria-pressed={problem.saved}
+              disabled={studyBusy}
+              onClick={() => void saveStudy({ saved: !problem.saved })}
+              className="solver-bookmark"
+            >
+              <Bookmark size={18} fill={problem.saved ? 'currentColor' : 'none'} />
+            </IconButton>
+          )}
+          <Button
+            variant="secondary"
+            icon={<Play size={15} />}
+            onClick={() => void execute('run')}
+            disabled={!canRun}
+            aria-keyshortcuts="Control+Enter"
+            title={problem.executionPending ? 'The code runner is unavailable right now.' : 'Run examples (Ctrl+Enter)'}
+            data-testid="run-button"
+          >
+            Run
+          </Button>
+          <Button
+            variant="primary"
+            icon={<Send size={15} />}
+            onClick={() => void execute('submit')}
+            disabled={!canRun}
+            aria-keyshortcuts="Control+Shift+Enter"
+            title={problem.executionPending ? 'The code runner is unavailable right now.' : 'Submit (Ctrl+Shift+Enter)'}
+            data-testid="submit-button"
+          >
+            Submit
+          </Button>
+        </div>
+      </header>
+      {problem.executionPending && (
+        <div className="solver-unavailable" role="status">
+          <Terminal size={16} aria-hidden="true" />
+          <p><strong>Code runner unavailable.</strong> You can still read, edit and save your draft. Check back later to run or submit.</p>
+        </div>
+      )}
+      <div className="solver-workspace__body">
+        {desktop ? (
+          <Group
+            orientation="horizontal"
+            className="solver-panels"
+            defaultLayout={layouts.horizontal}
+            onLayoutChanged={(layout) => updateLayout('horizontal', layout)}
+          >
+            <Panel id="statement" defaultSize="42%" minSize="26%">{leftPane}</Panel>
+            <Separator className="resize-handle vertical" aria-label="Resize problem and code panes" />
+            <Panel id="work" minSize="32%">
+              <Group
+                orientation="vertical"
+                defaultLayout={layouts.vertical}
+                onLayoutChanged={(layout) => updateLayout('vertical', layout)}
+              >
+                <Panel id="editor" defaultSize="60%" minSize="30%">{editorPane}</Panel>
+                <Separator className="resize-handle horizontal" aria-label="Resize editor and results" />
+                <Panel id="console" minSize="18%">{consolePane}</Panel>
+              </Group>
+            </Panel>
+          </Group>
+        ) : (
+          <>
+            <nav className="mobile-tabs" aria-label="Workspace panes">
+              <button type="button" aria-pressed={tab === 'problem'} onClick={() => setTab('problem')}><FileText size={15} aria-hidden="true" /> Problem</button>
+              <button type="button" aria-pressed={tab === 'code'} onClick={() => setTab('code')}><Code2 size={15} aria-hidden="true" /> Code</button>
+              <button type="button" aria-pressed={tab === 'results'} onClick={() => setTab('results')}><Terminal size={15} aria-hidden="true" /> Results</button>
+            </nav>
+            <div className="solver-mobile-panels">
+              <div hidden={tab !== 'problem'}>{leftPane}</div>
+              <div hidden={tab !== 'code'}>{editorPane}</div>
+              <div hidden={tab !== 'results'}>{consolePane}</div>
+            </div>
+          </>
+        )}
       </div>
-    </header>
-    {desktop ? <Group orientation="horizontal" className="solver-panels">
-      <Panel defaultSize="42%" minSize="24%">{statement}</Panel>
-      <Separator className="resize-handle vertical" aria-label="Resize problem and code panes" />
-      <Panel minSize="30%"><Group orientation="vertical">
-        <Panel defaultSize="62%" minSize="28%">{editor}</Panel>
-        <Separator className="resize-handle horizontal" aria-label="Resize editor and results" />
-        <Panel minSize="20%">{output}</Panel>
-      </Group></Panel>
-    </Group> : <>
-      <nav className="mobile-tabs" aria-label="Workspace panes">
-        <button aria-pressed={tab === 'problem'} onClick={() => setTab('problem')}><FileText size={16} /> Problem</button>
-        <button aria-pressed={tab === 'code'} onClick={() => setTab('code')}><Code2 size={16} /> Code</button>
-        <button aria-pressed={tab === 'results'} onClick={() => setTab('results')}><Terminal size={16} /> Results</button>
-      </nav>
-      <div className="mobile-panels">
-        <div hidden={tab !== 'problem'}>{statement}</div>
-        <div hidden={tab !== 'code'}>{editor}</div>
-        <div hidden={tab !== 'results'}>{output}</div>
-      </div>
-    </>}
-  </main>;
+    </main>
+  );
 }
 
 export default function Solver({ initial }: { initial?: ProblemDetail }) {
@@ -341,6 +592,25 @@ function LoadProblem({ slug, event }: { slug: string; event: ProblemEvent }) {
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(errorMessage(reason, 'Could not load the practice problem.')); });
     return () => controller.abort();
   }, [slug, retry, event]);
-  if (error) return <main className="screen-status"><p role="alert">{error}</p><div className="inline-actions"><Link to="/practice">Back to Practice</Link><button className="button" onClick={() => { setError(''); setRetry((value) => value + 1); }}>Try again</button></div></main>;
-  return problem ? <Workspace initial={problem} event={event} /> : <div className="screen-status" role="status">Loading problem…</div>;
+  if (error) {
+    return (
+      <main className="solver-status-page">
+        <ErrorState
+          title="The problem did not load"
+          message={error}
+          onRetry={() => { setError(''); setRetry((value) => value + 1); }}
+          data-testid="solver-error"
+        />
+        <Link className="back-link" to="/practice"><ArrowLeft size={16} aria-hidden="true" />Back to problems</Link>
+      </main>
+    );
+  }
+  if (!problem) {
+    return (
+      <main className="solver-status-page" role="status" aria-live="polite">
+        <EmptyState title="Loading problem…" description="Fetching the statement, starter code and examples." icon={<Code2 size={20} />} />
+      </main>
+    );
+  }
+  return <Workspace initial={problem} event={event} />;
 }

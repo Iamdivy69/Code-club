@@ -222,9 +222,6 @@
 }
 .cc-footer .public-footer { padding: 0; justify-content: flex-end; }
 
-/* Solver keeps its full-height workspace under the top bar. */
-.solver { height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px)); }
-
 /* ---------- Command palette (keyboard-first, no entrance animation) ---------- */
 .cc-command {
   width: min(680px, 92vw);
