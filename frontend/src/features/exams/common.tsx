@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../../app/api';
+import { Badge } from '../../ui/Badge';
+import type { BadgeTone } from '../../ui/Badge';
+import { ErrorState } from '../../ui/States';
 
 export const examRoot = '/practice/exams';
 export const staffRoot = examRoot + '/staff';
@@ -11,8 +14,31 @@ const labels: Record<string, string> = {
   DISQUALIFIED: 'Disqualified', QUEUED: 'Grading', GRADED: 'Graded', FAILED: 'Grading failed',
 };
 
-export function ExamStatus({ status }: { status: string }) {
-  return <span className="exam-status" data-status={status}>{labels[status] ?? status}</span>;
+const tones: Record<string, BadgeTone> = {
+  DRAFT: 'neutral',
+  SCHEDULED: 'info',
+  LIVE: 'accent',
+  ENDED: 'warning',
+  RESULTS_RELEASED: 'success',
+  NOT_STARTED: 'neutral',
+  IN_PROGRESS: 'accent',
+  SUBMITTED: 'success',
+  AUTO_SUBMITTED: 'warning',
+  DISQUALIFIED: 'danger',
+  QUEUED: 'info',
+  GRADED: 'success',
+  FAILED: 'danger',
+};
+
+export function examStatusLabel(status: string) {
+  return labels[status] ?? status;
+}
+
+export function ExamStatus({ status, className }: { status: string; className?: string }) {
+  const live = status === 'LIVE' || status === 'IN_PROGRESS' || status === 'QUEUED';
+  return <Badge tone={tones[status] ?? 'neutral'} dot={live} size="sm" className={className} title={examStatusLabel(status)}>
+    {examStatusLabel(status)}
+  </Badge>;
 }
 
 export function ExamBack({ to = examRoot, children = 'Exams' }: { to?: string; children?: string }) {
@@ -20,7 +46,12 @@ export function ExamBack({ to = examRoot, children = 'Exams' }: { to?: string; c
 }
 
 export function ExamError({ message }: { message: string }) {
-  return message ? <p className="error" role="alert">{message}</p> : null;
+  return message ? <p className="error exam-error" role="alert">{message}</p> : null;
+}
+
+/** Error state with a retry action, used by the redesigned index and builders. */
+export function ExamErrorState({ message, retry }: { message: string; retry?(): void }) {
+  return message ? <ErrorState title="This page could not load" message={message} onRetry={retry} /> : null;
 }
 
 export function useExamResource<T>(path: string, interval = 0) {
@@ -71,5 +102,15 @@ export function clockLabel(deadline: string, now: number) {
   return (hours ? hours + ':' : '') + String(minutes).padStart(2, '0') + ':' + String(remaining).padStart(2, '0');
 }
 
+/** Coarse countdown for lobbies: days and hours while the wait is long, then a clock. */
+export function countdownLabel(deadline: string, now: number) {
+  const seconds = Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
+  if (seconds >= 86_400) return Math.floor(seconds / 86_400) + 'd ' + Math.floor((seconds % 86_400) / 3_600) + 'h';
+  if (seconds >= 3_600) return Math.floor(seconds / 3_600) + 'h ' + String(Math.floor((seconds % 3_600) / 60)).padStart(2, '0') + 'm';
+  return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+}
+
 export const dateLabel = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export const dayLabel = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+export const timeLabel = (value: string) => new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 export const markLabel = (marks: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(marks);

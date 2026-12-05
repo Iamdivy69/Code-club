@@ -315,6 +315,7 @@
 
 /* ---------- Table ---------- */
 .cc-table-wrap {
+  position: relative;
   max-width: 100%;
   overflow: auto;
   border: 1px solid var(--border-default);
@@ -336,12 +337,15 @@
   text-align: start;
   white-space: nowrap;
 }
-.cc-table tbody td {
+.cc-table tbody td,
+.cc-table tbody th {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
-.cc-table tbody tr:last-child td { border-bottom: 0; }
+.cc-table tbody th { text-align: start; font-weight: 600; }
+.cc-table tbody tr:last-child td,
+.cc-table tbody tr:last-child th { border-bottom: 0; }
 .cc-table__row { transition: background-color 120ms var(--ease-out); }
 .cc-table__row--skeleton .cc-skeleton { width: 62%; }
 .cc-table__row--empty td { padding: 18px; color: var(--text-muted); }

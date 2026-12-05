@@ -1,12 +1,23 @@
 import { Fragment, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Clock, LockKeyhole, Shield, Trophy, Users } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock, Crown, LockKeyhole, Search, Shield, Swords,
+  Trophy, Users,
+} from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { ProblemSummary } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
+import { Badge } from '../../ui/Badge';
+import type { BadgeTone } from '../../ui/Badge';
+import { DifficultyBadge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { PageHeader } from '../../ui/PageHeader';
+import { EmptyState } from '../../ui/States';
 import { slugUrl, useResource } from './resource';
 import { canOpenProblemBank, problemBankPage } from '../practice/problem-bank-input';
+import { clockLabel, countdownLabel } from '../exams/common';
+import './contests.css';
 
 type Event = { id: string; title: string; description: string; kind: 'CONTEST' | 'BATTLE'; isPrivate: boolean;
   startsAt: string | null; endsAt: string | null; status: 'Lobby' | 'Upcoming' | 'Active' | 'Ended'; submitGraceSeconds: number;
@@ -21,12 +32,45 @@ type Competition = Omit<Event, 'players'> & {
   rows: Array<{ displayName: string; team: number | null; points: number; solved: number; own: boolean }>;
 };
 type RosterEntry = { userId?: string; displayName: string; team: number | null; own: boolean };
+type StatusTab = 'all' | 'upcoming' | 'live' | 'past';
 const teamLabel = (team: number | null) => team === 0 ? 'Team Alpha' : team === 1 ? 'Team Beta' : 'Unassigned';
 const dateLabel = (value: string) => new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const eventUrl = (id: string) => '/practice/competitions/' + id;
+const eventDay = (value: string) => new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const eventTime = (value: string) => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const statusTone: Record<Event['status'], BadgeTone> = { Lobby: 'info', Upcoming: 'info', Active: 'accent', Ended: 'neutral' };
+const statusLabel: Record<Event['status'], string> = { Lobby: 'Lobby', Upcoming: 'Upcoming', Active: 'Live', Ended: 'Ended' };
 function localInput(value: number) {
   const date = new Date(value);
   return new Date(value - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+function inStatus(event: Event, tab: StatusTab) {
+  if (tab === 'all') return true;
+  if (tab === 'live') return event.status === 'Active';
+  if (tab === 'past') return event.status === 'Ended';
+  return event.status === 'Upcoming' || event.status === 'Lobby';
+}
+function useNow(active: boolean) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return now;
+}
+
+function EventWhen({ event, now }: { event: Event; now: number }) {
+  if (event.status === 'Active' && event.endsAt) return <span className="contest-when contest-when--live">
+    <Clock size={13} aria-hidden="true" /> {clockLabel(event.endsAt, now)} remaining
+  </span>;
+  if (event.status === 'Upcoming' && event.startsAt) return <span className="contest-when">
+    <Clock size={13} aria-hidden="true" /> starts in {countdownLabel(event.startsAt, now)}
+  </span>;
+  if (event.status === 'Lobby') return <span className="contest-when"><Swords size={13} aria-hidden="true" /> waiting for host</span>;
+  if (event.endsAt) return <span className="contest-when"><CalendarDays size={13} aria-hidden="true" /> ended {dateLabel(event.endsAt)}</span>;
+  return null;
 }
 
 function CreateEvent({ cancelled }: { cancelled(): void }) {
@@ -65,32 +109,58 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
     } catch (reason) { setNotice(errorMessage(reason, 'Could not create the competition.')); }
     finally { setBusy(false); }
   }
-  return <form className="feature-card feature-form" onSubmit={create}>
-    <h2>Create competition</h2>
-    <label>Title<input name="title" minLength={battle ? 1 : 3} maxLength={100} required /></label>
-    <label>Description<textarea name="description" maxLength={battle ? 300 : 1000} rows={3} /></label>
-    <div className="field-grid">
-      <label>Format<select name="kind" value={kind} onChange={(event) => { setSelected([]); setKind(event.target.value === 'BATTLE' ? 'BATTLE' : 'CONTEST'); }}><option value="CONTEST">Contest</option><option value="BATTLE">Battle room</option></select></label>
-      {battle ? <Fragment key="battle">
-        <label>Match duration (minutes)<input type="number" name="duration" min={student ? 30 : 1} max={student ? 240 : 10080} defaultValue={30} required /></label>
-        <label>Players per team<input type="number" name="teamSize" min={2} max={6} defaultValue={4} required /></label>
-      </Fragment> : <Fragment key="contest">
-        <label>Visibility<select name="visibility"><option value="private">Invite only</option>{user && !student && <option value="public">Public</option>}</select></label>
-        <label>Starts<input type="datetime-local" required name="start" defaultValue={localInput(Date.now())} /></label>
-        <label>Ends<input type="datetime-local" required name="end" defaultValue={localInput(Date.now() + 3_600_000)} /></label>
-        <label>Submit grace (seconds)<input type="number" name="grace" min={0} max={300} defaultValue={5} required /></label>
-      </Fragment>}
+  return <form className="contest-create" onSubmit={create} data-testid="create-event-form">
+    <div className="contest-create__head">
+      <div><span className="eyebrow">Host a room</span><h2>Create competition</h2>
+        <p className="muted">A contest runs in a window. A battle room starts when the host starts it.</p></div>
+      <Button variant="ghost" onClick={cancelled}>Cancel</Button>
     </div>
-    {battle && <p className="muted">Players join by invite code. The timer starts when the host starts the battle.</p>}
-    <label>Search problems<input type="search" placeholder="Search by title or slug" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-    <fieldset className="problem-picker"><legend>Problems ({selected.length}/{problemLimit})</legend>
-      {catalogue.error && <p role="alert" className="error">{catalogue.error}</p>}
-      {problems?.length === 0 && <p className="muted">No matching problems.</p>}
-      {problems?.map((item) => <label className="check-label" key={item.slug}><input type="checkbox"
-        checked={selected.includes(item.slug)} disabled={!selected.includes(item.slug) && selected.length >= problemLimit} onChange={(event) => setSelected((slugs) => event.target.checked ? [...slugs, item.slug] : slugs.filter((slug) => slug !== item.slug))} />{item.title}{item.contestOnly && <span className="muted">{item.mine ? '(Mine)' : '(Contest only)'}</span>}</label>)}
-    </fieldset>
+    <div className="contest-create__grid">
+      <div className="contest-create__col">
+        <label className="contest-field">Title<input name="title" minLength={battle ? 1 : 3} maxLength={100} required placeholder={battle ? 'Friday night battle' : 'Arrays sprint'} /></label>
+        <label className="contest-field">Description<textarea name="description" maxLength={battle ? 300 : 1000} rows={3} placeholder="What participants should know." /></label>
+        <label className="contest-field">Format<select name="kind" value={kind} onChange={(event) => { setSelected([]); setKind(event.target.value === 'BATTLE' ? 'BATTLE' : 'CONTEST'); }}><option value="CONTEST">Contest</option><option value="BATTLE">Battle room</option></select></label>
+        {battle ? <Fragment key="battle">
+          <div className="contest-form-grid">
+            <label className="contest-field">Match duration (minutes)<input type="number" name="duration" min={student ? 30 : 1} max={student ? 240 : 10080} defaultValue={30} required /></label>
+            <label className="contest-field">Players per team<input type="number" name="teamSize" min={2} max={6} defaultValue={4} required /></label>
+          </div>
+          <p className="contest-note">Players join by invite code. The timer starts when the host starts the battle.</p>
+        </Fragment> : <Fragment key="contest">
+          <label className="contest-field">Visibility<select name="visibility"><option value="private">Invite only</option>{user && !student && <option value="public">Public</option>}</select></label>
+          <div className="contest-form-grid">
+            <label className="contest-field">Starts<input type="datetime-local" required name="start" defaultValue={localInput(Date.now())} /></label>
+            <label className="contest-field">Ends<input type="datetime-local" required name="end" defaultValue={localInput(Date.now() + 3_600_000)} /></label>
+          </div>
+          <label className="contest-field">Submit grace (seconds)<input type="number" name="grace" min={0} max={300} defaultValue={5} required /></label>
+          <p className="contest-note">Submissions that arrive after the end time are refused, except for one already in flight within the grace.</p>
+        </Fragment>}
+      </div>
+      <div className="contest-create__col contest-create__problems">
+        <div className="contest-create__problem-head">
+          <div><span className="eyebrow">Problem set</span><h3>Problems <span className="contest-count">{selected.length} / {problemLimit}</span></h3></div>
+          <label className="contest-search"><Search size={15} aria-hidden="true" /><span className="sr-only">Search problems</span>
+            <input type="search" placeholder="Search by title or slug" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search problems" />
+          </label>
+        </div>
+        {catalogue.error && <p role="alert" className="error">{catalogue.error}</p>}
+        <fieldset className="problem-picker contest-problem-picker"><legend className="sr-only">Problems</legend>
+          {problems?.length === 0 && <p className="muted">No matching problems.</p>}
+          {problems?.map((item) => <label className="check-label" key={item.slug}>
+            <input type="checkbox" checked={selected.includes(item.slug)} disabled={!selected.includes(item.slug) && selected.length >= problemLimit}
+              onChange={(event) => setSelected((slugs) => event.target.checked ? [...slugs, item.slug] : slugs.filter((slug) => slug !== item.slug))} />
+            <span>{item.title}{item.contestOnly && <span className="muted"> {item.mine ? '(Mine)' : '(Contest only)'}</span>}</span>
+          </label>)}
+        </fieldset>
+      </div>
+    </div>
     {notice && <p className="error" role="alert">{notice}</p>}
-    <div className="inline-controls"><button className="button primary" disabled={busy || !selected.length || selected.length > problemLimit}>{battle ? 'Create battle room' : 'Create competition'}</button><button className="button" type="button" onClick={cancelled}>Cancel</button></div>
+    <div className="contest-create__foot">
+      <span className="contest-note">{selected.length === 0 ? 'Choose at least one problem.' : selected.length + ' selected.'}</span>
+      <Button type="submit" variant="primary" disabled={busy || !selected.length || selected.length > problemLimit} loading={busy}>
+        {battle ? 'Create battle room' : 'Create competition'}
+      </Button>
+    </div>
   </form>;
 }
 
@@ -100,7 +170,8 @@ export default function Competitions() {
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const filter = params.get('type') ?? 'all';
+  const type = params.get('type') ?? 'all';
+  const tab = (params.get('state') as StatusTab | null) ?? 'all';
   const navigate = useNavigate();
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNotice('');
@@ -110,30 +181,106 @@ export default function Competitions() {
       navigate(eventUrl(data.id));
     } catch (reason) { setNotice(errorMessage(reason, 'Could not join with that code.')); }
   }
-  const events = list.data?.events.filter((item) => filter === 'all' || (filter === 'private' ? item.isPrivate && item.kind === 'CONTEST' : filter === 'public' ? !item.isPrivate && item.kind === 'CONTEST' : item.kind === 'BATTLE'));
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header">
-      <div><h1>Competitions</h1><p className="muted">Solve problems in timed contests or compete in teams.</p></div>
-      <div className="inline-controls">
-        {canOpenProblemBank(user?.role) && <Link className="button" to={problemBankPage}>Problem Bank</Link>}
-        <Link className="button" to="/practice/leaderboard">Leaderboard</Link>
-        <button className="button primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</button>
-      </div>
-    </header>
+  function update(next: { type?: string; state?: StatusTab }) {
+    const query = new URLSearchParams(params);
+    if (next.type !== undefined) { if (next.type === 'all') query.delete('type'); else query.set('type', next.type); }
+    if (next.state !== undefined) { if (next.state === 'all') query.delete('state'); else query.set('state', next.state); }
+    setParams(query);
+  }
+  const byType = list.data?.events.filter((item) => type === 'all' || (type === 'private' ? item.isPrivate && item.kind === 'CONTEST' : type === 'public' ? !item.isPrivate && item.kind === 'CONTEST' : item.kind === 'BATTLE'));
+  const visible = byType?.filter((item) => inStatus(item, tab));
+  const live = visible?.filter((item) => item.status === 'Active') ?? [];
+  const upcoming = visible?.filter((item) => item.status === 'Upcoming' || item.status === 'Lobby') ?? [];
+  const past = visible?.filter((item) => item.status === 'Ended') ?? [];
+  const groups: Array<{ id: string; label: string; events: Event[]; hint: string }> = [
+    { id: 'live', label: 'Live now', events: live, hint: 'Running now. Points update as submissions are judged.' },
+    { id: 'upcoming', label: 'Upcoming', events: upcoming, hint: 'Scheduled contests and battle lobbies waiting for players.' },
+    { id: 'past', label: 'Past', events: past, hint: 'Finished rooms with final standings.' },
+  ].filter((group) => group.events.length > 0);
+  const now = useNow(Boolean(visible?.some((item) => item.status === 'Active' || item.status === 'Upcoming')));
+  const liveCount = byType?.filter((item) => item.status === 'Active').length ?? 0;
+  const upcomingCount = byType?.filter((item) => item.status === 'Upcoming' || item.status === 'Lobby').length ?? 0;
+
+  return <main className="contest-page">
+    <PageHeader
+      title="Contests"
+      subtitle="Solve against the clock in contests or meet another team in a battle room."
+      meta={<>
+        <span className={`contest-pulse ${liveCount ? 'is-live' : ''}`}><i aria-hidden="true" />{liveCount ? liveCount + ' live now' : 'No live rooms'}</span>
+        <span className="contest-pulse">{upcomingCount} upcoming</span>
+      </>}
+      actions={<>
+        {canOpenProblemBank(user?.role) && <Link className="cc-btn cc-btn--secondary" to={problemBankPage}>Problem Bank</Link>}
+        <Link className="cc-btn cc-btn--secondary" to="/practice/leaderboard">Leaderboard</Link>
+        <Button variant="primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</Button>
+      </>}
+      data-testid="contests-header"
+    />
     {creating ? <CreateEvent cancelled={() => setCreating(false)} /> : <>
-      <form className="join-form feature-card" onSubmit={join}><label>Invite code<input name="invite" required maxLength={12} autoComplete="off" /></label><button className="button">Join</button>
-        {notice && <p role="alert" className="error">{notice}</p>}
+      <form className="contest-join" onSubmit={join}>
+        <span className="contest-join__icon" aria-hidden="true"><LockKeyhole size={17} /></span>
+        <label className="contest-field contest-join__field">Join with an invite code
+          <input name="invite" required maxLength={12} autoComplete="off" placeholder="e.g. 03FF30F60CC8" />
+        </label>
+        <Button type="submit">Join</Button>
+        {notice && <p role="alert" className="error contest-join__error">{notice}</p>}
       </form>
-      <nav className="feature-tabs" aria-label="Competition filters">{[['all', 'All'], ['public', 'Public contests'], ['private', 'Private contests'], ['battle', 'Battle rooms']].map(([key, title]) =>
-        <button key={key} aria-pressed={filter === key} onClick={() => setParams(key === 'all' ? {} : { type: key! })}>{title}</button>)}</nav>
-      {list.error ? <p className="error" role="alert">{list.error}</p> : !events ? <p role="status">Loading competitions…</p> : !events.length ?
-        <p className="empty-state">No competitions in this view.</p> : <div className="feature-grid">
-          {events.map((item) => <Link to={eventUrl(item.id)} className="feature-card event-card" key={item.id}>
-            <div className="feature-row"><span className="eyebrow muted">{item.kind === 'BATTLE' ? 'Battle room' : 'Contest'}</span><span className={item.status === 'Active' ? 'accepted' : 'muted'}>{item.status}</span></div>
-            <h2>{item.title} {item.isPrivate && <LockKeyhole size={16} />}</h2>
-            <span className="muted"><Clock size={15} /> {item.startsAt ? dateLabel(item.startsAt) : 'Waiting for host'}</span>
-            <span className="muted"><Users size={15} /> {item.players} joined <ArrowRight size={16} className="event-arrow" /></span>
-          </Link>)}
+
+      <div className="contest-filterbar">
+        <nav className="learn-tabs contest-tabs" aria-label="Competition status">
+          {([['all', 'All'], ['upcoming', 'Upcoming'], ['live', 'Live'], ['past', 'Past']] as Array<[StatusTab, string]>).map(([id, label]) =>
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => update({ state: id })}>{label}</button>)}
+        </nav>
+        <label className="contest-type-filter">Show
+          <select value={type} onChange={(event) => update({ type: event.target.value })}>
+            <option value="all">Everything</option>
+            <option value="public">Public contests</option>
+            <option value="private">Invite-only contests</option>
+            <option value="battle">Battle rooms</option>
+          </select>
+        </label>
+      </div>
+
+      {list.error ? <p className="error" role="alert">{list.error} <button type="button" className="cc-btn cc-btn--secondary cc-btn--sm" onClick={list.reload}>Retry</button></p>
+        : !visible ? <p role="status">Loading competitions…</p>
+        : visible.length === 0 ? <EmptyState icon={<Trophy size={22} />}
+          title={creating ? 'Nothing to show' : tab === 'all' ? 'No competitions in this view' : 'Nothing here yet'}
+          description={tab === 'all' ? 'Change the show filter, join with a code, or create the first room.' : 'Try another status or show filter.'}
+          action={<Button variant="secondary" onClick={() => { update({ type: 'all', state: 'all' }); }}>Reset filters</Button>} />
+        : <div className="contest-groups">
+          {groups.map((group) => <section className="contest-group" key={group.id} aria-labelledby={'contest-group-' + group.id}>
+            <div className="contest-group__head">
+              <div><h2 id={'contest-group-' + group.id}>{group.label}</h2><p>{group.hint}</p></div>
+              <span className="contest-group__count">{group.events.length}</span>
+            </div>
+            <div className="contest-list">
+              {group.events.map((item) => <Link to={eventUrl(item.id)} className="contest-row" key={item.id} data-testid={`contest-row-${item.id}`}>
+                <span className="contest-row__when">
+                  <strong>{item.startsAt ? eventDay(item.startsAt) : '—'}</strong>
+                  <span>{item.startsAt ? eventTime(item.startsAt) : 'Lobby'}</span>
+                </span>
+                <span className="contest-row__main">
+                  <span className="contest-row__badges">
+                    <Badge tone={item.kind === 'BATTLE' ? 'violet' : 'info'} size="sm" icon={item.kind === 'BATTLE' ? <Swords size={11} aria-hidden="true" /> : <Trophy size={11} aria-hidden="true" />}>{item.kind === 'BATTLE' ? 'Battle room' : 'Contest'}</Badge>
+                    {item.isPrivate && <Badge tone="neutral" size="sm" icon={<LockKeyhole size={11} aria-hidden="true" />}>Invite only</Badge>}
+                  </span>
+                  <span className="contest-row__title">{item.title}</span>
+                  {item.description && <span className="contest-row__desc">{item.description}</span>}
+                  <span className="contest-row__meta">
+                    <span><Users size={13} aria-hidden="true" /> {item.players} {item.players === 1 ? 'player' : 'players'}</span>
+                    {item.kind === 'BATTLE'
+                      ? <span><Clock size={13} aria-hidden="true" /> {item.battleDurationMinutes} min match · teams of {item.battleMaxTeamSize}</span>
+                      : <span><Clock size={13} aria-hidden="true" /> {item.startsAt && item.endsAt ? Math.max(0, Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000)) : '—'} min window</span>}
+                  </span>
+                </span>
+                <span className="contest-row__side">
+                  <Badge tone={statusTone[item.status]} dot={item.status === 'Active'}>{statusLabel[item.status]}</Badge>
+                  <EventWhen event={item} now={now} />
+                  <ChevronRight size={17} className="contest-row__arrow" aria-hidden="true" />
+                </span>
+              </Link>)}
+            </div>
+          </section>)}
         </div>}
     </>}
   </main>;
@@ -154,30 +301,40 @@ function BattleLobby({ item, working, act }: {
     if (await act('/assign-teams', { mode, assignments })) setChanges({});
   }
 
-  return <section className="feature-card feature-form">
-    <h2>Lobby roster</h2>
-    <p className="muted">{item.roster.length} of {maxPlayers * 2} players · Up to {maxPlayers} per team</p>
-    {item.roster.length === 0 && <p className="muted">Waiting for players to join.</p>}
-    {item.roster.map(({ userId, displayName, team, own }, index) => <div className="feature-row" key={userId ?? index}>
-      <span>{displayName}{own ? ' (you)' : ''}</span>
-      {item.host && userId ? <select aria-label={'Team for ' + displayName} disabled={working}
-        value={(userId in changes ? changes[userId] : team) ?? ''}
-        onChange={(event) => {
-          const value = event.target.value;
-          setChanges((prior) => ({ ...prior, [userId]: value === '' ? null : Number(value) }));
-        }}>
-        <option value="">Unassigned</option><option value="0">Team Alpha</option><option value="1">Team Beta</option>
-      </select> : <span className="muted">{teamLabel(team)}</span>}
-    </div>)}
+  return <section className="contest-card contest-lobby">
+    <div className="contest-card__head">
+      <div><span className="eyebrow">Lobby</span><h2>Team roster</h2>
+        <p>{item.roster.length} of {maxPlayers * 2} players · up to {maxPlayers} per team</p></div>
+      <Badge tone={ready ? 'success' : 'warning'} dot>{ready ? 'Ready to start' : 'Teams not ready'}</Badge>
+    </div>
+    {item.roster.length === 0 && <EmptyState icon={<Users size={20} />} title="Waiting for players" description="Share the invite code. Players who join appear here." />}
+    <div className="contest-roster">
+      {item.roster.map(({ userId, displayName, team, own }, index) => {
+        const shown = userId !== undefined && userId in changes ? changes[userId] : team;
+        return <div className="contest-roster__row" key={userId ?? index}>
+          <span className={`contest-roster__team contest-roster__team--${shown ?? 'none'}`} aria-hidden="true">{shown === 0 ? 'A' : shown === 1 ? 'B' : '·'}</span>
+          <span className="contest-roster__name">{displayName}{own ? ' (you)' : ''}</span>
+          {item.host && userId ? <label className="contest-roster__select">Team
+            <select aria-label={'Team for ' + displayName} disabled={working} value={shown ?? ''}
+              onChange={(event) => {
+                const value = event.target.value;
+                setChanges((prior) => ({ ...prior, [userId]: value === '' ? null : Number(value) }));
+              }}>
+              <option value="">Unassigned</option><option value="0">Team Alpha</option><option value="1">Team Beta</option>
+            </select>
+          </label> : <span className="muted contest-roster__team-label">{teamLabel(team)}</span>}
+        </div>;
+      })}
+    </div>
     {item.host ? <>
-      <p className="muted">Assign at least one player to each team to start. Unassigned players can spectate.</p>
-      <div className="inline-controls">
-        <button className="button" disabled={working || !assignments.length} onClick={() => void assign('manual')}>Save teams</button>
-        <button className="button" disabled={working || item.roster.length < 2} onClick={() => void assign('random')}>Randomize teams</button>
-        <button className="button primary" disabled={working || !ready || !!assignments.length} onClick={() => void act('/start')}>Start battle</button>
-        <button className="button" disabled={working} onClick={() => void act('cancel')}>Cancel battle</button>
+      <p className="contest-note">Assign at least one player to each team to start. Unassigned players can spectate.</p>
+      <div className="contest-lobby__actions">
+        <Button disabled={working || !assignments.length} onClick={() => void assign('manual')}>Save teams</Button>
+        <Button disabled={working || item.roster.length < 2} onClick={() => void assign('random')}>Randomize teams</Button>
+        <Button variant="primary" disabled={working || !ready || !!assignments.length} onClick={() => void act('/start')}>Start battle</Button>
+        <Button variant="danger" disabled={working} onClick={() => void act('cancel')}>Cancel battle</Button>
       </div>
-    </> : <button className="button" disabled={working} onClick={() => void act('/leave')}>Leave lobby</button>}
+    </> : <Button disabled={working} onClick={() => void act('/leave')}>Leave lobby</Button>}
   </section>;
 }
 
@@ -193,7 +350,7 @@ function BattleClock({ endsAt, onEnd }: { endsAt: string; onEnd(): void }) {
     return () => clearInterval(timer);
   }, [endsAt, onEnd]);
   const parts = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60];
-  return <p className="muted"><Clock size={15} /> <time>{parts.map((part) => String(part).padStart(2, '0')).join(':')}</time> remaining</p>;
+  return <span className="contest-clock"><Clock size={15} aria-hidden="true" /> <time>{parts.map((part) => String(part).padStart(2, '0')).join(':')}</time> remaining</span>;
 }
 
 export function CompetitionDetail() {
@@ -235,52 +392,102 @@ export function CompetitionDetail() {
   const result = battle && item?.status === 'Ended' && alpha && beta
     ? alpha.points === beta.points ? 'Tie game' : (alpha.points > beta.points ? alpha.name : beta.name) + ' wins'
     : null;
-  return <main className="catalogue feature-page">
-    <Link className="back-link" to="/practice/competitions"><ArrowLeft size={18} /> Competitions</Link>
-    {item && event.error && <p className="error" role="alert">{event.error} <button className="button" onClick={reload}>Retry update</button></p>}
+  const [alphaTeam, betaTeam] = item?.teams ?? [];
+  const maxPoints = Math.max(1, alphaTeam?.points ?? 0, betaTeam?.points ?? 0);
+  const showProblems = Boolean(item && (item.status !== 'Lobby' || item.host));
+  const showBoard = Boolean(item && item.status !== 'Lobby');
+  return <main className="contest-page contest-detail">
+    <Link className="back-link" to="/practice/competitions"><ArrowLeft size={18} aria-hidden="true" /> Contests</Link>
+    {item && event.error && <p className="error" role="alert">{event.error} <button type="button" className="cc-btn cc-btn--secondary cc-btn--sm" onClick={reload}>Retry update</button></p>}
     {!item ? <p className={event.error ? 'error' : 'muted'} role="status">{event.error || 'Loading competition…'}</p> : <>
-      <header className="catalogue-header"><div><h1>{item.title}</h1>
-        {item.startsAt && item.endsAt
-          ? <p className="muted">{dateLabel(item.startsAt)} · Ends {dateLabel(item.endsAt)}
-            {item.kind === 'CONTEST' && ' · Submissions accepted for ' + item.submitGraceSeconds + 's after the end time'}</p>
-          : <p className="muted">{item.battleDurationMinutes} minute match</p>}
-        {battle && item.status === 'Active' && item.endsAt && <BattleClock endsAt={item.endsAt} onEnd={reload} />}
-        {item.description && <p>{item.description}</p>}</div>
-        <strong className={item.status === 'Active' ? 'accepted' : 'muted'}>{item.status}</strong></header>
-      {canJoin && <button className="button primary" disabled={working} onClick={() => void act('/join')}>{battle ? 'Join as a player' : 'Join competition'}</button>}
+      <PageHeader
+        title={item.title}
+        subtitle={item.description || undefined}
+        meta={<>
+          <Badge tone={item.kind === 'BATTLE' ? 'violet' : 'info'} icon={item.kind === 'BATTLE' ? <Swords size={12} aria-hidden="true" /> : <Trophy size={12} aria-hidden="true" />}>{item.kind === 'BATTLE' ? 'Battle room' : 'Contest'}</Badge>
+          <Badge tone={statusTone[item.status]} dot={item.status === 'Active'}>{statusLabel[item.status]}</Badge>
+          {item.isPrivate && <Badge tone="neutral" icon={<LockKeyhole size={12} aria-hidden="true" />}>Invite only</Badge>}
+          <span className="contest-header-fact"><Users size={14} aria-hidden="true" /> {Math.max(item.roster.length, item.rows.length)} joined</span>
+        </>}
+        actions={canJoin ? <Button variant="primary" disabled={working} onClick={() => void act('/join')}>{battle ? 'Join as a player' : 'Join competition'}</Button> : undefined}
+      />
       {notice && <p className="error" role="alert">{notice}</p>}
-      {item.joinCode && <div className="feature-card" aria-label="Invite code"><span className="muted">Invite code</span> <code>{item.joinCode}</code></div>}
+      <section className="contest-summary">
+        <div className="contest-summary__lead">
+          <span className="contest-summary__label">{item.kind === 'BATTLE' ? 'Battle' : 'Contest window'}</span>
+          {item.startsAt && item.endsAt
+            ? <><p className="contest-summary__dates">{dateLabel(item.startsAt)} <span aria-hidden="true">→</span> {dateLabel(item.endsAt)}</p>
+              <p className="muted">{item.kind === 'CONTEST' ? 'Submissions accepted for ' + item.submitGraceSeconds + 's after the end time' : ''}</p></>
+            : <p className="contest-summary__dates">{item.battleDurationMinutes} minute match · teams of {item.battleMaxTeamSize}</p>}
+        </div>
+        {battle && item.status === 'Active' && item.endsAt && <BattleClock endsAt={item.endsAt} onEnd={reload} />}
+        {!battle && item.status === 'Upcoming' && item.startsAt && <ContestCountdown startsAt={item.startsAt} />}
+        {!battle && item.status === 'Active' && item.endsAt && <ContestCountdown endsAt={item.endsAt} />}
+        {item.joinCode && <div className="contest-invite" role="group" aria-label="Invite code">
+          <span className="contest-invite__label">Invite code</span><code>{item.joinCode}</code>
+          <span className="muted">Share this with participants.</span>
+        </div>}
+      </section>
+      {result && <div className="contest-result" role="status"><Crown size={20} aria-hidden="true" /><div><span className="eyebrow">Result</span><strong>{result}</strong></div></div>}
       {item.status === 'Lobby' && <BattleLobby key={item.id} item={item} working={working} act={act} />}
-      {result && <div className="feature-card"><h2><Trophy size={18} /> {result}</h2></div>}
-      {battle && item.status === 'Active' && item.myTeam === null && <p className="muted">You’re spectating this battle.</p>}
-      {item.status !== 'Lobby' && item.teams.length > 0 && <div className="feature-grid">
-        {item.teams.map((team) => <div className="feature-card" key={team.name}>
-          <h2><Shield size={18} />{team.name}</h2>
-          <div className="feature-row"><strong>{team.points} points</strong>{battle && <span className="muted">{team.solved} solved</span>}</div>
+      {battle && item.status === 'Active' && item.myTeam === null && <p className="contest-note">You’re spectating this battle.</p>}
+      {item.status !== 'Lobby' && item.teams.length > 0 && <div className="contest-teams">
+        {item.teams.map((team) => <div className="contest-team" key={team.name} data-team={team.name === 'Team Alpha' ? 'alpha' : 'beta'}>
+          <div className="contest-team__head"><h2><Shield size={17} aria-hidden="true" />{team.name}</h2><Badge tone={team.points === maxPoints ? 'accent' : 'neutral'}>{team.points} pts</Badge></div>
+          <p className="muted">{team.solved} {team.solved === 1 ? 'problem' : 'problems'} solved</p>
+          <div className="contest-team__bar" aria-hidden="true"><span style={{ width: `${Math.round(100 * team.points / maxPoints)}%` }} /></div>
         </div>)}
       </div>}
-      {(item.status !== 'Lobby' || item.host) && <div className="feature-grid">
-        <section className="feature-card"><h2>Problems</h2>
-          {!item.problems.length && <p className="muted">Problems open to participants at the start.</p>}
-          {item.problems.map((problem) => <div className="feature-row" key={problem.slug}>
-            {canPlay ? <Link className="inline-link" to={slugUrl(problem.slug) + '?competition=' + item.id}>{problem.title}<ArrowRight size={16} /></Link>
-              : problem.contestOnly && (item.host || item.status === 'Ended')
-                ? <Link className="inline-link" to={slugUrl(problem.slug)}>{problem.title}<ArrowRight size={16} /></Link>
-                : <span>{problem.title}</span>}
-            {problem.solved ? <span className="accepted">Solved</span>
-              : problem.teamSolved ? <span className="muted">Solved by your team</span>
-              : <span className="muted">{problem.difficulty.toLowerCase()}</span>}
+      {(showProblems || showBoard) && <div className={item.status === 'Lobby' ? 'contest-columns contest-columns--single' : 'contest-columns'}>
+        {showProblems && <section className="contest-card contest-problems">
+          <div className="contest-card__head"><div><span className="eyebrow">Problem set</span><h2>Problems</h2><p>{item.problems.length ? item.problems.length + (item.problems.length === 1 ? ' problem' : ' problems') + ' in this room' : 'Problems open to participants at the start.'}</p></div></div>
+          {!item.problems.length && <p className="muted">The problem list is hidden until the room starts.</p>}
+          {item.problems.map((problem, index) => <div className="contest-problem" key={problem.slug}>
+            <span className="contest-problem__index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <span className="contest-problem__main">
+              {canPlay ? <Link className="contest-problem__link" to={slugUrl(problem.slug) + '?competition=' + item.id}>{problem.title}<ArrowRight size={15} aria-hidden="true" /></Link>
+                : problem.contestOnly && (item.host || item.status === 'Ended')
+                  ? <Link className="contest-problem__link" to={slugUrl(problem.slug)}>{problem.title}<ArrowRight size={15} aria-hidden="true" /></Link>
+                  : <span className="contest-problem__title">{problem.title}</span>}
+              <span className="contest-problem__meta"><DifficultyBadge difficulty={problem.difficulty} />{problem.contestOnly && <span className="muted">Contest only</span>}</span>
+            </span>
+            <span className="contest-problem__state">
+              {problem.solved ? <Badge tone="success" size="sm">Solved</Badge>
+                : problem.teamSolved ? <Badge tone="accent" size="sm">Team solved</Badge>
+                : item.status === 'Active' ? <span className="muted">Open</span>
+                : item.status === 'Upcoming' ? <span className="muted">Locked</span> : null}
+            </span>
           </div>)}
-        </section>
-        {item.status !== 'Lobby' && <section className="feature-card"><h2><Trophy size={18} /> Leaderboard</h2>
+        </section>}
+        {showBoard && <section className="contest-card contest-board">
+          <div className="contest-card__head"><div><span className="eyebrow">Standings</span><h2><Trophy size={17} aria-hidden="true" /> Leaderboard</h2><p>Live points for this room.</p></div></div>
           {item.rows.length === 0 && <p className="muted">No participants yet.</p>}
-          {item.rows.map((row, i) => <div className="feature-row" key={i + ':' + row.displayName}>
-            <span>{i + 1}. {row.displayName}{row.own ? ' (you)' : ''}</span>
-            {battle && <span className="muted">{row.team === null ? 'Spectator' : teamLabel(row.team)}</span>}
-            <span className="muted">{row.solved} solved</span><strong>{row.points}</strong>
-          </div>)}
+          {item.rows.length > 0 && <ol className="contest-board__list">
+            {item.rows.map((row, i) => <li className={`contest-board__row ${i < 3 ? 'is-top' : ''}`} key={i + ':' + row.displayName}>
+              <span className="contest-board__rank">{String(i + 1).padStart(2, '0')}</span>
+              <span className="contest-board__player">
+                <strong>{row.displayName}{row.own ? ' (you)' : ''}</strong>
+                <span className="muted">{battle ? (row.team === null ? 'Spectator' : teamLabel(row.team)) + ' · ' + row.solved + ' solved' : row.solved + ' solved'}</span>
+              </span>
+              <span className="contest-board__points">{row.points}</span>
+            </li>)}
+          </ol>}
         </section>}
       </div>}
     </>}
   </main>;
+}
+
+function ContestCountdown({ startsAt, endsAt }: { startsAt?: string; endsAt?: string }) {
+  const target = startsAt ?? endsAt!;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <div className="contest-summary__clock" data-testid="contest-countdown">
+    <Clock size={16} aria-hidden="true" />
+    <span>{startsAt ? 'Starts in' : 'Ends in'}</span>
+    <strong>{countdownLabel(target, now)}</strong>
+  </div>;
 }

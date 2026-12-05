@@ -26,6 +26,8 @@ export interface DataTableProps<T> {
   rows: T[];
   columns: DataColumn<T>[];
   rowKey(row: T): string;
+  /** Optional column key to render as a row header (`th scope="row"`). */
+  rowHeader?: string;
   caption: string;
   loading?: boolean;
   loadingRows?: number;
@@ -55,6 +57,7 @@ export function DataTable<T>({
   rows,
   columns,
   rowKey,
+  rowHeader,
   caption,
   loading = false,
   loadingRows = 6,
@@ -148,14 +151,20 @@ export function DataTable<T>({
             ))
             : sortedRows.map((row, index) => (
               <tr key={rowKey(row)} className="cc-table__row" {...rowProps?.(row, index)}>
-                {columns.map((column) => (
-                  <td
+                {columns.map((column) => column.key === rowHeader
+                  ? <th
+                    key={column.key}
+                    scope="row"
+                    className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
+                  >
+                    {column.render(row, index)}
+                  </th>
+                  : <td
                     key={column.key}
                     className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
                   >
                     {column.render(row, index)}
-                  </td>
-                ))}
+                  </td>)}
               </tr>
             ))}
           {!loading && sortedRows.length === 0 && (
