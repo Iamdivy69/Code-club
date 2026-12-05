@@ -1619,6 +1619,9 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     const handle = 'candidate-' + randomUUID().slice(0, 8);
     await app.inject({ method: 'PUT', url: '/api/practice/study/profile', headers, payload: { handle, bio: '', isPublic: true, hiringOpen: true } });
     expect((await app.inject({ url: base + '/candidates?q=' + handle, headers: recruiter })).json().candidates[0].handle).toBe(handle);
+    // The seed candidate is shared with the rest of the suite, while the inbox returns the newest
+    // 100 messages. Drop this test's leftovers from earlier runs so a backdated message stays visible.
+    await db.practiceRecruiterInterest.deleteMany({ where: { candidateId: seed.user.id, message: { startsWith: 'Interview invitation ' } } });
     const message = 'Interview invitation ' + randomUUID();
     const outreach = (content: string) => app.inject({ method: 'POST', url: base + '/interest', headers: recruiter,
       payload: { handle, message: content } });
