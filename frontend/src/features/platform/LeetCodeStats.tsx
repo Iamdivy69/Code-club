@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import type { LeetCodeStats } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { Button } from '../../ui/Button';
+import { Input } from '../../ui/Input';
+import { ErrorState } from '../../ui/States';
 import { useResource } from './resource';
+import './learner.css';
 
 const endpoint = '/practice/study/external-stats';
 const difficulty = [
@@ -94,44 +98,55 @@ function StatsEditor({ initial }: { initial: Settings }) {
     });
   }
 
-  return <section className="feature-card" aria-label="LeetCode solve history">
-    <h2>LeetCode solve history</h2>
-    <p className="muted">Saved counts appear on your public profile when it’s published, and in recruiter search when you opt in.</p>
-    {saved.stats && <LeetCodeSummary stats={saved.stats} />}
+  return <section className="learn-card feature-card" aria-label="LeetCode solve history">
+    <div className="learn-section-head">
+      <div>
+        <h2>LeetCode solve history</h2>
+        <p>Saved counts appear on your public profile when it’s published, and in recruiter search when you opt in.</p>
+      </div>
+      {saved.stats && <Button variant="ghost" size="sm" onClick={() => void reload()} disabled={pending}>Reload</Button>}
+    </div>
+    {saved.stats
+      ? <LeetCodeSummary stats={saved.stats} />
+      : <p className="muted">No external counts saved. Add your LeetCode username and current solve totals.</p>}
     <form className="feature-form external-practice-form" onSubmit={saveManual}>
-      <label>LeetCode username<input required maxLength={50} value={username} disabled={pending}
-        onChange={(event) => { setUsername(event.target.value); setPreview(undefined); }} /></label>
-      {!syncEnabled && <p className="muted">LeetCode sync is unavailable. You can enter your counts manually.</p>}
-      {syncEnabled && <button className="button" type="button" disabled={pending || !username.trim()}
-        onClick={() => void fetchPreview()}>Fetch LeetCode counts</button>}
+      <Input label="LeetCode username" required maxLength={50} value={username} disabled={pending}
+        onChange={(event) => { setUsername(event.target.value); setPreview(undefined); }} />
+      {!syncEnabled && <p className="pf-note">LeetCode sync is unavailable. You can enter your counts manually.</p>}
+      {syncEnabled && <div><Button variant="secondary" size="sm" disabled={pending || !username.trim()}
+        onClick={() => void fetchPreview()}>Fetch LeetCode counts</Button></div>}
       <div className="field-grid">
         {difficulty.map(({ key, label }) => <label key={key}>{label} solves<input type="number" required min={0} max={5000}
           disabled={pending} value={counts[key]} onChange={(event) => setCounts({ ...counts, [key]: event.target.value })} /></label>)}
       </div>
-      <div className="inline-controls">
-        <button className="button primary" disabled={pending}>Save manual counts</button>
-        {saved.stats && <button className="button" type="button" disabled={pending} onClick={() => void disconnect()}>Disconnect LeetCode</button>}
+      <div className="learn-inline">
+        <Button type="submit" variant="primary" loading={pending}>Save manual counts</Button>
+        {saved.stats && <Button type="button" variant="ghost" disabled={pending} onClick={() => void disconnect()}>Disconnect LeetCode</Button>}
       </div>
     </form>
-    {preview && <section className="feature-card" aria-label="Fetched counts preview">
+    {preview && <section className="learn-card learn-card--quiet" aria-label="Fetched counts preview">
       <h3>Fetched counts preview</h3>
       <LeetCodeSummary stats={preview.stats} />
-      <div className="inline-controls">
-        <button className="button primary" type="button" disabled={pending} onClick={() => void confirm(preview.token)}>Save fetched counts</button>
-        <button className="button" type="button" disabled={pending} onClick={() => setPreview(undefined)}>Cancel</button>
+      <div className="learn-inline">
+        <Button variant="primary" size="sm" disabled={pending} onClick={() => void confirm(preview.token)}>Save fetched counts</Button>
+        <Button variant="secondary" size="sm" disabled={pending} onClick={() => setPreview(undefined)}>Cancel</Button>
       </div>
     </section>}
     {notice && <p role="status">{notice}</p>}
-    {error && <div className="inline-controls"><p className="error" role="alert">{error}</p>
-      <button className="button" type="button" disabled={pending} onClick={() => void reload()}>Reload saved stats</button>
+    {error && <div className="learn-inline"><p className="error" role="alert">{error}</p>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={() => void reload()}>Reload saved stats</Button>
     </div>}
   </section>;
 }
 
 export function LeetCodeSettings() {
   const result = useResource<Settings>(endpoint);
-  if (result.error) return <section className="feature-card"><h2>LeetCode solve history</h2><p role="alert">{result.error}</p>
-    <button className="button" type="button" onClick={result.reload}>Retry</button></section>;
-  if (!result.data) return <p role="status">Loading LeetCode stats…</p>;
+  if (result.error) return <section className="learn-card"><h2>LeetCode solve history</h2>
+    <ErrorState title="LeetCode stats could not load" message={result.error} onRetry={result.reload} />
+  </section>;
+  if (!result.data) return <section className="learn-card" role="status" aria-label="Loading LeetCode stats">
+    <h2>LeetCode solve history</h2>
+    <p className="muted">Loading LeetCode stats…</p>
+  </section>;
   return <StatsEditor initial={result.data} />;
 }

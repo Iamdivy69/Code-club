@@ -1,13 +1,21 @@
 import { useRef, useState } from 'react';
+import { BookOpen, CheckCircle2, FileText, MessagesSquare, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../../app/api';
 import { useSession } from '../../app/session';
 import type { PracticeMembership, PracticePlanCatalogue, PracticeGrantPlanId } from '../../../../shared/src/types/practice';
+import { Badge } from '../../ui/Badge';
+import { PageHeader } from '../../ui/PageHeader';
+import { Skeleton } from '../../ui/Skeleton';
+import { ErrorState } from '../../ui/States';
 import { ActionForm } from './ActionForm';
 import { useResource } from './resource';
+import './learner.css';
 
 const billing = '/practice/billing';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const price = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const planPrice = (plan: Plan) => plan.amountPaise === 0 ? 'Free' : price.format(plan.amountPaise / 100);
 
 type Grant = {
   id: string; plan: PracticeGrantPlanId; grantedAt: string; expiresAt: string | null;
@@ -16,13 +24,19 @@ type Grant = {
 type Account = { userId: string; name: string; grants: Grant[]; next: string | null };
 type Plan = PracticePlanCatalogue['plans'][number];
 
+function planLabel(plan: PracticeMembership['plan'], plans: Plan[]) {
+  if (plan === 'ambassador_reward') return 'Ambassador reward';
+  if (plan === 'free') return 'Free plan';
+  return plans.find((item) => item.id === plan)?.label ?? plan.replace(/_/g, ' ');
+}
+
 function MembershipAdmin({ plans }: { plans: Plan[] }) {
   const [account, setAccount] = useState<Account>();
   const [email, setEmail] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState('');
   const lookupVersion = useRef(0);
-  const pending = useRef<{ details: string; key: string }>(null);
+  const pending = useRef<{ details: string; key: string } | null>(null);
 
   function grantLabel(plan: PracticeGrantPlanId) {
     return plan === 'ambassador_reward' ? 'Ambassador reward' : plans.find((item) => item.id === plan)?.label ?? plan;
@@ -103,33 +117,64 @@ export default function PracticePlans() {
   const plans = catalogue.data?.plans ?? [];
   const current = membership.data;
   const selected = plans.find((plan) => plan.id === current?.plan);
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header">
-      <div><h1>Practice plans</h1></div>
-      <Link className="inline-link" to="/practice/dashboard?tab=profile">Back to profile</Link>
-    </header>
-    {(catalogue.error || membership.error) && <p className="error" role="alert">{catalogue.error || membership.error}</p>}
-    {current && <section className="feature-card">
-      <h2>{current.plan === 'ambassador_reward' ? 'Ambassador reward' : selected?.label ?? (current.plan === 'free' ? 'Free plan' : current.plan.replace(/_/g, ' '))}</h2>
-      {current.expiresAt && <p>Access through {date.format(new Date(current.expiresAt))}.</p>}
-      <p>{current.profilePdf.remaining === null ? 'Activity PDF downloads are unlimited.'
-        : current.profilePdf.remaining === 0 ? 'You’ve used your free activity report this month.'
-          : 'One free activity report is available this month.'}</p>
+  const reportLine = current
+    ? current.profilePdf.remaining === null ? 'Activity PDF downloads are unlimited.'
+      : current.profilePdf.remaining === 0 ? 'You’ve used your free activity report this month.'
+        : 'One free activity report is available this month.'
+    : null;
+  const features = [
+    { icon: <Sparkles size={17} />, title: 'AI hints', body: !current || !current.enabled || current.plan !== 'free' ? 'Unlimited hints when the coaching service is connected.' : 'Three AI hints per IST day on the free plan.' },
+    { icon: <BookOpen size={17} />, title: 'Editorials', body: !current || !current.enabled || current.plan !== 'free' ? 'Read available editorials before solving a problem.' : 'Solve a problem to unlock its editorial.' },
+    { icon: <MessagesSquare size={17} />, title: 'Mock interviews', body: !current || !current.enabled || current.plan !== 'free' ? 'Start timed mock interviews and request interviewer follow-ups.' : 'An active membership unlocks timed mock interviews and follow-ups.' },
+  ];
+
+  return <main className="learn-page" data-testid="practice-plans">
+    <PageHeader
+      title="Practice plans"
+      subtitle="Your access, learning benefits, and the plans administrators can grant."
+      breadcrumbs={[{ label: 'Practice', to: '/practice' }, { label: 'Plans' }]}
+      actions={<Link className="cc-btn cc-btn--secondary" to="/practice/dashboard?tab=profile">Back to profile</Link>}
+    />
+    {(catalogue.error || membership.error) && <ErrorState title="Plan details could not load" message={catalogue.error || membership.error} onRetry={() => { catalogue.reload(); membership.reload(); }} />}
+    {!current && !membership.error && <><section className="learn-card" aria-hidden="true"><Skeleton width="32%" height={24} /><Skeleton width="55%" height={12} /><Skeleton width="70%" height={12} /></section><p className="sr-only" role="status">Loading plan details…</p></>}
+    {current && <section className="learn-card plan-hero" aria-labelledby="membership-title">
+      <div className="plan-hero__copy">
+        <div className="plan-hero__name">
+          <h2 id="membership-title">{planLabel(current.plan, plans)}</h2>
+          <Badge tone={current.plan === 'free' ? 'neutral' : 'success'} dot>{current.plan === 'free' ? 'Free' : 'Active'}</Badge>
+        </div>
+        <p>{current.expiresAt ? `Access through ${date.format(new Date(current.expiresAt))}.` : current.plan === 'free' ? 'No membership is attached to this account.' : 'Lifetime access.'}</p>
+      </div>
+      <span className="plan-allowance">
+        {current.profilePdf.remaining === 0 ? <CheckCircle2 size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+        {reportLine}
+      </span>
     </section>}
-    {current && <section className="feature-card">
-      <h2>Your learning benefits</h2>
-      <ul>
-        <li>{!current.enabled || current.plan !== 'free' ? 'Unlimited AI hints.' : 'Three AI hints per IST day.'}</li>
-        <li>{!current.enabled || current.plan !== 'free' ? 'Read available editorials before solving.' : 'Solve a problem to unlock its editorial.'}</li>
-        <li>{!current.enabled || current.plan !== 'free' ? 'Start timed mock interviews and request interviewer follow-ups.' : 'An active membership unlocks timed mock interviews and interviewer follow-ups.'}</li>
-      </ul>
-      <p className="muted">AI features are available when the coaching service is connected. Your saved interview transcripts remain available if your membership ends.</p>
-    </section>}    {catalogue.data?.enabled && <section className="feature-card">
-      <h2>Personal plans</h2>
-      <p className="muted">Administrators manage plan access.</p>
-      <div className="stat-grid">{plans.map((plan) => <article className="stat-card" key={plan.id}>
+    {current && <section className="learn-card" aria-labelledby="benefits-title">
+      <div className="learn-section-head">
+        <div>
+          <h2 id="benefits-title">Your learning benefits</h2>
+          <p>What this plan changes in the solver and interview room.</p>
+        </div>
+        {selected && <span className="learn-muted">{planPrice(selected)} · {selected.durationDays ? selected.durationDays + ' days' : 'lifetime'}</span>}
+      </div>
+      <div className="plan-benefits">
+        {features.map((feature) => <div className="plan-benefit" key={feature.title}>
+          <span className="plan-benefit__icon" aria-hidden="true">{feature.icon}</span>
+          <span className="plan-benefit__copy"><strong>{feature.title}</strong><span>{feature.body}</span></span>
+        </div>)}
+      </div>
+      <p className="pf-note">AI features are available when the coaching service is connected. Your saved interview transcripts remain available if your membership ends.</p>
+    </section>}
+    {catalogue.data?.enabled && plans.length > 0 && <section className="learn-card" aria-labelledby="plan-list-title">
+      <div className="learn-section-head">
+        <div><h2 id="plan-list-title">Personal plans</h2><p>Administrators manage plan access for this deployment.</p></div>
+      </div>
+      <div className="plan-grid">{plans.map((plan) => <article className={'plan-card' + (current?.plan === plan.id ? ' plan-card--current' : '')} key={plan.id}>
+        {current?.plan === plan.id && <Badge tone="success" size="sm" className="plan-card__badge">Current</Badge>}
         <h3>{plan.label}</h3>
-        <span>{plan.durationDays ? plan.durationDays + ' days of access' : 'Lifetime access'}</span>
+        <span className="plan-card__price">{planPrice(plan)}</span>
+        <span className="plan-card__duration">{plan.durationDays ? plan.durationDays + ' days of access' : 'Lifetime access'}</span>
       </article>)}</div>
     </section>}
     {user?.role === 'SUPER_ADMIN' && plans.length > 0 && <MembershipAdmin plans={plans} />}

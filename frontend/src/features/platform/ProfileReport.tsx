@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { api, errorMessage } from '../../app/api';
 import type { ProfileActivityReport } from '../../../../shared/src/types/practice';
+import { Button } from '../../ui/Button';
+import './learner.css';
 
 export function ProfileReport() {
   const [busy, setBusy] = useState(false);
@@ -25,12 +27,15 @@ export function ProfileReport() {
     }
   }
 
-  return <fieldset className="hiring-preferences">
+  return <fieldset className="pf-fieldset">
     <legend>Practice activity</legend>
-    <button className="button" type="button" disabled={busy} onClick={() => void download()}>
-      <Download size={16} /> {busy ? 'Preparing PDF…' : 'Download activity report'}
-    </button>
-    <Link className="inline-link" to="/practice/plans">Practice plans</Link>
+    <p className="pf-note">A PDF summary of solves, difficulty split, strongest topics and recent activity.</p>
+    <div className="learn-inline">
+      <Button variant="secondary" size="sm" icon={<Download size={15} />} loading={busy} onClick={() => void download()}>
+        {busy ? 'Preparing PDF…' : 'Download activity report'}
+      </Button>
+      <Link className="learn-link" to="/practice/plans">Practice plans</Link>
+    </div>
     {error && <p className="error" role="alert">{error}</p>}
   </fieldset>;
 }

@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, CheckCheck, Inbox } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import type { NotificationPage } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { PageHeader } from '../../ui/PageHeader';
+import { Skeleton } from '../../ui/Skeleton';
+import { EmptyState, ErrorState } from '../../ui/States';
 import { useResource } from './resource';
+import './learner.css';
 
 const inbox = '/practice/notifications';
 const updated = 'practice-notifications-updated';
@@ -64,32 +70,52 @@ function InboxPage({ unread, cursors, setCursors }: { unread: boolean; cursors: 
     finally { setBusy(false); }
   }
 
-  return <section className="feature-card" aria-label="Inbox">
-    <div className="feature-row">
-      <h2>Inbox</h2>
-      <button type="button" className="button" onClick={() => void read()} disabled={busy}>Mark all as read</button>
+  const unreadCount = feed.data?.notifications.filter((notice) => notice.readAt === null).length ?? 0;
+
+  return <section className="learn-card" aria-label="Inbox" data-testid="notification-inbox">
+    <div className="learn-section-head">
+      <div>
+        <h2><Inbox size={18} aria-hidden="true" /> Inbox</h2>
+        <p>{feed.data ? `${unreadCount} unread in this view · updates arrive automatically.` : 'Updates about reviews, results and invites.'}</p>
+      </div>
+      <Button variant="secondary" size="sm" icon={<CheckCheck size={15} />} onClick={() => void read()} disabled={busy}>Mark all as read</Button>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {feed.error && <p className="error" role="alert">{feed.error}</p>}
-    {!feed.data && !feed.error && <p role="status">Loading notifications…</p>}
-    {feed.data?.notifications.length === 0 && <p className="muted">{unread ? 'You’re all caught up.' : 'You have no notifications here yet.'}</p>}
-    {feed.data?.notifications.map((notice) => <article className="notification-entry" key={notice.id}>
-      <div className="feature-row">
-        <h3>{notice.title}</h3>
-        {notice.readAt === null && <span className="muted">Unread</span>}
-      </div>
-      <p>{notice.message}</p>
-      <time className="muted" dateTime={notice.createdAt}>{timestamp.format(new Date(notice.createdAt))}</time>
-      <div className="inline-controls">
-        <Link className="inline-link" to={notice.link} onClick={() => {
-          if (notice.readAt === null) void markRead(notice.id).catch(() => {});
-        }}>Open</Link>
-        {notice.readAt === null && <button type="button" className="button" disabled={busy} onClick={() => void read(notice.id)}>Mark as read</button>}
-      </div>
-    </article>)}
-    {(cursors.length > 0 || feed.data?.next) && <div className="inline-controls">
-      <button type="button" className="button" disabled={cursors.length === 0} onClick={() => setCursors(cursors.slice(0, -1))}>Newer</button>
-      {feed.data?.next && <button type="button" className="button" onClick={() => setCursors([...cursors, feed.data!.next!])}>Older</button>}
+    {feed.error && <ErrorState title="Notifications could not load" message={feed.error} onRetry={feed.reload} />}
+    {!feed.data && !feed.error && <div className="learn-skeleton-lines" role="status" aria-label="Loading notifications">
+      {[0, 1, 2].map((row) => <Skeleton key={row} width="100%" height={64} />)}
+      <span className="sr-only">Loading notifications…</span>
+    </div>}
+    {feed.data?.notifications.length === 0 && <EmptyState
+      title={unread ? 'You’re all caught up.' : 'You have no notifications here yet.'}
+      description={unread ? 'New reviews, results and replies will appear here.' : 'Notifications about your practice activity will appear here.'}
+      icon={<Bell size={20} />}
+    />}
+    {feed.data && feed.data.notifications.length > 0 && <div className="ntf-list">
+      {feed.data.notifications.map((notice) => {
+        const isUnread = notice.readAt === null;
+        return <article className={'ntf-entry notification-entry' + (isUnread ? ' ntf-entry--unread' : '')} key={notice.id}>
+          <span className="ntf-entry__icon" aria-hidden="true"><Bell size={16} /></span>
+          <div className="ntf-entry__body">
+            <div className="ntf-entry__top">
+              <h3>{notice.title}</h3>
+              {isUnread && <Badge tone="accent" size="sm">Unread</Badge>}
+              <time className="ntf-entry__time" dateTime={notice.createdAt}>{timestamp.format(new Date(notice.createdAt))}</time>
+            </div>
+            <p>{notice.message}</p>
+            <div className="ntf-entry__actions">
+              <Link className="learn-link ntf-entry__open" to={notice.link} onClick={() => {
+                if (isUnread) void markRead(notice.id).catch(() => {});
+              }}>Open</Link>
+              {isUnread && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void read(notice.id)}>Mark as read</Button>}
+            </div>
+          </div>
+        </article>;
+      })}
+    </div>}
+    {(cursors.length > 0 || feed.data?.next) && <div className="lb-pager">
+      <Button variant="secondary" size="sm" disabled={cursors.length === 0} onClick={() => setCursors(cursors.slice(0, -1))}>Newer</Button>
+      {feed.data?.next && <Button variant="secondary" size="sm" onClick={() => setCursors([...cursors, feed.data!.next!])}>Older</Button>}
     </div>}
   </section>;
 }
@@ -98,9 +124,13 @@ export function Notifications() {
   const [unread, setUnread] = useState(false);
   const [cursors, setCursors] = useState<string[]>([]);
   function filter(next: boolean) { setUnread(next); setCursors([]); }
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header"><div><h1>Notifications</h1></div></header>
-    <nav className="feature-tabs" aria-label="Inbox filter">
+  return <main className="learn-page" data-testid="notifications-page">
+    <PageHeader
+      title="Notifications"
+      subtitle="Review decisions, exam results, invites and replies in one place."
+      breadcrumbs={[{ label: 'Practice', to: '/practice' }, { label: 'Notifications' }]}
+    />
+    <nav className="learn-tabs" aria-label="Inbox filter">
       <button type="button" aria-pressed={!unread} onClick={() => filter(false)}>All</button>
       <button type="button" aria-pressed={unread} onClick={() => filter(true)}>Unread</button>
     </nav>

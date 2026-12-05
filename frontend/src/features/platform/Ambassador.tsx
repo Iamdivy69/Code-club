@@ -1,8 +1,14 @@
 import { useState } from 'react';
+import { Megaphone } from 'lucide-react';
 import type { AmbassadorStatus } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { ProgressBar } from '../../ui/Progress';
+import { ErrorState } from '../../ui/States';
 import { ActionForm } from './ActionForm';
 import { useResource } from './resource';
+import './learner.css';
 
 const base = '/practice/community/ambassador';
 
@@ -42,11 +48,12 @@ export function Ambassador() {
     }
   }
 
-  if (!data) return <section className="feature-card"><h2>Campus ambassador</h2>
-    {error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading your application…</p>}
+  if (!data) return <section className="learn-card" aria-labelledby="ambassador-title">
+    <div className="learn-section-head"><div><h2 id="ambassador-title"><Megaphone size={18} aria-hidden="true" /> Campus ambassador</h2><p>Represent Practice at your college and earn access days.</p></div></div>
+    {error ? <ErrorState title="Ambassador status could not load" message={error} onRetry={reload} /> : <p role="status" className="muted">Loading your application…</p>}
   </section>;
   const { application, dashboard } = data;
-  if (!application) return <ActionForm submit="Apply to become an ambassador" onDone={reload} action={async (form) => {
+  if (!application) return <div className="cm-form-narrow"><ActionForm submit="Apply to become an ambassador" onDone={reload} action={async (form) => {
     await api.post(base + '/apply', Object.fromEntries(form));
   }}>
     <h2>Campus ambassador</h2>
@@ -54,37 +61,53 @@ export function Ambassador() {
     <label>College name<input name="collegeName" minLength={2} maxLength={200} required /></label>
     <label>College domain<input name="collegeDomain" maxLength={253} placeholder="college.edu" required /></label>
     <label>Why do you want to join?<textarea name="motivation" rows={4} maxLength={1000} /></label>
-  </ActionForm>;
+  </ActionForm></div>;
 
   const shareUrl = dashboard?.referral ? location.origin + '/signup?ref=' + encodeURIComponent(dashboard.referral) : null;
-  return <section className="feature-card feature-form">
-    <h2>Campus ambassador</h2>
-    <p>{application.collegeName}</p>
-    {error && <p className="error" role="alert">{error}</p>}
-    {application.state === 'PENDING' && <p role="status">Application pending review.</p>}
-    {application.state === 'REJECTED' && <p role="status">Application declined.{application.rejectionReason && ' ' + application.rejectionReason}</p>}
-    {dashboard && <>
-      {shareUrl && <label>Ambassador referral link<input readOnly value={shareUrl} onFocus={(event) => event.target.select()} /></label>}
-      <div className="stat-grid">
-        <div className="stat-card"><strong>{dashboard.referred}</strong><span>Qualified referrals</span></div>
-        <div className="stat-card"><strong>{dashboard.earnedDays}</strong><span>Access days earned</span></div>
-        <div className="stat-card"><strong>{dashboard.bankedDays}</strong><span>Days available</span></div>
-      </div>
-      <h3>Milestones</h3>
-      {dashboard.milestones.map((item) => <article className="playlist" key={item.id}>
-        <div className="feature-row">
-          <div><strong>{item.threshold} qualified referrals</strong><p>{item.rewardDays} access days</p></div>
-          <button className="button" type="button" disabled={busy || !item.achieved || item.claimed} onClick={() => void claim(item.id)}>
-            {item.claimed ? 'Claimed' : 'Claim ' + item.rewardDays + ' days'}
-          </button>
+  return <div className="learn-stack">
+    <section className="learn-card" aria-labelledby="ambassador-title">
+      <div className="learn-section-head">
+        <div>
+          <h2 id="ambassador-title"><Megaphone size={18} aria-hidden="true" /> Campus ambassador</h2>
+          <p>{application.collegeName}</p>
         </div>
-        <progress aria-label={item.threshold + ' signup milestone'} max={item.threshold} value={Math.min(item.threshold, dashboard.referred)} />
-      </article>)}
+        <Badge tone={application.state === 'APPROVED' ? 'success' : application.state === 'REJECTED' ? 'danger' : 'warning'} dot>
+          {application.state === 'PENDING' ? 'Pending review' : application.state.charAt(0) + application.state.slice(1).toLowerCase()}
+        </Badge>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {application.state === 'PENDING' && <p role="status" className="muted">Application pending review.</p>}
+      {application.state === 'REJECTED' && <p role="status" className="muted">Application declined.{application.rejectionReason && ' ' + application.rejectionReason}</p>}
+      {dashboard && <>
+        {shareUrl && <label className="cm-referral">Ambassador referral link<input readOnly value={shareUrl} onFocus={(event) => event.target.select()} /></label>}
+        <div className="mi-facts">
+          <div className="mi-fact"><strong>{dashboard.referred}</strong><span>Qualified referrals</span></div>
+          <div className="mi-fact"><strong>{dashboard.earnedDays}</strong><span>Access days earned</span></div>
+          <div className="mi-fact"><strong>{dashboard.bankedDays}</strong><span>Days available</span></div>
+        </div>
+      </>}
+    </section>
+    {dashboard && <section className="learn-card" aria-labelledby="milestones-title">
+      <div className="learn-section-head"><div><h2 id="milestones-title">Milestones</h2><p>Claim access days as qualified referrals reach each threshold.</p></div></div>
+      <div className="plan-benefits">
+        {dashboard.milestones.map((item) => <div className="plan-benefit plan-benefit--action" key={item.id}>
+          <span className="plan-benefit__icon" aria-hidden="true">{item.claimed ? '✓' : item.threshold}</span>
+          <div className="plan-benefit__copy">
+            <strong>{item.threshold} qualified referrals</strong>
+            <span>{item.rewardDays} access days</span>
+            <ProgressBar value={Math.min(item.threshold, dashboard.referred)} max={item.threshold} label={item.threshold + ' signup milestone'} tone={item.claimed ? 'success' : 'accent'} />
+          </div>
+          <Button variant={item.achieved && !item.claimed ? 'primary' : 'secondary'} size="sm" disabled={busy || !item.achieved || item.claimed} onClick={() => void claim(item.id)}>
+            {item.claimed ? 'Claimed' : 'Claim ' + item.rewardDays + ' days'}
+          </Button>
+        </div>)}
+      </div>
       {dashboard.bankedDays > 0 && (dashboard.billingEnabled
-        ? <button className="button primary" type="button" disabled={busy} onClick={() => void activate()}>Activate earned days</button>
+        ? <Button variant="primary" className="cm-activate" disabled={busy} onClick={() => void activate()}>Activate earned days</Button>
         : <p className="muted">Your days are saved for when Practice membership is enabled.</p>)}
       {failure && <p className="error" role="alert">{failure}</p>}
       {message && <p role="status">{message}</p>}
-    </>}
-  </section>;
+    </section>}
+    <p className="learn-note">Ambassadors are reviewed by the Practice team before milestones unlock.</p>
+  </div>;
 }

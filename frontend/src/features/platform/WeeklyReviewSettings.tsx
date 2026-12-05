@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WeeklyReviewPreference } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useResource } from './resource';
+import './learner.css';
 
 const endpoint = '/practice/study/weekly-review';
 
@@ -26,17 +27,24 @@ export function WeeklyReviewSettings() {
     }
   }
 
-  return <section className="feature-card">
-    <h2>Weekly practice review</h2>
-    <p className="muted">Get a weekly email with your solve totals, acceptance rate, and an AI-generated practice suggestion after a week with an accepted solution.</p>
+  return <section className="learn-card" aria-labelledby="weekly-review-title">
+    <div className="learn-section-head">
+      <div>
+        <h2 id="weekly-review-title">Weekly practice review</h2>
+        <p>Get a weekly email with solve totals, acceptance rate, and an AI-generated suggestion after a week with an accepted solution.</p>
+      </div>
+    </div>
     {error ? <p role="alert">{error}</p> : preference ? <>
-      <label className="check-label"><input type="checkbox" checked={preference.enabled} disabled={saving}
-        onChange={(event) => void change(event.target.checked)} /> Email me a weekly practice review</label>
-      {!preference.emailVerified && <p className="muted">Verify your account email to receive reviews.</p>}
-      {!preference.deliveryEnabled && <p className="muted">Email delivery is currently disabled.</p>}
-      {preference.lastSentAt && <p className="muted">Last sent {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(preference.lastSentAt))}.</p>}
-      {saving && <p role="status">Saving…</p>}
+      <label className="cc-check">
+        <input type="checkbox" checked={preference.enabled} disabled={saving}
+          onChange={(event) => void change(event.target.checked)} />
+        <span className="cc-check__text">Email me a weekly practice review</span>
+      </label>
+      {!preference.emailVerified && <p className="pf-note">Verify your account email to receive reviews.</p>}
+      {!preference.deliveryEnabled && <p className="pf-note">Email delivery is currently disabled.</p>}
+      {preference.lastSentAt && <p className="pf-note">Last sent {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(preference.lastSentAt))}.</p>}
+      {saving && <p role="status" className="pf-note">Saving…</p>}
       {failure && <p role="alert">{failure}</p>}
-    </> : <p role="status">Loading email preference…</p>}
+    </> : <p role="status" className="muted">Loading email preference…</p>}
   </section>;
 }

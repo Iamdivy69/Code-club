@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { CoachingStatus } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 import { useResource } from './resource';
+import './learner.css';
 
 const path = '/practice/study/coaching';
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -31,17 +35,23 @@ export function CoachingInsights() {
     }
   }
 
-  return <section className="feature-card">
-    <h2>AI coaching</h2>
+  return <section className="learn-card feature-card" aria-labelledby="coaching-title">
+    <div className="learn-section-head">
+      <div>
+        <h2 id="coaching-title"><Sparkles size={18} aria-hidden="true" /> AI coaching</h2>
+        <p>A short read on what is working and what to practise next.</p>
+      </div>
+      <Badge tone="violet" size="sm">AI</Badge>
+    </div>
     {(error || failure) && <p className="error" role="alert">{failure || error}</p>}
-    {!data && !error && <p role="status">Loading coaching…</p>}
+    {!data && !error && <p role="status" className="muted">Loading coaching…</p>}
     {data?.enabled && data.hasActivity && <>
-      <p className="muted">Generating a note sends a summary of your practice counts, topics, and public exercises to the configured AI provider.</p>
-      <div className="inline-controls">
-        <button type="button" className="button" disabled={busy || Boolean(data.retryAt)} onClick={() => void generate()}>
+      <p className="pf-note">Generating a note sends a summary of your practice counts, topics, and public exercises to the configured AI provider.</p>
+      <div className="learn-inline">
+        <Button variant="secondary" size="sm" disabled={busy || Boolean(data.retryAt)} onClick={() => void generate()}>
           {data.insights ? 'Refresh coaching' : 'Generate coaching'}
-        </button>
-        {busy && <span role="status">Generating coaching…</span>}
+        </Button>
+        {busy && <span role="status" className="muted">Generating coaching…</span>}
         {!busy && data.retryAt && <span className="muted">Available again at <time dateTime={data.retryAt}>{timestamp.format(new Date(data.retryAt))}</time>.</span>}
       </div>
     </>}
@@ -52,6 +62,6 @@ export function CoachingInsights() {
         <dt><strong>{labels[key]}</strong></dt><dd>{data.insights?.[key]}</dd>
       </div>)}
     </dl>}
-    {data?.generatedAt && <p className="muted">Generated <time dateTime={data.generatedAt}>{timestamp.format(new Date(data.generatedAt))}</time></p>}
+    {data?.generatedAt && <p className="pf-note">Generated <time dateTime={data.generatedAt}>{timestamp.format(new Date(data.generatedAt))}</time></p>}
   </section>;
 }

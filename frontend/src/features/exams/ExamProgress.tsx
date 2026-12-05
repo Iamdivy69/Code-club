@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import { ClipboardCheck } from 'lucide-react';
 import type { ExamProgress } from '../../../../shared/src/types/practice';
+import { Badge } from '../../ui/Badge';
 
 const examRoot = '/practice/exams';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -9,12 +11,14 @@ export function ExamProgressSection({ exams, resultPath = (id: string) => examRo
   exams?: ExamProgress; resultPath?: (id: string) => string;
 }) {
   const data = exams ?? { taken: 0, released: [] };
-  return <section className="feature-card exam-progress">
-    <div className="feature-row">
-      <h2>Exams</h2>
-      <span className="muted">{data.taken} {data.taken === 1 ? 'exam' : 'exams'} taken</span>
+  return <section className="learn-card feature-card exam-progress" aria-labelledby="exam-progress-title">
+    <div className="learn-section-head">
+      <div>
+        <h2 id="exam-progress-title"><ClipboardCheck size={18} aria-hidden="true" /> Exams</h2>
+        <p>Exam scores are kept separate from practice and roadmap progress. Only released results are shown.</p>
+      </div>
+      <Badge tone="neutral">{data.taken} {data.taken === 1 ? 'exam' : 'exams'} taken</Badge>
     </div>
-    <p className="muted">Exam scores are kept separate from practice and roadmap progress. Only released results are shown.</p>
     {data.released.length === 0
       ? <p className="muted">Released exam results will appear here.</p>
       : <div className="exam-table-wrap" tabIndex={0}><table className="exam-table">
@@ -23,8 +27,8 @@ export function ExamProgressSection({ exams, resultPath = (id: string) => examRo
           <th scope="row">{exam.title}</th>
           <td>{exam.releasedAt ? date.format(new Date(exam.releasedAt)) : '—'}</td>
           <td>{marks.format(exam.score)} / {exam.maxScore} <span className="muted">({exam.percentage}%)</span></td>
-          <td>{exam.decision ?? '—'}</td>
-          <td><Link className="inline-link" to={resultPath(exam.id)}>Results</Link></td>
+          <td>{exam.decision === 'PASS' ? <Badge tone="success" size="sm">PASS</Badge> : exam.decision === 'FAIL' ? <Badge tone="danger" size="sm">FAIL</Badge> : '—'}</td>
+          <td><Link className="learn-link" to={resultPath(exam.id)}>Results</Link></td>
         </tr>)}</tbody>
       </table></div>}
   </section>;

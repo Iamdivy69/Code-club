@@ -148,7 +148,7 @@ changes uncommitted for review. Nothing is pushed.
 ## Status
 - R0 Foundation: done (tokens, theme, UI kit, app shell; screenshots in `.v3-qa/redesign-shots/R0/`)
 - R1 Problems and solver: done (catalogue, split-pane solver, compiler; screenshots in `.v3-qa/redesign-shots/R1/`)
-- R2 Learner pages: planned
+- R2 Learner pages: done (dashboard, roadmap, profile, leaderboard, notifications, community, daily quiz, mock interviews, plans and certifications; screenshots in `.v3-qa/redesign-shots/R2/`)
 - R3 Contests, exams, classes: planned
 - R4 Admin and teacher tools: planned
 - R5 Polish, a11y, test pass: planned

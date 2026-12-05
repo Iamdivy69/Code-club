@@ -1,6 +1,6 @@
 import { OperationalSettings } from './OperationalSettings';
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Coins, Gift, Lightbulb, ThumbsUp } from 'lucide-react';
+import { ArrowUpRight, Coins, Flag, Gift, Lightbulb, ThumbsUp, UsersRound } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '../../app/api';
 import { opportunityCategories } from '../../../../shared/src/types/practice';
@@ -12,7 +12,15 @@ import { OpportunityImport } from './OpportunityImport';
 import { AdminAccounts } from './AdminAccounts';
 import { Ambassador } from './Ambassador';
 import { AdminAnalytics } from './AdminAnalytics';
+import { Badge } from '../../ui/Badge';
+import type { BadgeTone } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { Input } from '../../ui/Input';
+import { PageHeader } from '../../ui/PageHeader';
+import { Skeleton } from '../../ui/Skeleton';
+import { EmptyState, ErrorState } from '../../ui/States';
 import { useResource } from './resource';
+import './learner.css';
 
 const base = '/practice/community';
 const kinds: Record<string, string> = { FEATURE: 'Feature request', CONTRIBUTION: 'Contribution', AMBASSADOR: 'Ambassador application', REPORT: 'Community report' };
@@ -23,8 +31,11 @@ type CreditsData = { balance: number; qualified: number; referred: number; refer
   entries: Array<{ id: string; reason: string; amount: number }>; store: Reward[];
   redemptions: Array<{ id: string; cost: number; state: string; reward: { title: string } }> };
 
+const closeDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const stateTone = (state: string): BadgeTone => state === 'APPROVED' ? 'success' : state === 'REJECTED' ? 'danger' : state === 'SHIPPED' ? 'accent' : 'warning';
+
 function ReportItem({ targetType, targetId }: { targetType: 'FEATURE' | 'OPPORTUNITY'; targetId: string }) {
-  return <details><summary>Report this item</summary><ActionForm submit="Send report" action={async form => {
+  return <details className="cm-report"><summary><Flag size={11} aria-hidden="true" /> Report this item</summary><ActionForm submit="Send report" action={async form => {
     await api.post(base + '/reports', { targetType, targetId, reason: form.get('reason') });
   }}><label>Reason<textarea name="reason" required minLength={10} maxLength={1000} rows={3} /></label>
     <p className="muted">A moderator will review your report. Your report is private.</p>
@@ -44,14 +55,57 @@ function Board() {
       board.reload();
     } catch (reason) { setError(errorMessage(reason, 'Could not update this request.')); }
   }
-  return <div className="feature-grid">
-    <section className="feature-card">
-      <h2><Lightbulb size={19} /> Feature board</h2>
+  return <div className="cm-grid">
+    <section className="learn-card" aria-labelledby="board-title" data-testid="community-board">
+      <div className="learn-section-head">
+        <div>
+          <h2 id="board-title"><Lightbulb size={18} aria-hidden="true" /> Feature board</h2>
+          <p>Vote for ideas that would make practice better. Approved requests appear here.</p>
+        </div>
+        {board.data && <Badge tone="neutral">{board.data.requests.length} ideas</Badge>}
+      </div>
       {(error || board.error) && <p role="alert" className="error">{error || board.error}</p>}
-      {!board.data ? <p className="muted">Loading requests…</p> : !board.data.requests.length ? <p className="muted">Approved feature requests will appear here.</p> : board.data.requests.map((item) => <article key={item.id} className="feature-row">
-        <div><strong>{item.title}</strong><p>{item.body}</p><span className="muted">{item.state.toLowerCase()}</span><ReportItem targetType="FEATURE" targetId={item.id} /></div>
-        <button className="button" aria-pressed={item.voted} onClick={() => void change('/board/' + item.id + '/vote', { voted: !item.voted })}><ThumbsUp size={16} /> {item.votes}</button>
-      </article>)}
+      {!board.data && !board.error && <div className="learn-skeleton-lines" role="status"><Skeleton width="70%" height={16} /><Skeleton width="100%" height={46} /><Skeleton width="62%" height={16} /><span className="sr-only">Loading requests…</span></div>}
+      {board.data && board.data.requests.length === 0 && <EmptyState
+        title="No approved requests yet"
+        description="Send the first feature request, or support one from a classmate once it is reviewed."
+        icon={<Lightbulb size={20} />}
+      />}
+      {board.data && board.data.requests.length > 0 && <div className="cm-board">
+        {board.data.requests.map((item) => <article key={item.id} className="cm-request">
+          <div className="cm-request__main">
+            <strong>{item.title}</strong>
+            <p>{item.body}</p>
+            <div className="cm-request__meta">
+              <Badge tone={stateTone(item.state)} size="sm">{item.state.toLowerCase()}</Badge>
+              <span>{item.votes} {item.votes === 1 ? 'vote' : 'votes'}</span>
+              <ReportItem targetType="FEATURE" targetId={item.id} />
+            </div>
+          </div>
+          <button
+            type="button"
+            className="cm-vote"
+            aria-pressed={item.voted}
+            aria-label={(item.voted ? 'Remove your vote from ' : 'Vote for ') + item.title}
+            onClick={() => void change('/board/' + item.id + '/vote', { voted: !item.voted })}
+          >
+            <ThumbsUp size={15} aria-hidden="true" />
+            <span>{item.votes}</span>
+          </button>
+        </article>)}
+      </div>}
+      <div className="learn-divider" />
+      <div className="learn-section-head"><div><h2>Your submissions</h2><p>Feature requests and problem contributions you sent for review.</p></div></div>
+      {board.data?.mine.length === 0 && <p className="muted">Nothing submitted yet. Use the form beside this list to send your first idea.</p>}
+      {board.data?.mine.map((item) => <div className="feature-row" key={item.id}>
+        <div className="cm-request__main">
+          <strong>{item.title}</strong>
+          <div className="cm-request__meta"><Badge tone={stateTone(item.state)} size="sm">{kinds[item.kind]}</Badge><span>{item.state.toLowerCase()}</span></div>
+          {item.reviewReason && <p>Review: {item.reviewReason}</p>}
+          {item.payload != null && <details><summary>Submission details</summary><pre>{JSON.stringify(item.payload, null, 2)}</pre></details>}
+        </div>
+        {item.state === 'PENDING' && <Button variant="secondary" size="sm" onClick={() => void change('/board/' + item.id + '/withdraw')}>Withdraw</Button>}
+      </div>)}
     </section>
     <ActionForm submit="Send for review" onDone={board.reload} action={async (form) => {
       if (submissionKind === 'FEATURE') {
@@ -67,6 +121,7 @@ function Board() {
       }
     }}>
       <h2>Send a submission</h2>
+      <p className="muted">Feature requests are public once approved. Contributions and grading cases stay private to you and administrators.</p>
       <label>Type<select value={submissionKind} onChange={event => setSubmissionKind(event.target.value)}><option value="FEATURE">Feature request</option><option value="CONTRIBUTION">Contribution</option></select></label>
       {submissionKind === 'CONTRIBUTION' && <label>Contribution type<select value={contributionType} onChange={event => setContributionType(event.target.value)}><option value="new_problem">New problem</option><option value="testcase_improvement">Testcase improvement</option></select></label>}
       {(submissionKind === 'FEATURE' || contributionType === 'new_problem') && <label>Title<input name="title" required minLength={3} maxLength={120} /></label>}
@@ -82,13 +137,6 @@ function Board() {
         <p className="muted">Proposals and grading cases stay private to you and administrators. Approval does not automatically change a published problem or its tests.</p>
       </>}
     </ActionForm>
-    <section className="feature-card"><h2>Your submissions</h2>
-      {board.data?.mine.length === 0 && <p className="muted">Nothing submitted yet.</p>}
-      {board.data?.mine.map((item) => <div className="feature-row" key={item.id}>
-        <div><strong>{item.title}</strong><p className="muted">{kinds[item.kind]} · {item.state.toLowerCase()}</p>{item.reviewReason && <p>Review: {item.reviewReason}</p>}{item.payload != null && <details><summary>Submission details</summary><pre>{JSON.stringify(item.payload, null, 2)}</pre></details>}</div>
-        {item.state === 'PENDING' && <button className="button" onClick={() => void change('/board/' + item.id + '/withdraw')}>Withdraw</button>}
-      </div>)}
-    </section>
   </div>;
 }
 
@@ -99,21 +147,36 @@ function Opportunities() {
   const [closingSoon, setClosingSoon] = useState(false);
   const filters = new URLSearchParams({ q, ...(category && { category }), ...(remote && { remote: 'true' }), ...(closingSoon && { closingSoon: 'true' }) });
   const resource = useResource<{ opportunities: Opportunity[] }>(base + '/opportunities?' + filters);
-  return <div className="feature-page">
-    <label className="feature-form"><span>Find an opportunity</span> <input value={q} maxLength={80} onChange={(event) => setQ(event.target.value)} placeholder="Search roles or companies" /></label>
-    <div className="field-grid"><label>Opportunity type<select value={category} onChange={event => setCategory(event.target.value)}><option value="">All types</option>{opportunityCategories.map(value => <option key={value}>{value}</option>)}</select></label>
-      <label className="check-label"><input type="checkbox" checked={remote} onChange={event => setRemote(event.target.checked)} />Remote only</label>
-      <label className="check-label"><input type="checkbox" checked={closingSoon} onChange={event => setClosingSoon(event.target.checked)} />Closing within seven days</label></div>
-    {resource.error && <p className="error" role="alert">{resource.error}</p>}
-    {resource.data?.opportunities.length === 0 && <p className="empty-state">No open opportunities match this search.</p>}
-    <div className="feature-grid">{resource.data?.opportunities.map((item) => <article className="feature-card" key={item.id}>
-      <span className="eyebrow muted">{item.category} · {item.company}{item.remote ? ' · Remote' : ''}</span>
-      <h2>{item.title}</h2><p>{item.summary}</p>
-      {item.closesAt && <p className="muted">Closes {new Date(item.closesAt).toLocaleDateString()}</p>}
-      <a className="inline-link" href={item.applyUrl} target="_blank" rel="noopener noreferrer" onClick={() => {
-        void api.post(base + '/opportunities/' + item.id + '/click').catch(() => undefined);
-      }}>Apply <ArrowUpRight size={16} /></a><ReportItem targetType="OPPORTUNITY" targetId={item.id} />
-    </article>)}</div>
+  return <div className="learn-stack" data-testid="community-opportunities">
+    <div className="learn-card cm-opportunity-toolbar">
+      <Input label="Find an opportunity" hideLabel icon={<UsersRound size={15} />} placeholder="Search roles or companies" value={q} maxLength={80} onChange={(event) => setQ(event.target.value)} />
+      <label className="learn-field"><span className="sr-only">Opportunity type</span><select value={category} onChange={event => setCategory(event.target.value)}><option value="">All types</option>{opportunityCategories.map(value => <option key={value}>{value}</option>)}</select></label>
+      <label className="cc-check"><input type="checkbox" checked={remote} onChange={event => setRemote(event.target.checked)} /><span className="cc-check__text">Remote only</span></label>
+      <label className="cc-check"><input type="checkbox" checked={closingSoon} onChange={event => setClosingSoon(event.target.checked)} /><span className="cc-check__text">Closing within seven days</span></label>
+    </div>
+    {resource.error && <ErrorState title="Opportunities could not load" message={resource.error} onRetry={resource.reload} />}
+    {!resource.data && !resource.error && <><div className="cm-opportunity-grid" aria-hidden="true">
+      {[0, 1, 2].map((item) => <div className="cm-opportunity" key={item}><Skeleton width="42%" height={11} /><Skeleton width="72%" height={18} /><Skeleton width="100%" height={12} /><Skeleton width="88%" height={12} /></div>)}
+    </div><p className="sr-only" role="status">Loading opportunities…</p></>}
+    {resource.data?.opportunities.length === 0 && <EmptyState
+      title="No open opportunities match this search"
+      description="Try a different type, clear the filters, or check back after the next review."
+      action={<Button variant="secondary" onClick={() => { setQ(''); setCategory(''); setRemote(false); setClosingSoon(false); }}>Clear filters</Button>}
+    />}
+    {resource.data && resource.data.opportunities.length > 0 && <div className="cm-opportunity-grid">
+      {resource.data.opportunities.map((item) => <article className="cm-opportunity" key={item.id}>
+        <span className="cm-opportunity__eyebrow">{item.category} · {item.company}{item.remote ? ' · Remote' : ''}</span>
+        <h2>{item.title}</h2>
+        <p>{item.summary}</p>
+        <div className="cm-opportunity__foot">
+          <a className="cc-btn cc-btn--secondary cc-btn--sm" href={item.applyUrl} target="_blank" rel="noopener noreferrer" onClick={() => {
+            void api.post(base + '/opportunities/' + item.id + '/click').catch(() => undefined);
+          }}>Apply<ArrowUpRight size={14} aria-hidden="true" /></a>
+          {item.closesAt && <span className="cm-opportunity__close">Closes {closeDate.format(new Date(item.closesAt))}</span>}
+        </div>
+        <ReportItem targetType="OPPORTUNITY" targetId={item.id} />
+      </article>)}
+    </div>}
   </div>;
 }
 
@@ -134,30 +197,75 @@ function Credits() {
     } catch (cause) { setError(errorMessage(cause, 'The redemption could not be updated.')); }
   }
   const data = account.data;
-  if (!data) return <p className="muted" role="status">{account.error || 'Loading credits…'}</p>;
+  if (account.error) return <ErrorState title="Credits could not load" message={account.error} onRetry={account.reload} />;
+  if (!data) return <>
+    <div className="learn-dash" aria-hidden="true">
+      <div className="learn-card"><Skeleton width={90} height={52} /><Skeleton width="60%" height={12} /><Skeleton width="100%" height={44} /></div>
+      <div className="learn-card"><Skeleton width="50%" height={18} /><Skeleton width="100%" height={52} /></div>
+    </div>
+    <p className="sr-only" role="status">Loading credits…</p>
+  </>;
   const referral = data.referral ? location.origin + '/signup?ref=' + encodeURIComponent(data.referral) : null;
-  return <div className="feature-grid">
-    <section className="feature-card"><h2><Coins size={19} /> {data.balance} credits</h2>
-      <p>{data.qualified} of {data.referred} referrals have solved their first problem.</p>
-      {referral ? <label>Referral link<input readOnly value={referral} onFocus={(event) => event.target.select()} /></label>
-        : <Link className="inline-link" to="/practice/dashboard?tab=profile">Set a handle to get a referral link</Link>}
-      {data.entries.map((item) => <div className="feature-row" key={item.id}><span>{item.reason.toLowerCase().replace(/_/g, ' ')}</span><strong>{item.amount > 0 ? '+' : ''}{item.amount}</strong></div>)}
-    </section>
-    <section className="feature-card"><h2><Gift size={19} /> Rewards store</h2>
-      {error && <p role="alert" className="error">{error}</p>}
-      {!data.store.length && <p className="muted">No rewards are available right now.</p>}
-      {data.store.map((item) => <div className="feature-row" key={item.id}>
-        <div><strong>{item.title}</strong><p>{item.details}</p><p className="muted">{item.cost} credits · {item.stock} available</p></div>
-        <button className="button" disabled={!item.stock || item.cost > data.balance} onClick={() => {
-          if (confirm('Redeem ' + item.title + ' for ' + item.cost + ' credits?')) void update(item.id, false);
-        }}>Redeem</button>
-      </div>)}
-    </section>
-    <section className="feature-card"><h2>Your redemptions</h2>
-      {data.redemptions.map((item) => <div className="feature-row" key={item.id}><strong>{item.reward.title}</strong><span className="muted">{item.state.toLowerCase()}</span>
-        {item.state === 'PENDING' && <button className="button" onClick={() => void update(item.id, true)}>Cancel</button>}
-      </div>)}
-      {!data.redemptions.length && <p className="muted">Nothing redeemed yet.</p>}
+  const reasonLabel = (reason: string) => reason.toLowerCase().replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
+  return <div className="learn-stack" data-testid="community-credits">
+    <div className="learn-dash">
+      <section className="learn-card" aria-labelledby="credits-title">
+        <div className="cm-credit-hero">
+          <div className="cm-balance-ring">
+            <strong className="cm-balance">{data.balance}</strong>
+            <span className="cm-balance-label">credits available</span>
+          </div>
+          <div className="cm-credit-copy">
+            <h2 id="credits-title"><Coins size={18} aria-hidden="true" /> Credits</h2>
+            <p>{data.qualified} of {data.referred} referrals have solved their first problem. Credits are earned from qualified referrals.</p>
+            {referral
+              ? <label className="cm-referral">Referral link<input readOnly value={referral} onFocus={(event) => event.target.select()} /></label>
+              : <Link className="learn-link" to="/practice/dashboard?tab=profile">Set a handle to get a referral link<ArrowUpRight size={14} aria-hidden="true" /></Link>}
+          </div>
+        </div>
+        <div className="learn-divider" />
+        <div className="learn-section-head"><div><h2>Credit history</h2><p>Every credit earned or spent on this account.</p></div></div>
+        {data.entries.length === 0
+          ? <EmptyState title="No credit activity yet" description="Share your referral link. Credits appear after a referral solves their first problem." icon={<Coins size={20} />} />
+          : <div className="cm-ledger">
+            {data.entries.map((item) => <div className="cm-ledger__row" key={item.id}>
+              <span>{reasonLabel(item.reason)}</span>
+              <span className={'cm-ledger__amount' + (item.amount < 0 ? ' cm-ledger__amount--spend' : '')}>{item.amount > 0 ? '+' : ''}{item.amount}</span>
+            </div>)}
+          </div>}
+      </section>
+      <section className="learn-card" aria-labelledby="rewards-title">
+        <div className="learn-section-head">
+          <div><h2 id="rewards-title"><Gift size={18} aria-hidden="true" /> Rewards store</h2><p>Redeem credits for practice access and campus rewards.</p></div>
+          {data.balance > 0 && <Badge tone="accent">{data.balance} credits</Badge>}
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        {!data.store.length
+          ? <EmptyState title="No rewards available" description="The store is being restocked. Check back soon." icon={<Gift size={20} />} />
+          : <div className="cm-store">
+            {data.store.map((item) => <div className="cm-store__row" key={item.id}>
+              <div className="cm-store__copy">
+                <strong>{item.title}</strong>
+                <p>{item.details}</p>
+                <span className="cm-store__cost">{item.cost} credits · {item.stock} available</span>
+              </div>
+              <Button variant="secondary" size="sm" disabled={!item.stock || item.cost > data.balance} onClick={() => {
+                if (confirm('Redeem ' + item.title + ' for ' + item.cost + ' credits?')) void update(item.id, false);
+              }}>Redeem</Button>
+            </div>)}
+          </div>}
+      </section>
+    </div>
+    <section className="learn-card" aria-labelledby="redemptions-title">
+      <div className="learn-section-head"><div><h2 id="redemptions-title">Your redemptions</h2><p>Pending rewards can be cancelled before they are fulfilled.</p></div></div>
+      {data.redemptions.length === 0
+        ? <EmptyState title="Nothing redeemed yet" description="Rewards you redeem will be listed here with their state." icon={<Gift size={20} />} />
+        : <div className="cm-store">
+          {data.redemptions.map((item) => <div className="cm-store__row" key={item.id}>
+            <div className="cm-store__copy"><strong>{item.reward.title}</strong><span className="cm-store__cost">{item.cost} credits · {item.state.toLowerCase()}</span></div>
+            {item.state === 'PENDING' && <Button variant="secondary" size="sm" onClick={() => void update(item.id, true)}>Cancel</Button>}
+          </div>)}
+        </div>}
     </section>
   </div>;
 }
@@ -245,9 +353,13 @@ export default function Community() {
   const admin = user?.role === 'SUPER_ADMIN';
   const tab = params.get('view') ?? 'board';
   const items = [['board', 'Feature board'], ['opportunities', 'Opportunities'], ['credits', 'Credits and rewards'], ['ambassador', 'Ambassador'], ...(admin ? [['admin', 'Administration'], ['accounts', 'Accounts'], ['analytics', 'Analytics'], ['audit', 'Audit log'], ['settings', 'Settings']] : [])];
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header"><div><h1>Community</h1><p className="muted">Suggest improvements, find opportunities, and manage credits.</p></div></header>
-    <nav className="feature-tabs" aria-label="Community views">{items.map(([id, label]) => <button key={id} aria-pressed={id === tab} onClick={() => setParams({ view: id! })}>{label}</button>)}</nav>
+  return <main className="learn-page" data-testid="community-page">
+    <PageHeader
+      title="Community"
+      subtitle="Suggest improvements, find opportunities, and use the credits you earn."
+      breadcrumbs={[{ label: 'Practice', to: '/practice' }, { label: 'Community' }]}
+    />
+    <nav className="learn-tabs" aria-label="Community views">{items.map(([id, label]) => <button key={id} aria-pressed={id === tab} onClick={() => setParams({ view: id! })}>{label}</button>)}</nav>
     {tab === 'settings' && admin ? <OperationalSettings /> : tab === 'opportunities' ? <Opportunities /> : tab === 'credits' ? <Credits /> : tab === 'ambassador' ? <Ambassador /> : tab === 'admin' && admin ? <Administration /> : tab === 'accounts' && admin ? <AdminAccounts /> : tab === 'audit' && admin ? <AdminAudit /> : tab === 'analytics' && admin ? <AdminAnalytics /> : <Board />}
   </main>;
 }

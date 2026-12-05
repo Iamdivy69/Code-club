@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Editor from '@monaco-editor/react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, History, Info, MessagesSquare, Play } from 'lucide-react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import type { MockInterview, MockInterviewList, PracticeLanguage, ProblemDetail } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import { useTheme } from '../../app/theme';
+import { Badge } from '../../ui/Badge';
+import type { BadgeTone } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { PageHeader } from '../../ui/PageHeader';
+import { Skeleton } from '../../ui/Skeleton';
+import { EmptyState, ErrorState } from '../../ui/States';
 import { slugUrl, useResource } from '../platform/resource';
-import './monaco';
+import { editorTheme } from './monaco';
+import '../platform/learner.css';
 
 const base = '/practice/interviews';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const statusTone: Record<MockInterview['status'], BadgeTone> = { ACTIVE: 'success', COMPLETED: 'accent', EXPIRED: 'neutral' };
+const statusLabel: Record<MockInterview['status'], string> = { ACTIVE: 'Active', COMPLETED: 'Completed', EXPIRED: 'Expired' };
 
 function formatTime(milliseconds: number) {
   const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
@@ -17,20 +27,61 @@ function formatTime(milliseconds: number) {
 }
 
 function InterviewHistory() {
-  const { data, error } = useResource<MockInterviewList>(base);
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header"><h1>Mock interviews</h1><Link className="inline-link" to="/practice">Practice Problems</Link></header>
-    {error && <p role="alert" className="error">{error}</p>}
-    {data && <section className="feature-card">
-      <h2>Your interviews</h2>
-      {!data.sessions.length && <p className="muted">Choose a Practice problem to start an interview.</p>}
-      {data.sessions.map((item) => <article className="feature-row" key={item.id}>
-        <div><Link className="inline-link" to={base + '/' + item.id}>{item.title}</Link>
-          <p className="muted">{date.format(new Date(item.startedAt))} · {item.status.toLowerCase()}</p>
-        </div>
-        <span>{item.questions} {item.questions === 1 ? 'question' : 'questions'}</span>
-      </article>)}
-    </section>}
+  const { data, error, reload } = useResource<MockInterviewList>(base);
+  const active = data?.sessions.filter((item) => item.status === 'ACTIVE').length ?? 0;
+  return <main className="learn-page" data-testid="interviews-page">
+    <PageHeader
+      title="Mock interviews"
+      subtitle="Practise explaining your approach under a 45-minute timer, with follow-up questions and a saved transcript."
+      breadcrumbs={[{ label: 'Practice', to: '/practice' }, { label: 'Mock interviews' }]}
+      actions={<Link className="cc-btn cc-btn--primary" to="/practice">Choose a problem</Link>}
+    />
+    {error
+      ? <ErrorState title="Interview history could not load" message={error} onRetry={reload} />
+      : !data
+        ? <><section className="learn-card" aria-hidden="true"><Skeleton width="36%" height={18} /><Skeleton width="100%" height={52} /><Skeleton width="100%" height={52} /></section><p className="sr-only" role="status">Loading interviews…</p></>
+        : <>
+          {!data.enabled && <div className="mi-notice" role="status">
+            <Info size={16} aria-hidden="true" />
+            <p>Mock interviews are unavailable until a coaching provider is configured. Your interview history and transcripts stay available.</p>
+          </div>}
+          <div className="mi-facts" role="group" aria-label="Interview format">
+            <div className="mi-fact"><strong>45 minutes</strong><span>Timer starts when you open the room.</span></div>
+            <div className="mi-fact"><strong>Follow-ups</strong><span>The interviewer asks about your approach.</span></div>
+            <div className="mi-fact"><strong>Saved</strong><span>Transcripts stay on your account.</span></div>
+          </div>
+          <section className="learn-card" aria-labelledby="interview-list-title">
+            <div className="learn-section-head">
+              <div>
+                <h2 id="interview-list-title"><History size={18} aria-hidden="true" /> Your interviews</h2>
+                <p>{active > 0 ? `${active} session ${active === 1 ? 'is' : 'are'} still open.` : 'Completed and expired sessions stay here for review.'}</p>
+              </div>
+              {data.sessions.length > 0 && <Badge tone="neutral">{data.sessions.length}</Badge>}
+            </div>
+            {data.sessions.length === 0
+              ? <EmptyState
+                title="No interviews yet"
+                description="Open a Practice problem and choose Mock interview to start your first 45-minute session."
+                icon={<MessagesSquare size={20} />}
+                action={<Link className="cc-btn cc-btn--secondary" to="/practice">Browse problems</Link>}
+              />
+              : <div className="mi-list">
+                {data.sessions.map((item) => <div className="mi-row" key={item.id}>
+                  <span className={'mi-row__icon' + (item.status === 'ACTIVE' ? ' mi-row__icon--active' : '')} aria-hidden="true">
+                    {item.status === 'ACTIVE' ? <Play size={17} /> : <MessagesSquare size={17} />}
+                  </span>
+                  <div className="mi-row__main">
+                    <Link to={base + '/' + item.id}>{item.title}</Link>
+                    <p>{date.format(new Date(item.startedAt))} · {item.questions} {item.questions === 1 ? 'question' : 'questions'}</p>
+                  </div>
+                  <div className="mi-row__side">
+                    <Badge tone={statusTone[item.status]} dot>{statusLabel[item.status]}</Badge>
+                    <Link className="learn-link" to={base + '/' + item.id}>{item.status === 'ACTIVE' ? 'Resume' : 'Open'}<ArrowRight size={14} aria-hidden="true" /></Link>
+                  </div>
+                </div>)}
+              </div>}
+          </section>
+        </>}
   </main>;
 }
 
@@ -56,20 +107,40 @@ function StartInterview({ slug }: { slug: string }) {
     } finally { setBusy(false); }
   }
 
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header"><h1>Mock interview</h1><Link className="inline-link" to={base}>Interview history</Link></header>
-    <section className="feature-card">
-      <h2>{problem?.title ?? 'Start an interview'}</h2>
-      <p>Explain your approach, write a solution, and answer follow-up questions in a 45-minute session.</p>
-      {active ? <Link className="button primary" to={base + '/' + active.id}>Resume active interview</Link> : <>
-        {data && !data.enabled && <p className="muted">Mock interviews need a configured coaching provider.</p>}
-        {data && !data.eligible && <p className="muted">An active Practice membership is required.</p>}
-        {problem?.contestOnly && <p className="muted">Choose a public Practice problem for a mock interview.</p>}
-        <button className="button primary" type="button" disabled={busy || !data?.eligible || !data.enabled || !problem || Boolean(problem.contestOnly)}
-          onClick={() => void start()}>Start 45-minute interview</button>
-      </>}
+  return <main className="learn-page" data-testid="interview-start">
+    <PageHeader
+      title="Mock interview"
+      subtitle="A timed conversation about one problem: explain the approach, write code, then answer follow-ups."
+      breadcrumbs={[{ label: 'Practice', to: '/practice' }, { label: 'Mock interviews', to: base }, { label: 'Start' }]}
+      actions={<Link className="cc-btn cc-btn--secondary" to={base}>Interview history</Link>}
+    />
+    <section className="learn-card" aria-labelledby="interview-start-title">
+      <div className="learn-section-head">
+        <div>
+          <h2 id="interview-start-title">{problem?.title ?? 'Start an interview'}</h2>
+          <p>{problem ? `${problem.topic} · ${problem.difficulty.toLowerCase()}` : 'Choose a public Practice problem to begin.'}</p>
+        </div>
+        {problem && <Badge tone="accent">45 minutes</Badge>}
+      </div>
+      <div className="mi-facts">
+        <div className="mi-fact"><strong>45:00</strong><span>Timer starts in the room</span></div>
+        <div className="mi-fact"><strong>Follow-ups</strong><span>The interviewer asks why</span></div>
+        <div className="mi-fact"><strong>Transcript</strong><span>Saved for later review</span></div>
+      </div>
+      <p className="learn-muted">Explain your approach, write a solution, and answer follow-up questions. You can end the session at any time and review the transcript afterwards.</p>
+      {active
+        ? <div className="learn-inline"><Link className="cc-btn cc-btn--primary" to={base + '/' + active.id}>Resume active interview<ArrowRight size={15} aria-hidden="true" /></Link></div>
+        : <>
+          {data && !data.enabled && <p className="learn-muted">Mock interviews need a configured coaching provider.</p>}
+          {data && !data.eligible && <p className="learn-muted">An active Practice membership is required.</p>}
+          {problem?.contestOnly && <p className="learn-muted">Choose a public Practice problem for a mock interview.</p>}
+          <div className="learn-inline">
+            <Button variant="primary" size="lg" disabled={busy || !data?.eligible || !data?.enabled || !problem || Boolean(problem.contestOnly)}
+              onClick={() => void start()}>Start 45-minute interview</Button>
+            <Link className="learn-link" to={slugUrl(slug)}>Back to problem</Link>
+          </div>
+        </>}
       {(failure || error || exercise.error) && <p role="alert" className="error">{failure || error || exercise.error}</p>}
-      <Link className="inline-link" to={slugUrl(slug)}>Back to problem</Link>
     </section>
   </main>;
 }
@@ -155,70 +226,98 @@ function InterviewRoom({ session, reload }: { session: MockInterview; reload(): 
     finally { setOperation(null); }
   }
 
-  return <main className="catalogue feature-page">
-    <header className="catalogue-header">
-      <div><h1>{session.title}</h1><p className="muted">Mock interview · {session.difficulty.toLowerCase()}</p></div>
-      <Link className="inline-link" to={base}>Interview history</Link>
-    </header>
-    {active ? <>
-      <section className="feature-card">
-        <div className="feature-row">
-          <div><strong>Time remaining</strong><p className={remaining <= 300_000 ? 'error' : 'muted'} aria-label="Time remaining">{formatTime(remaining)}</p></div>
-          <button className="button" type="button" disabled={Boolean(operation)} onClick={() => void finish()}>End interview</button>
+  return <main className="learn-page" data-testid="interview-room">
+    <div className="mi-session-bar">
+      <div className="mi-session-bar__lead">
+        <Link className="learn-link" to={base}><ArrowLeft size={14} aria-hidden="true" /> Interviews</Link>
+        <div className="mi-session-bar__title">
+          <h1>{session.title}</h1>
+          <span>Mock interview · {session.difficulty.toLowerCase()}</span>
         </div>
+      </div>
+      <div className="learn-inline">
+        {active && <span className={'mi-timer' + (remaining <= 300_000 ? ' mi-timer--low' : '')} aria-label="Time remaining">
+          <Clock3 size={15} aria-hidden="true" /> {formatTime(remaining)}
+        </span>}
+        {!active && <Badge tone={expired ? 'neutral' : statusTone[session.status]} dot>{expired ? 'Expired' : statusLabel[session.status]}</Badge>}
+        {active && <Button variant="secondary" size="sm" disabled={Boolean(operation)} onClick={() => void finish()}>End interview</Button>}
+      </div>
+    </div>
+    {active ? <>
+      <section className="learn-card">
         <details className="analytics-details">
           <summary>Problem statement</summary>
-          <p>{session.problem.description}</p>
-          {!!session.problem.constraints.length && <ul>{session.problem.constraints.map((line, index) => <li key={index}>{line}</li>)}</ul>}
-          {session.problem.cases.map((item) => <div className="example" key={item.index}>
-            <strong>Example {item.index + 1}</strong><p>Input</p><pre>{item.input}</pre>
-            <p>Expected output</p><pre>{item.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : item.expected}</pre>
-          </div>)}
+          <div className="mi-statement">
+            <p>{session.problem.description}</p>
+            {!!session.problem.constraints.length && <ul>{session.problem.constraints.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+            {session.problem.cases.map((item) => <div className="example" key={item.index}>
+              <strong>Example {item.index + 1}</strong><p>Input</p><pre>{item.input}</pre>
+              <p>Expected output</p><pre>{item.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : item.expected}</pre>
+            </div>)}
+          </div>
         </details>
       </section>
-      <div className="feature-grid interview-workspace">
-        <section className="feature-card">
-          <h2>Code editor</h2>
-          <label className="feature-form">Interview language<select value={language} onChange={(event) => changeLanguage(event.target.value as PracticeLanguage)}>
-            {session.problem.languages.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select></label>
-          <div className="interview-editor">
+      <div className="mi-workspace">
+        <section className="learn-card" aria-labelledby="editor-title">
+          <div className="learn-section-head">
+            <div><h2 id="editor-title">Code editor</h2><p>Draft your solution; share it with the interviewer when useful.</p></div>
+          </div>
+          <label className="learn-field"><span>Interview language</span>
+            <select value={language} onChange={(event) => changeLanguage(event.target.value as PracticeLanguage)}>
+              {session.problem.languages.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+          </label>
+          <div className="mi-editor">
             <Editor height="100%" path={draftPrefix + language} language={languageChoice?.editor ?? 'javascript'}
-              value={code} theme={theme === 'dark' ? 'vs-dark' : 'light'} onChange={(value) => saveDraft(value ?? '')}
+              value={code} theme={editorTheme(theme)} onChange={(value) => saveDraft(value ?? '')}
               options={{ automaticLayout: true, minimap: { enabled: false }, fontFamily: 'JetBrains Mono, monospace', fontSize: 14,
                 tabSize: languageChoice?.indentSize, ariaLabel: 'Interview solution', scrollBeyondLastLine: false }} />
           </div>
         </section>
-        <section className="feature-card">
-          <h2>AI interviewer</h2>
-          <div className="interview-transcript" aria-live="polite">
-            {!session.turns.length || session.turns[0]?.position === 1 ? <div><strong>Interviewer</strong><p>How would you approach this problem?</p></div> : null}
-            {session.turns.map((turn) => <div className="interview-exchange" key={turn.position}>
-              <div><strong>You</strong><p>{turn.answer}</p></div>
-              <div><strong>Interviewer</strong><p>{turn.question}</p></div>
+        <section className="learn-card feature-card" aria-labelledby="interviewer-title">
+          <div className="learn-section-head">
+            <div><h2 id="interviewer-title">AI interviewer</h2><p>Explain the approach, then answer the follow-up.</p></div>
+            <Badge tone="violet" size="sm">Coach</Badge>
+          </div>
+          <div className="mi-transcript" aria-live="polite">
+            {!session.turns.length || session.turns[0]?.position === 1 ? <div className="mi-bubble"><strong>Interviewer</strong><p>How would you approach this problem?</p></div> : null}
+            {session.turns.map((turn) => <div className="mi-exchange" key={turn.position}>
+              <div className="mi-bubble mi-bubble--you"><strong>You</strong><p>{turn.answer}</p></div>
+              <div className="mi-bubble"><strong>Interviewer</strong><p>{turn.question}</p></div>
             </div>)}
           </div>
-          <form className="feature-form" onSubmit={(event) => void submitAnswer(event)}>
-            <label>Your answer<textarea value={answer} maxLength={4000} rows={4} onChange={(event) => setAnswer(event.target.value)}
+          <form className="mi-compose" onSubmit={(event) => void submitAnswer(event)}>
+            <label className="learn-field"><span>Your answer</span><textarea value={answer} maxLength={4000} rows={4} onChange={(event) => setAnswer(event.target.value)}
               disabled={Boolean(operation)} required /></label>
-            <label className="check-label"><input type="checkbox" checked={shareCode} onChange={(event) => setShareCode(event.target.checked)}
-              disabled={Boolean(operation)} /> Include current code</label>
-            <p className="muted">Your answer and any code you include go to the coaching provider. Answers and follow-up questions are saved in your transcript.</p>
-            <button type="submit" className="button primary" disabled={Boolean(operation) || !answer.trim()}>
-              {operation === 'answer' ? 'Waiting for follow-up…' : 'Send answer'}
-            </button>
+            <label className="cc-check"><input type="checkbox" checked={shareCode} onChange={(event) => setShareCode(event.target.checked)}
+              disabled={Boolean(operation)} /><span className="cc-check__text">Include current code</span></label>
+            <p className="pf-note">Your answer and any code you include go to the coaching provider. Answers and follow-up questions are saved in your transcript.</p>
+            <div className="learn-inline">
+              <Button type="submit" variant="primary" loading={operation === 'answer'} disabled={Boolean(operation) || !answer.trim()}>
+                {operation === 'answer' ? 'Waiting for follow-up…' : 'Send answer'}
+              </Button>
+            </div>
           </form>
         </section>
       </div>
-    </> : <section className="feature-card">
-      <h2>{expired ? 'Interview time expired' : 'Interview complete'}</h2>
-      <p>{session.questions} {session.questions === 1 ? 'question' : 'questions'} · {formatTime(expired ? Date.parse(session.expiresAt) - Date.parse(session.startedAt) : session.usedMs)} used</p>
-      <Link className="inline-link" to={slugUrl(session.slug)}>Back to problem</Link>
+    </> : <section className="learn-card mi-done" aria-labelledby="interview-done-title">
+      <span className="mi-row__icon mi-row__icon--active" aria-hidden="true"><CheckCircle2 size={19} /></span>
+      <h2 id="interview-done-title">{expired ? 'Interview time expired' : 'Interview complete'}</h2>
+      <div className="mi-done__stats">
+        <span><strong>{session.questions}</strong> {session.questions === 1 ? 'question' : 'questions'}</span>
+        <span><strong>{formatTime(expired ? Date.parse(session.expiresAt) - Date.parse(session.startedAt) : session.usedMs)}</strong> used</span>
+        <span><strong>{session.turns.length}</strong> exchanges</span>
+      </div>
+      <p className="learn-muted">The transcript is saved on your account. Review it, then return to the problem to keep practising.</p>
+      <div className="learn-inline">
+        <Link className="cc-btn cc-btn--secondary" to={slugUrl(session.slug)}>Back to problem</Link>
+        <Link className="cc-btn cc-btn--ghost" to={base}>Interview history</Link>
+      </div>
       {!!session.turns.length && <details className="analytics-details">
         <summary>View transcript</summary>
-        <div className="interview-transcript">{session.turns.map((turn) => <div className="interview-exchange" key={turn.position}>
-          <div><strong>You</strong><p>{turn.answer}</p></div>
-          <div><strong>Interviewer</strong><p>{turn.question}</p></div>
+        <div className="mi-transcript">{session.turns.map((turn) => <div className="mi-exchange" key={turn.position}>
+          <div className="mi-bubble mi-bubble--you"><strong>You</strong><p>{turn.answer}</p></div>
+          <div className="mi-bubble"><strong>Interviewer</strong><p>{turn.question}</p></div>
         </div>)}</div>
       </details>}
     </section>}
@@ -228,9 +327,12 @@ function InterviewRoom({ session, reload }: { session: MockInterview; reload(): 
 
 function SavedInterview({ id }: { id: string }) {
   const { data, error, reload } = useResource<MockInterview>(base + '/' + encodeURIComponent(id));
-  if (!data) return <main className="catalogue feature-page">
-    {error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading interview…</p>}
-    <Link className="inline-link" to={base}>Interview history</Link>
+  if (!data) return <main className="learn-page">
+    {error ? <ErrorState title="Interview could not load" message={error} /> : <>
+      <section className="learn-card" aria-hidden="true"><Skeleton width="42%" height={22} /><Skeleton width="100%" height={120} /></section>
+      <p className="sr-only" role="status">Loading interview…</p>
+    </>}
+    <Link className="learn-link" to={base}>Interview history</Link>
   </main>;
   return <>{error && <p className="error" role="alert">{error} <button className="button" onClick={reload}>Retry update</button></p>}<InterviewRoom key={data.id} session={data} reload={reload} /></>;
 }
@@ -249,8 +351,8 @@ export default function MockInterviews() {
   return <Routes>
     <Route index element={<InterviewHistory />} />
     <Route path="start/:slug" element={<StartRoute />} />
-    <Route path="start" element={<main className="screen-status"><p>Select a problem to start an interview.</p><Link to="/practice">Practice problems</Link></main>} />
+    <Route path="start" element={<main className="learn-page"><EmptyState title="Select a problem to start" description="Open a Practice problem and choose Mock interview." action={<Link className="cc-btn cc-btn--primary" to="/practice">Practice problems</Link>} /></main>} />
     <Route path=":id" element={<SavedRoute />} />
-    <Route path="*" element={<main className="screen-status"><p>Interview page not found.</p><Link to={base}>Interview history</Link></main>} />
+    <Route path="*" element={<main className="learn-page"><EmptyState title="Interview page not found" description="The link may be old, or the session was removed." action={<Link className="cc-btn cc-btn--secondary" to={base}>Interview history</Link>} /></main>} />
   </Routes>;
 }
