@@ -151,4 +151,4 @@ changes uncommitted for review. Nothing is pushed.
 - R2 Learner pages: done (dashboard, roadmap, profile, leaderboard, notifications, community, daily quiz, mock interviews, plans and certifications; screenshots in `.v3-qa/redesign-shots/R2/`)
 - R3 Contests, exams, classes: done (contests and battle lobby, exam builder stepper, student lobby and workspace, teacher live dashboard and grading, placement and cohorts; screenshots in `.v3-qa/redesign-shots/R3/`)
 - R4 Admin and teacher tools: done (2026-12-05)
-- R5 Polish, a11y, test pass: planned
+- R5 Polish, a11y, test pass: done (2026-12-05)

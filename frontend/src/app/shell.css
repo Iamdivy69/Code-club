@@ -207,7 +207,7 @@
   width: 100%;
   max-width: var(--content-max);
   margin: 28px auto 0;
-  padding: 18px clamp(18px, 4vw, 52px) 26px;
+  padding: 18px clamp(18px, 4vw, 52px) calc(26px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-wrap: wrap;
@@ -416,9 +416,9 @@
   .cc-topbar__inner { gap: 8px; padding-inline: 12px; }
   .cc-brand__text { display: none; }
   .cc-topbar__actions { gap: 2px; }
-  .cc-topbar__icon { width: 40px; min-width: 40px; }
-  .cc-topbar__bell { width: 40px; min-width: 40px; }
-  .cc-search-trigger { width: 40px; min-width: 40px; }
+  .cc-topbar__icon { width: 44px; min-width: 44px; }
+  .cc-topbar__bell { width: 44px; min-width: 44px; }
+  .cc-search-trigger { width: 44px; min-width: 44px; }
   .cc-account-trigger__chevron { display: none; }
   .cc-command {
     width: 100vw;
@@ -438,4 +438,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .cc-skip-link { transition: none; }
+}
+/* shell.css loads after ui.css, so these material fallbacks must live here to
+   override the topbar and command-palette base rules above. */
+@media (prefers-reduced-transparency: reduce) {
+  .cc-topbar {
+    background: var(--surface-root);
+    backdrop-filter: none;
+  }
+  .cc-command::backdrop {
+    backdrop-filter: none;
+    background: var(--overlay-backdrop);
+  }
 }

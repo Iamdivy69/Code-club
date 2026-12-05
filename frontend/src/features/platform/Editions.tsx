@@ -1,5 +1,7 @@
-import { ArrowRight, BookOpen, Check, Lock } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Layers, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { EmptyState, ErrorState } from '../../ui/States';
+import { Skeleton } from '../../ui/Skeleton';
 import { slugUrl, useResource } from './resource';
 
 type Mission = { id: string; objective: string; title: string; slug: string | null; status: 'available' | 'locked' | 'completed' | 'unavailable' };
@@ -11,7 +13,16 @@ export default function Editions() {
     <header className="catalogue-header"><div><h1>CodeClub Editions</h1><p className="muted">Short guided chapters. Each Accepted solution opens the next mission.</p></div>
       <button className="button" onClick={reload}>Refresh progress</button></header>
     <p className="muted">Missions use your existing Practice submissions. Complete each chapter to open the next one.</p>
-    {error ? <p className="error" role="alert">{error}</p> : !data ? <p role="status">Loading Editions…</p> : data.chapters.map((chapter, index) =>
+    {error ? <ErrorState title="Editions are unavailable" message={error} onRetry={reload} />
+      : !data ? <div className="feature-card" role="status" aria-label="Loading Editions">
+        <Skeleton width="42%" height={20} />
+        <Skeleton width="68%" height={13} />
+        <Skeleton width="100%" height={48} />
+        <Skeleton width="100%" height={48} />
+      </div>
+      : data.chapters.length === 0 ? <EmptyState icon={<Layers size={22} />} title="No editions yet"
+        description="Guided chapters appear here once an administrator publishes them." />
+      : data.chapters.map((chapter, index) =>
       <section className="feature-card" key={chapter.id} aria-label={chapter.title}>
         <div className="feature-row"><h2><BookOpen size={18} /> {index + 1}. {chapter.title}</h2>
           <span className={chapter.status === 'completed' ? 'accepted' : 'muted'}>{chapter.status === 'upcoming' ? 'Upcoming' : chapter.status === 'locked' ? 'Locked' : chapter.completed + ' of ' + chapter.total + ' complete'}</span></div>

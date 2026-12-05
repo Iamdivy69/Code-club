@@ -141,6 +141,9 @@
 
 .exam-builder { display: grid; gap: 12px; min-width: 0; }
 .exam-step-panel { display: grid; gap: 18px; }
+/* Step changes focus the heading so screen readers announce the new step; it is
+   not a control, so it should not paint a control-style focus ring. */
+.exam-step-panel h2[tabindex='-1']:focus-visible { outline: none; }
 .exam-step-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
 .exam-step-head h2 { margin-top: 3px; font-size: 1.25rem; }
 .exam-step-head p { margin-top: 3px; font-size: .82rem; }
@@ -503,6 +506,33 @@
 .exam-grade { gap: 16px; }
 .exam-grade-form { display: grid; gap: 14px; }
 .exam-grade-table { min-width: 620px; }
+/* The results table carries many columns; a slightly tighter cell keeps the
+   full status visible next to the pinned Review action at desktop widths. */
+.exam-results-table th,
+.exam-results-table td { padding-inline: 10px; }
+/* Wide results tables keep the candidate and the Review action in view. */
+.exam-results-table th:first-child,
+.exam-results-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-card);
+}
+.exam-results-table th:last-child,
+.exam-results-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--surface-card);
+  box-shadow: -10px 0 16px -14px color-mix(in srgb, var(--text-primary) 42%, transparent);
+  white-space: nowrap;
+}
+.exam-results-table thead th:first-child,
+.exam-results-table thead th:last-child { background: var(--surface-panel-solid); z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  .exam-results-table tbody tr:hover > :first-child,
+  .exam-results-table tbody tr:hover > :last-child { background: var(--surface-hover); }
+}
 .exam-grade-table input { width: 100%; min-width: 96px; min-height: 38px; padding: 6px 12px; font-size: .84rem; }
 .exam-grade-fields { display: grid; grid-template-columns: minmax(160px, .4fr) minmax(0, 1fr); gap: 12px; }
 .exam-grade-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

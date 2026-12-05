@@ -30,7 +30,7 @@ function ClassProgress({ id }: { id: string }) {
         {!data.students.length ? <p className="muted">No students on this page.</p> :
           <div className="roadmap-table-scroll" tabIndex={0} role="region" aria-label="Class completion by chapter">
             <table className="roadmap-matrix">
-              <caption>Problems solved in each chapter</caption>
+              <caption>Problems solved in each chapter. Scroll sideways to see every chapter.</caption>
               <thead><tr><th scope="col">Student</th>{data.chapters.map(chapter => <th key={chapter.id} scope="col">{chapter.title}</th>)}</tr></thead>
               <tbody>{data.students.map(student => <tr key={student.id}>
                 <th scope="row"><Link className="inline-link" to={path + '/students/' + student.id}>{student.name}</Link>

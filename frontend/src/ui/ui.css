@@ -285,12 +285,17 @@
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   border-bottom: 1px solid var(--border-default);
   scrollbar-width: none;
 }
 .cc-tabs__list::-webkit-scrollbar { display: none; }
 .cc-tab {
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 0 10px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -320,6 +325,7 @@
   position: relative;
   max-width: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
@@ -562,6 +568,8 @@ body:has(dialog[open]:modal) { overflow: hidden; }
   animation: cc-menu-in 150ms var(--ease-out);
 }
 .cc-menu-layer[data-align='start'] .cc-menu { transform-origin: top left; }
+.cc-menu[data-open-up] { transform-origin: bottom right; }
+.cc-menu-layer[data-align='start'] .cc-menu[data-open-up] { transform-origin: bottom left; }
 .cc-menu__item {
   width: 100%;
   min-height: 44px;
@@ -601,6 +609,7 @@ body:has(dialog[open]:modal) { overflow: hidden; }
   left: 50%;
   bottom: calc(100% + 8px);
   transform: translateX(-50%);
+  transform-origin: bottom center;
   padding: 6px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -654,7 +663,7 @@ body:has(dialog[open]:modal) { overflow: hidden; }
 @starting-style {
   .cc-toast { opacity: 0; transform: translateY(8px) scale(.98); }
 }
-.cc-toast--leaving { opacity: 0; transform: translateY(8px) scale(.98); }
+.cc-toast--leaving { opacity: 0; transform: translateY(8px) scale(.98); transition-duration: 140ms; pointer-events: none; }
 .cc-toast--success { --toast-tone: var(--success); }
 .cc-toast--error { --toast-tone: var(--danger); }
 .cc-toast--info { --toast-tone: var(--info); }
@@ -790,7 +799,7 @@ body:has(dialog[open]:modal) { overflow: hidden; }
 .cc-progress { --progress-tone: var(--accent); display: grid; gap: 6px; min-width: 0; }
 .cc-progress__head { display: flex; justify-content: space-between; gap: 10px; color: var(--text-muted); font-size: .76rem; }
 .cc-progress__value { font-family: 'JetBrains Mono', monospace; }
-.cc-progress__track { height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-chip); }
+.cc-progress__track { height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--track); }
 .cc-progress__fill { display: block; height: 100%; border-radius: inherit; background: var(--progress-tone); }
 .cc-progress--success { --progress-tone: var(--success); }
 .cc-progress--warning { --progress-tone: var(--warning); }
@@ -801,7 +810,7 @@ body:has(dialog[open]:modal) { overflow: hidden; }
 .cc-ring--warning { --progress-tone: var(--warning); }
 .cc-ring--danger { --progress-tone: var(--danger); }
 .cc-ring--violet { --progress-tone: var(--violet); }
-.cc-ring__track { stroke: var(--border-default); }
+.cc-ring__track { stroke: var(--track); }
 .cc-ring__fill { stroke: var(--progress-tone); }
 .cc-ring__label {
   position: absolute;
@@ -902,6 +911,15 @@ body:has(dialog[open]:modal) { overflow: hidden; }
   .cc-codeblock__copy:hover { color: var(--text-primary); background: var(--surface-hover); }
   .cc-breadcrumbs a:hover { color: var(--accent-text); }
   .cc-btn__label, .cc-btn svg { pointer-events: none; }
+}
+
+/* ---------- Material fallbacks for readers who ask for less transparency ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  .cc-dialog::backdrop,
+  .cc-sheet::backdrop {
+    backdrop-filter: none;
+    background: var(--overlay-backdrop);
+  }
 }
 
 /* ---------- Reduced motion: keep fades, drop movement ---------- */

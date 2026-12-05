@@ -171,7 +171,7 @@
 .contest-team__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .contest-team__head h2 { display: flex; align-items: center; gap: 7px; font-size: .95rem; }
 .contest-team__head h2 svg { color: var(--text-muted); }
-.contest-team__bar { height: 5px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-chip); }
+.contest-team__bar { height: 5px; overflow: hidden; border-radius: var(--radius-full); background: var(--track); }
 .contest-team__bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .contest-team[data-team='beta'] .contest-team__bar span { background: var(--violet); }
 

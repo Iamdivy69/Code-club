@@ -19,6 +19,10 @@ import { cx } from '../../ui/utils';
 
 function candidateUrl(base: string, id: string) { return base + '/candidates/' + id; }
 
+/* The results table already carries its year in the exam header; a shorter
+   submitted stamp keeps the Status badge visible next to the pinned action. */
+const submittedFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 function DecisionBadge({ decision }: { decision: 'PASS' | 'FAIL' | null }) {
   return decision
     ? <Badge tone={decision === 'PASS' ? 'success' : 'danger'}>{decision}</Badge>
@@ -208,7 +212,7 @@ export function LiveExam() {
     <ExamBack />
     <PageHeader
       title={data?.exam.title ?? 'Exam dashboard'}
-      subtitle={data ? `${dateLabel(data.exam.startsAt)} · ${data.exam.durationMinutes} minutes per candidate · ${data.problems.length} ${data.problems.length === 1 ? 'problem' : 'problems'}` : undefined}
+      subtitle={data ? `${dateLabel(data.exam.startsAt)} · ${data.exam.durationMinutes} ${data.exam.durationMinutes === 1 ? 'minute' : 'minutes'} per candidate · ${data.problems.length} ${data.problems.length === 1 ? 'problem' : 'problems'}` : undefined}
       meta={data && <ExamStatus status={data.exam.status} />}
     />
     <ExamError message={error} />
@@ -274,9 +278,9 @@ export function StaffExamResults() {
     { key: 'decision', header: 'Decision', render: (row) => <DecisionBadge decision={row.decision} /> },
     { key: 'reviewed', header: 'Reviewed', render: (row) => row.reviewed ? <span className="accepted">Yes</span> : <Badge tone="warning" size="sm">No</Badge> },
     { key: 'events', header: 'Integrity', align: 'end', render: (row) => <span className="exam-mono">{row.eventCount}</span> },
-    { key: 'submitted', header: 'Submitted', render: (row) => <span className="exam-mono exam-nowrap">{row.submittedAt ? dateLabel(row.submittedAt) : '—'}</span> },
+    { key: 'submitted', header: 'Submitted', render: (row) => <span className="exam-mono exam-nowrap">{row.submittedAt ? submittedFormat.format(new Date(row.submittedAt)) : '—'}</span> },
     { key: 'status', header: 'Status', render: (row) => <ExamStatus status={row.status} /> },
-    { key: 'review', header: '', render: (row) => <Link className="cc-btn cc-btn--ghost cc-btn--sm" aria-label={'Review ' + row.name} to={candidateUrl(base, row.id)}>Review</Link> },
+    { key: 'review', header: <span className="sr-only">Actions</span>, render: (row) => <Link className="cc-btn cc-btn--ghost cc-btn--sm" aria-label={'Review ' + row.name} to={candidateUrl(base, row.id)}>Review</Link> },
   ] : [], [base, data]);
   async function run(action: 'export' | 'release') {
     setPending(true);

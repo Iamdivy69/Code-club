@@ -230,7 +230,7 @@ function ProblemImports() {
       <SectionHeader
         title="Imported problems"
         description="Private problems are only visible to you until a super admin approves them for public practice."
-        meta={<Badge tone="neutral">{list.data?.problems.length ?? '—'} problems</Badge>}
+        meta={<Badge tone="neutral">{list.data ? `${list.data.problems.length} ${list.data.problems.length === 1 ? 'problem' : 'problems'}` : '— problems'}</Badge>}
       />
       {list.error && <p className="error" role="alert">{list.error}</p>}
       {!list.data && !list.error && <div className="admin-loading" role="status"><div className="admin-loading__row"><span className="cc-skeleton" style={{ width: '32%', height: 14 }} /><span className="cc-skeleton" style={{ width: '58%', height: 10 }} /></div><span className="sr-only">Loading your problems…</span></div>}

@@ -78,7 +78,7 @@
   white-space: nowrap;
 }
 .roadmap-meter { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-secondary); font-size: .8rem; font-variant-numeric: tabular-nums; }
-.roadmap-meter__track { flex: 1 1 auto; min-width: 3rem; height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-chip); }
+.roadmap-meter__track { flex: 1 1 auto; min-width: 3rem; height: 6px; overflow: hidden; border-radius: var(--radius-full); background: var(--track); }
 .roadmap-meter__fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .roadmap-meter > span:last-child { flex: none; color: var(--text-muted); font: 500 .74rem/1 'JetBrains Mono', monospace; }
 .roadmap-meter__track span { display: block; height: 100%; }

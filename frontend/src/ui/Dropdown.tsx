@@ -166,6 +166,7 @@ export function DropdownMenu({
       id={menuId}
       role="menu"
       aria-label={label}
+      data-open-up={style.bottom !== undefined || undefined}
       className={cx('cc-menu', menuClassName)}
       style={style}
       onKeyDown={onMenuKeyDown}

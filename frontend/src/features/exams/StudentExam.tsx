@@ -495,7 +495,7 @@ function Lobby({ data, refresh }: { data: ExamLobby; refresh: () => void }) {
       subtitle="Read the instructions before you start. Your timer starts when you click Start exam."
       meta={<>
         <ExamStatus status={data.status !== 'NOT_STARTED' ? data.status : exam.status} />
-        <span className="exam-header-fact"><Clock3 size={14} aria-hidden="true" /> {exam.durationMinutes} minutes</span>
+        <span className="exam-header-fact"><Clock3 size={14} aria-hidden="true" /> {exam.durationMinutes} {exam.durationMinutes === 1 ? 'minute' : 'minutes'}</span>
         {data.problems.length > 0 && <span className="exam-header-fact"><ListChecks size={14} aria-hidden="true" /> {data.problems.length} {data.problems.length === 1 ? 'problem' : 'problems'} · {markLabel(marks)} marks</span>}
       </>}
       data-testid="exam-lobby-header"

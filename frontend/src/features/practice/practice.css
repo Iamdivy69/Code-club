@@ -605,7 +605,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
 .metric-card__label { color: var(--text-muted); font-size: .74rem; font-weight: 600; }
 .metric-card__value { color: var(--text-primary); font: 650 1.25rem/1.1 'JetBrains Mono', monospace; letter-spacing: -.04em; }
 .metric-card__value small { color: var(--text-muted); font-size: .68rem; font-weight: 500; letter-spacing: 0; }
-.metric-card__bar { height: 4px; border-radius: var(--radius-full); background: var(--surface-chip); overflow: hidden; }
+.metric-card__bar { height: 4px; border-radius: var(--radius-full); background: var(--track); overflow: hidden; }
 .metric-card__fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .metric-card__note { color: var(--text-faint); font-size: .72rem; line-height: 1.45; }
 .metric-card__note strong { color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
@@ -794,6 +794,8 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
 }
 @media (pointer: coarse) {
   .sample-chip { min-height: 44px; }
+  .solver-console-pane .cc-tab,
+  .compiler-pane .cc-tab { min-height: 44px; }
   .editor-toolbar .cc-icon-btn { width: 44px; height: 44px; min-width: 44px; }
   .problems-toolbar .cc-btn { min-height: 44px; }
   .stepper button { width: 44px; height: 44px; }
@@ -817,6 +819,8 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
   .problems-footer { flex-direction: column; align-items: stretch; }
   .solver-workspace { height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px)); min-height: 0; }
   .solver-workspace__header { padding-inline: 10px; gap: 8px; }
+  .solver-left .cc-tabs__list { padding-inline: 8px; gap: 0; }
+  .solver-left .cc-tab { padding-inline: 7px; gap: 4px; font-size: .82rem; }
   .solver-workspace__actions .cc-btn { min-height: 44px; padding-inline: 10px; }
   .solver-workspace__actions .cc-kbd { display: none; }
   .solver-workspace .editor-status { display: none; }
