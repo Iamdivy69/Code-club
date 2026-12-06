@@ -48,6 +48,9 @@ export function executionPolicy(released: ReleasedCatalogue = new Map()) {
     releasedOrOriginal(): Prisma.PracticeProblemContractWhereInput {
       const entries = [...released].filter(([, item]) => item.languages.size > 0)
         .map(([sourceSlug, { contentDigest }]) => ({ sourceSlug, contentDigest }));
+      // Prisma ignores an empty OR, which would turn "matches no entry" into "matches any catalogue
+      // row". Short-circuit so an empty allowlist admits original problems only.
+      if (!entries.length) return { catalogue: { is: null } };
       return {
         OR: [
           { catalogue: { is: null } },

@@ -31,7 +31,8 @@ describe.skipIf(!connection)('teacher problems with PostgreSQL', () => {
     }, async (source) => {
       if (source.startsWith('/* memory fixture */')) return { status: 11, stdout: '', stderr: '', compileOutput: '', time: .1, memory: 250_000 };
       let stdout = '';
-      runInNewContext(source, { console: { log(value: string) { stdout = String(value); } } }, { timeout: 1000 });
+      runInNewContext(source, { console: { log(value: string) { stdout = String(value); } },
+        process: { getBuiltinModule: () => ({ readFileSync: () => '' }) } }, { timeout: 1000 });
       return { status: 3, stdout, stderr: '', compileOutput: '', time: .01, memory: 900 };
     });
     const password = 'teacher-import-integration-only';

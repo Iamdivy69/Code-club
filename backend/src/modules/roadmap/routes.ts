@@ -116,7 +116,7 @@ export const roadmapRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>>
       const roadmap = await readRoadmap(tx, roadmapProblemForUniversity(universityId, policy), studentId);
       return { cohort: enrollment.class, student: { id: studentId, name: enrollment.student.user.name,
         registerNumber: enrollment.student.registerNumber }, roadmap, stats: roadmapStats(roadmap),
-        exams: await examProgress(tx, studentId) };
+        exams: await examProgress(tx, studentId, { ownerId: actor, classIds: [id] }) };
     }, { isolationLevel: 'RepeatableRead' });
   });
 };

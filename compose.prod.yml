@@ -36,7 +36,7 @@ services:
     environment: { DATABASE_URL: *db-url, NODE_ENV: production }
     logging: *logging
   weekly-review:
-    environment: { DATABASE_URL: *db-url }
+    environment: { DATABASE_URL: *db-url, NODE_ENV: production }
   web:
     ports: !reset []
     build:

@@ -155,7 +155,7 @@ describe('large inputs on stdin', () => {
     runInNewContext(program.source, {
       JSON,
       console: { log: (value: string) => { stdout = value; } },
-      eval: () => ({ readFileSync: () => program.stdin }),
+      process: { getBuiltinModule: () => ({ readFileSync: () => program.stdin }) },
     }, { timeout: 1_000 });
     expect(JSON.parse(stdout!)).toBe(nums.length + 7);
     const python = buildProgram('python', suite, input, ['class Solution:', '    def countPairs(self, nums, target): return 0'].join(newline));

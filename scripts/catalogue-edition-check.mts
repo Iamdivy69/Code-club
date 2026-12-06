@@ -8,7 +8,9 @@ import type { PracticeLanguage } from '../backend/src/modules/practice/contracts
 import { createLocalRuntime } from './catalogue-local-runtime.mts';
 import { editionFixtures } from './catalogue-edition-fixtures.mts';
 
-const url=new URL(process.env.DATABASE_URL??'postgresql://practice:local_practice@127.0.0.1:15432/practice_catalogue?schema=public');
+const rawDatabaseUrl = process.env.DATABASE_URL;
+if (!rawDatabaseUrl) throw new Error('Set DATABASE_URL to the disposable practice_catalogue database.');
+const url = new URL(rawDatabaseUrl);
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/practice_catalogue')throw new Error('Use disposable practice_catalogue only.');
 const root=resolve(import.meta.dirname,'..');
 const db=createDatabase(url.href);

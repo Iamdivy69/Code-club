@@ -12,9 +12,11 @@ import { auditExam, canStart, candidateFor, deadlineFor, eventCap, examCode, exa
   examProblemInput, examSource, examTransaction, graceMs, lobby, problemCard, receipt, receiptSelect, requireWork, scheduled, summary,
   syncExamEnrollments, touchesDeadline, uuid } from './model.js';
 import { examProgress } from './progress.js';
+import { queueDrafts } from './grading.js';
 import { studentResult } from './results.js';
 
 const student = requireRole('STUDENT');
+const adverseEvent = (type: PracticeExamEventType) => type === 'FOCUS_LOST' || type === 'FULLSCREEN_EXIT';
 const event = z.strictObject({ type: z.enum(PracticeExamEventType), detail: z.string().trim().max(200).optional() });
 const submit = examCode.extend({ requestKey: uuid });
 const receiptInput = examIdInput.extend({ attemptId: uuid });
@@ -164,15 +166,20 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
   app.post('/:examId/finish', finishLimit, async (request) => {
     const { id } = await authenticate(request);
     const { examId } = examIdInput.parse(request.params);
-    return db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       const { exam, candidate } = await candidateFor(tx, examId, id, true);
       if (candidate.status === 'SUBMITTED' || candidate.status === 'AUTO_SUBMITTED') return lobby(tx, exam, candidate);
       const now = new Date();
       requireWork(exam, candidate, now);
       const finished = await tx.practiceExamCandidate.update({ where: { examId_userId: { examId, userId: id } },
         data: { status: 'SUBMITTED', submittedAt: now } });
+      // Finishing is the same commitment as the deadline expiring: with auto-submit on, the
+      // latest autosaved draft is graded instead of silently discarded.
+      if (exam.autoSubmitDrafts) await queueDrafts(tx, examId, [id], now);
       return lobby(tx, exam, finished);
     }, examTransaction);
+    wake();
+    return result;
   });
 
   app.post('/:examId/events', { config: { rateLimit: { max: 40, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -182,7 +189,12 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
     await db.$transaction(async (tx) => {
       const { exam, candidate } = await candidateFor(tx, examId, id, true);
       requireWork(exam, candidate, new Date());
-      if (candidate.eventCount >= eventCap) throw new AppError(429, 'EXAM_EVENT_LIMIT', 'The integrity event limit has been reached.');
+      // Informational events are capped so the log cannot grow without bound. Adverse integrity
+      // events are always recorded: spending the budget on COPY/PASTE must not disable focus-loss
+      // counting or auto-disqualification.
+      if (!adverseEvent(input.type) && candidate.eventCount >= eventCap) {
+        throw new AppError(429, 'EXAM_EVENT_LIMIT', 'The integrity event limit has been reached.');
+      }
       const focusLosses = candidate.focusLosses + Number(input.type === 'FOCUS_LOST');
       const disqualify = exam.autoDisqualify && input.type === 'FOCUS_LOST' && focusLosses > exam.maxFocusLosses;
       await tx.practiceExamEvent.create({ data: { examId, userId: id, ...input } });

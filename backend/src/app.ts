@@ -25,8 +25,20 @@ const emailInput = z.strictObject({ email: emailAddress });
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const bodyField = (request: FastifyRequest, field: string) =>
   String((request.body as Record<string, unknown> | undefined)?.[field] ?? '').trim().toLowerCase().slice(0, 254);
+// Collapse plus-addresses (and Gmail dots) so aliases of one inbox share a mail ceiling.
+const inboxField = (request: FastifyRequest) => {
+  const address = bodyField(request, 'email');
+  const at = address.lastIndexOf('@');
+  if (at <= 0) return address;
+  const domain = address.slice(at + 1);
+  let local = address.slice(0, at).split('+')[0]!;
+  if (domain === 'gmail.com' || domain === 'googlemail.com') local = local.replaceAll('.', '');
+  return local + '@' + domain;
+};
 const byEmail = (request: FastifyRequest) => 'email:' + request.ip + ':' + digest(bodyField(request, 'email'));
-const byToken = (request: FastifyRequest) => 'token:' + digest(bodyField(request, 'token'));
+// Link tokens are attacker-chosen, so a per-token bucket can be rotated away. Bound link
+// consumption per source address instead (the tokens themselves are single-use and hashed).
+const byToken = (request: FastifyRequest) => 'token-ip:' + request.ip;
 const requestLinkLimit = { config: { rateLimit: { max: 5, timeWindow: '15 minutes', keyGenerator: byEmail } } };
 const consumeLinkLimit = { config: { rateLimit: { max: 12, timeWindow: '15 minutes', keyGenerator: byToken } } };
 
@@ -99,7 +111,14 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   const cookieName = 'refreshToken';
   const byRefreshCookie = (request: FastifyRequest) => {
     const value = request.cookies?.[cookieName];
-    return value ? 'refresh:' + digest(value) : 'refresh-ip:' + request.ip;
+    if (!value) return 'refresh-ip:' + request.ip;
+    // A refresh token rotates on every successful call. Bucket by the session claim inside it so
+    // an honest client keeps one bucket while arbitrary tokens still fall back to their digest.
+    try {
+      const claims = JSON.parse(Buffer.from(value.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sessionId?: unknown };
+      if (typeof claims.sessionId === 'string' && claims.sessionId) return 'refresh-session:' + claims.sessionId;
+    } catch { /* Fall back to the digest for an opaque or malformed token. */ }
+    return 'refresh:' + digest(value);
   };
   const cookieOptions = {
     path: '/', httpOnly: true, secure: config.NODE_ENV === 'production', sameSite: 'lax',
@@ -149,10 +168,20 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   // an onRoute hook only applies to routes registered after the plugin has loaded.
   app.register(async (routes) => {
     // Per-IP ceiling for account traffic. Kept outside the plugin's one-limit-per-request flag.
-    const authIpHits = fixedWindow(limiterRedis, 300, 15 * 60_000);
+    // 1200/15 min keeps a campus NAT and a 300-candidate exam from exhausting the shared bucket;
+    // the per-account login ceiling below still bounds spraying against one address.
+    const authIpHits = fixedWindow(limiterRedis, 1200, 15 * 60_000);
     const limitAuthIp = async (request: FastifyRequest) => {
       if (config.NODE_ENV === 'test') return;
       if (!(await authIpHits('auth-ip:' + request.ip))) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
+      }
+    };
+    // Independent of the source IP: a spray spread across many addresses still shares one budget.
+    const loginAccountHits = fixedWindow(limiterRedis, 20, 15 * 60_000);
+    const limitLoginAccount = async (request: FastifyRequest) => {
+      if (config.NODE_ENV === 'test') return;
+      if (!(await loginAccountHits('login-account:' + digest(bodyField(request, 'email'))))) {
         throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
       }
     };
@@ -160,7 +189,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     const mailAddressHits = fixedWindow(limiterRedis, 5, 15 * 60_000);
     const limitMailAddress = async (request: FastifyRequest) => {
       if (config.NODE_ENV === 'test') return;
-      if (!(await mailAddressHits('mail:' + digest(bodyField(request, 'email'))))) {
+      if (!(await mailAddressHits('mail:' + digest(inboxField(request))))) {
         throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
       }
     };
@@ -172,7 +201,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
         throw new AppError(429, 'RATE_LIMITED', 'Too many requests. Try again shortly.');
       }
     };
-    routes.get('/api/practice/health', async () => {
+    routes.get('/api/practice/health', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async () => {
       await db.$queryRaw`SELECT 1`;
       return {
         database: 'ready',
@@ -184,34 +213,36 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       sendVerification: mail ? (email) => sendLink('verification', email) : undefined,
       refreshCookie: cookieName, setSessionCookie,
     });
-    if (signupEnabled) routes.post('/api/auth/signup', { ...requestLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
+    if (signupEnabled) routes.post('/api/auth/signup', { ...requestLinkLimit, onRequest: limitAuthIp, preHandler: limitMailAddress }, async (request, reply) => {
       const input = signupInput.parse(request.body);
-      await createStandaloneAccount(db, input);
+      const created = await createStandaloneAccount(db, input);
       reply.header('Cache-Control', 'no-store').code(201).send({ created: true, verificationRequired: Boolean(mail) });
-      await sendLink('verification', input.email);
+      // Same response for an existing address; only a genuinely new account receives a link.
+      if (created) await sendLink('verification', input.email);
     });
-    routes.post('/api/auth/resend-verification', { ...requestLinkLimit, preHandler: [limitAuthIp, limitMailAddress] }, async (request, reply) => {
+    routes.post('/api/auth/resend-verification', { ...requestLinkLimit, onRequest: limitAuthIp, preHandler: limitMailAddress }, async (request, reply) => {
       const { email } = emailInput.parse(request.body);
       reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
       await sendLink('verification', email);
     });
-    routes.post('/api/auth/forgot-password', { ...requestLinkLimit, preHandler: [limitAuthIp, limitMailAddress] }, async (request, reply) => {
+    routes.post('/api/auth/forgot-password', { ...requestLinkLimit, onRequest: limitAuthIp, preHandler: limitMailAddress }, async (request, reply) => {
       const { email } = emailInput.parse(request.body);
       reply.header('Cache-Control', 'no-store').code(202).send({ accepted: true });
       await sendLink('reset', email);
     });
-    routes.post('/api/auth/verify-email', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
+    routes.post('/api/auth/verify-email', { ...consumeLinkLimit, onRequest: limitAuthIp }, async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       await recovery.verifyEmail(verifyEmailInput.parse(request.body).token);
       return { verified: true };
     });
-    routes.post('/api/auth/reset-password', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
+    routes.post('/api/auth/reset-password', { ...consumeLinkLimit, onRequest: limitAuthIp }, async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       const { token, newPassword } = resetPasswordInput.parse(request.body);
       await recovery.resetPassword(token, newPassword);
       return reply.clearCookie(cookieName, cookieOptions).send({ reset: true });
     });
-    routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } }, preHandler: limitAuthIp }, async (request, reply) => {
+    routes.post('/api/auth/login', { config: { rateLimit: { max: 8, timeWindow: '15 minutes', keyGenerator: byEmail } },
+      onRequest: limitAuthIp, preHandler: limitLoginAccount }, async (request, reply) => {
       const input = loginInput.parse(request.body);
       reply.header('Cache-Control', 'no-store');
       const result = await auth.login(input.email, input.password, request);
@@ -219,7 +250,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
       setSessionCookie(reply, result.refreshToken);
       return { user: result.user, accessToken: result.accessToken };
     });
-    routes.post('/api/auth/first-login-reset', { ...consumeLinkLimit, preHandler: limitAuthIp }, async (request, reply) => {
+    routes.post('/api/auth/first-login-reset', { ...consumeLinkLimit, onRequest: limitAuthIp }, async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       const { token, newPassword } = resetPasswordInput.parse(request.body);
       const { user, accessToken, refreshToken } = await auth.completeFirstLogin(token, newPassword, request);
@@ -228,6 +259,7 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     });
     routes.get('/api/auth/me', async (request) => ({ user: await auth.authenticate(request) }));
     routes.post('/api/auth/refresh', { config: { rateLimit: { max: 30, timeWindow: '1 minute', keyGenerator: byRefreshCookie } }, preHandler: limitRefreshIp }, async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
       const { user, accessToken, refreshToken } = await auth.refresh(request.cookies[cookieName]);
       setSessionCookie(reply, refreshToken);
       return { user, accessToken };

@@ -26,7 +26,7 @@ COPY frontend ./frontend
 COPY shared ./shared
 RUN npm run build -w @codeclub/frontend
 
-FROM nginx:1.28-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.28-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend-build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 3010

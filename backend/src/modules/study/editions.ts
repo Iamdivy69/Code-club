@@ -26,17 +26,18 @@ type Binding = { id: string; problem: { id: string; slug: string; title: string;
   practiceContract: { enabled: boolean; contestOnly: boolean; publicationScope?: string | null } | null } };
 
 export function editionProgress(chapters: readonly EditionChapter[], bindings: readonly Binding[], solved: ReadonlySet<string>) {
-  const byMission = new Map(bindings.filter(({ problem }) => {
-    const scope = problem.practiceContract?.publicationScope;
-    return scope !== 'DRAFT' && scope !== 'UNIVERSITY';
-  }).map((row) => [row.id, row.problem]));
+  // Keep withdrawn bindings so an already-completed mission stays completed. The scope only makes
+  // the mission unavailable to learners who have not solved it yet.
+  const byMission = new Map(bindings.map((row) => [row.id, row.problem]));
   let prerequisite = true;
   return chapters.map((chapter) => {
     const chapterOpen = prerequisite;
     const missions = chapter.missions.map((mission) => {
       const problem = byMission.get(mission.id);
       const complete = Boolean(problem && solved.has(problem.id));
-      const published = Boolean(problem?.isPublished && problem.practiceContract?.enabled && !problem.practiceContract.contestOnly);
+      const scope = problem?.practiceContract?.publicationScope;
+      const published = Boolean(problem?.isPublished && problem.practiceContract?.enabled && !problem.practiceContract.contestOnly &&
+        scope !== 'DRAFT' && scope !== 'UNIVERSITY');
       const status = !prerequisite ? 'locked' : complete ? 'completed' : published ? 'available' : 'unavailable';
       prerequisite = prerequisite && complete;
       return { id: mission.id, objective: mission.objective, title: published || complete ? problem?.title ?? 'Mission unavailable' : 'Mission unavailable',

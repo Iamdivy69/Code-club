@@ -6,9 +6,16 @@ function percentage(score: number, maxScore: number) {
 }
 
 /** A student's exam record, kept apart from practice and roadmap progress. */
-export async function examProgress(db: Prisma.TransactionClient, userId: string): Promise<ExamProgress> {
+export type ExamProgressScope = { ownerId?: string; classIds?: string[] };
+export async function examProgress(db: Prisma.TransactionClient, userId: string, scope?: ExamProgressScope): Promise<ExamProgress> {
+  // A teacher report must see only exams they own or exams that cover one of their classes.
+  const examScope = scope && scope.ownerId && scope.classIds?.length
+    ? { OR: [{ ownerId: scope.ownerId }, { classIds: { hasSome: scope.classIds } }] }
+    : scope?.ownerId ? { ownerId: scope.ownerId }
+    : scope?.classIds?.length ? { classIds: { hasSome: scope.classIds } }
+    : scope ? { id: { in: [] } } : {};
   const candidates = await db.practiceExamCandidate.findMany({
-    where: { userId, exam: { status: { not: 'DRAFT' }, university: { isActive: true } } },
+    where: { userId, exam: { status: { not: 'DRAFT' }, university: { isActive: true }, ...examScope } },
     select: { examId: true, startedAt: true, submittedAt: true, status: true, decision: true,
       exam: { select: { id: true, title: true, status: true, showResults: true, resultsReleasedAt: true, endsAt: true,
         problems: { select: { problemId: true, marks: true } } } } },

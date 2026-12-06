@@ -11,6 +11,20 @@ it('releases two original four-mission chapters and keeps three chapters upcomin
   expect(result[0]?.missions[0]?.status).toBe('unavailable');
 });
 
+it('keeps a completed mission completed after its problem is withdrawn', () => {
+  const chapters: EditionChapter[] = [
+    { id: 'one', title: 'One', description: 'First', missions: [{ id: 'm1', slug: 'one', objective: 'One' }] },
+    { id: 'two', title: 'Two', description: 'Second', missions: [{ id: 'm2', slug: 'two', objective: 'Two' }] },
+  ];
+  const withdrawn = { id: 'm1', problem: { id: 'p1', slug: 'one', title: 'One', isPublished: true,
+    practiceContract: { enabled: true, contestOnly: false, publicationScope: 'DRAFT' } } };
+  const open = { id: 'm2', problem: { id: 'p2', slug: 'two', title: 'Two', isPublished: true,
+    practiceContract: { enabled: true, contestOnly: false, publicationScope: null } } };
+  const result = editionProgress(chapters, [withdrawn, open], new Set(['p1']));
+  expect(result[0]?.missions[0]).toMatchObject({ status: 'completed', problemId: 'p1', title: 'One' });
+  expect(result[1]?.status).toBe('available');
+});
+
 const connection = process.env.PRACTICE_TEST_DATABASE_URL;
 describe.skipIf(!connection)('Edition UUID bindings and accepted submission progress', () => {
   let db: ReturnType<typeof createDatabase>;

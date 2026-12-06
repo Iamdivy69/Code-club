@@ -40,9 +40,8 @@ describe.skipIf(!connection)('Problem Bank with PostgreSQL', () => {
       let status = 3;
       if (language === 'javascript') {
         try {
-          runInNewContext(source, { console: { log(value: string) { stdout = String(value); } }, require: () => ({
-            readFileSync: () => stdin,
-          }) }, { timeout: 1000 });
+          runInNewContext(source, { console: { log(value: string) { stdout = String(value); } },
+            process: { getBuiltinModule: () => ({ readFileSync: () => stdin }) } }, { timeout: 1000 });
         } catch (error) { status = error instanceof Error && error.name === 'SyntaxError' ? 6 : 11; }
       } else if (source.includes('failing starter marker')) {
         status = 6;

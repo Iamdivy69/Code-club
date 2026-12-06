@@ -46,6 +46,7 @@ describe('OCR public content boundaries', () => {
     const db = {
       problem: { findFirst: async () => item }, practiceSubmission: { findFirst: async () => null },
       practiceCompetitionProblem: { findFirst: async () => open ? { problemId: 'fixture' } : null },
+      practiceExamProblem: { findFirst: async () => null },
     } as unknown as Prisma.TransactionClient;
     expect(await practiceProblemDetail(db, 'owner', 'fixture', 'solver', false)).toMatchObject({ editorial: null, editorialLocked: true });
     open = false;

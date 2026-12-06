@@ -9,6 +9,11 @@ const other = 'b'.repeat(64);
 const imported = { sourceSlug: 'contains-duplicate', contentDigest: digest };
 
 describe('execution policy', () => {
+  it('renders an empty allowlist as originals-only instead of matching every import', () => {
+    expect(executionPolicy().releasedOrOriginal()).toEqual({ catalogue: { is: null } });
+    expect(executionPolicy(new Map()).releasedOrOriginal()).toEqual({ catalogue: { is: null } });
+  });
+
   it('blocks every imported problem when nothing is released and allows originals', () => {
     const policy = executionPolicy();
     expect(policy.pending(imported)).toBe(true);

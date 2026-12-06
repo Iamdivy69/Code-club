@@ -291,6 +291,7 @@ export type ProblemDetail = Omit<ProblemSummary, 'languages'> & {
   note: string;
   editorial: string | null;
   editorialLocked?: boolean;
+  hintsLocked?: boolean;
   visualizerPath?: string;
   cases: PracticeCase[];
 };

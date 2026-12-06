@@ -379,14 +379,20 @@ describe.skipIf(!connection)('Roadmap with PostgreSQL', () => {
       const data = problemData('count-above');
       const original = await tx.problem.upsert({ where: { slug: data.slug }, create: data, update: {} });
       await tx.roadmapChapter.deleteMany({ where: { order: { gte: 1, lte: 18 } } });
+      // A pre-existing chapter occupying order 1 must not cause the DSA chapter of the same slot
+      // to be skipped; it is placed at the next free order and keeps its title identity.
+      await tx.roadmapChapter.create({ data: { order: 1, title: 'Array Traversal' } });
       const result = await seedRoadmap(tx, executionPolicy());
       expect(result.chaptersCreated).toBe(18);
-      const first = await tx.roadmapChapter.findFirstOrThrow({ where: { order: 1 }, include: { problems: true } });
-      expect(first.title).toBe('Learn the Basics');
+      const first = await tx.roadmapChapter.findFirstOrThrow({ where: { title: 'Learn the Basics' }, include: { problems: true } });
+      expect(first.order).not.toBe(1);
       expect(first.problems.find(item => item.problemId === original.id)?.order).toBe(1);
       expect(first.totalProblems).toBe(first.problems.length);
+      // The 18 seeded chapters fill the next free slots as a contiguous block; the file's own
+      // fixture chapters (orders 10001+) are unrelated and must not be counted.
+      expect(await tx.roadmapChapter.count({ where: { order: { gte: 2, lte: 19 } } })).toBe(18);
       expect(await seedRoadmap(tx, executionPolicy())).toEqual({ chaptersCreated: 0, itemsCreated: 0, progressUpdated: 0 });
-      expect((await tx.roadmapChapter.findFirstOrThrow({ where: { order: 1 } })).id).toBe(first.id);
+      expect((await tx.roadmapChapter.findFirstOrThrow({ where: { title: 'Learn the Basics' } })).id).toBe(first.id);
       throw rollback;
     }, { timeout: 20_000 })).rejects.toBe(rollback);
   });

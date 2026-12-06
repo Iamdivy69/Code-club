@@ -98,7 +98,9 @@ export function expectedValueMatches(suite: Suite, input: Record<string, Value>,
   }
   const signature = nativeSignature.safeParse(suite.nativeSignature).data;
   if (!signature) return true;
-  const type = signature.returns === 'void' ? signature.args[signature.outputArgument!] : signature.returns;
+  // treeResult/sharedListTail emit the *value* of the returned node, not a serialized tree.
+  const type = signature.treeResult || signature.fixture === 'sharedListTail' ? 'int'
+    : signature.returns === 'void' ? signature.args[signature.outputArgument!] : signature.returns;
   return type !== undefined && validators[type].safeParse(expected).success;
 }
 
@@ -390,8 +392,9 @@ function nativeProgram(language: NativeLanguage, code: string, className: string
 }
 
 // CommonJS drivers have require; ES-module drivers (TypeScript ending in `export {}`) use
-// process.getBuiltinModule (Node 20.16+). eval keeps both working without @types/node.
-const readDynamicArgs = 'JSON.parse(eval(\'typeof require === "function" ? require("fs") : process.getBuiltinModule("fs")\').readFileSync(0, \'utf8\'))';
+// process.getBuiltinModule (Node 20.16+). The guard uses no eval, so both runtimes work.
+const readDynamicArgs = 'JSON.parse((typeof require === "function" ? require("node:fs") : process.getBuiltinModule("node:fs")).readFileSync(0, "utf8"))';
+const requireAmbient = (language: DynamicLanguage) => language === 'typescript' ? 'declare const require: any;\n' : '';
 const readPythonArgs = '__import__(\'sys\').stdin.read()';
 
 const dynamicHelper = (type: NodeType) => ({
@@ -412,11 +415,11 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
   const encoded = JSON.stringify(args);
   const spilled = forceSpill || encoded.length > spillChars;
   if (spilled) input.push(encoded + '\n');
-  // eval('require') reaches CommonJS require from TypeScript without @types/node.
+  // The spilled-argument reader uses require when available and getBuiltinModule otherwise.
   if (!python && !nodes.size && output === undefined && !signature?.fixture && !signature?.treeCodec) {
     if (spilled) {
       // Indexed arguments, not a spread: TypeScript rejects spreading an untyped array into fixed parameters.
-      return code + '\n;{\nconst _practice_args = ' + readDynamicArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
+      return requireAmbient(language) + code + '\n;{\nconst _practice_args = ' + readDynamicArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
         args.map((_, i) => '_practice_args[' + i + ']').join(', ') + ')));\n}\n';
     }
     return code + '\n;console.log(JSON.stringify(' + fn + '(' + args.map((value) => JSON.stringify(value)).join(', ') + ')));\n';
@@ -454,7 +457,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
     return (nodes.size ? 'from __future__ import annotations\n' : '') + code + '\nimport json as _practice_json\n' +
       nodePrelude(language, nodes) + '\n' + (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + lines.join('\n') + '\nprint(_practice_json.dumps(' + converted + ', separators=(",", ":")))\n';
   }
-  return code + '\n;' + nodePrelude(language, nodes) + '\n{\n' + lines.join('\n') +
+  return requireAmbient(language as DynamicLanguage) + code + '\n;' + nodePrelude(language, nodes) + '\n{\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(' + converted + '));\n}\n' + (language === 'typescript' && nodes.has('GraphNode') ? 'export {};\n' : '');
 }
 
@@ -605,7 +608,7 @@ function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<
       '_practice_obj = ' + design.className + '(' + invoke(0) + ')\n_practice_items = ' + (constructorResult ? '[None]' : '[]') + '\n' +
       lines.join('\n') + '\nprint(_practice_json.dumps(' + result + ', separators=(",", ":")))\n';
   }
-  return code + '\n;' + prelude + '\n{\n' + (input ? 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
+  return requireAmbient(language) + code + '\n;' + prelude + '\n{\n' + (input ? 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
     'const _practice_items' + (language === 'typescript' ? ': unknown[]' : '') + ' = ' +
     (constructorResult ? '[null]' : '[]') + ';\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(_practice_items)); }\n' + (language === 'typescript' && types?.has('GraphNode') ? 'export {};\n' : '');
@@ -712,8 +715,13 @@ function driverSource(language: PracticeLanguage, suite: Suite, inputJson: strin
     }
     const sample = weightedPlan(design.data, inputJson, expectedOutputJson);
     if (native) {
-      const inline = nativeDesign(language, code, design.data, operations, args, sample);
-      return spillIfShorter(inline, input, () => nativeDesign(language, code, design.data, operations, args, sample, new NativeStdin(language, input)));
+      // Native compilers choke on huge nested initializers, so the value count gate applies to
+      // design problems too, not only to the plain function-driver branch.
+      if (args.reduce((sum, value) => sum + valueCount(value), 0) <= spillItems) {
+        const inline = nativeDesign(language, code, design.data, operations, args, sample);
+        return spillIfShorter(inline, input, () => nativeDesign(language, code, design.data, operations, args, sample, new NativeStdin(language, input)));
+      }
+      return nativeDesign(language, code, design.data, operations, args, sample, new NativeStdin(language, input));
     }
     if (inputJson.length > spillChars) return dynamicDesign(language, code, design.data, operations, args, sample, input);
     const inline = dynamicDesign(language, code, design.data, operations, args, sample);

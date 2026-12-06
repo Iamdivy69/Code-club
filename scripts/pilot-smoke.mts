@@ -373,12 +373,12 @@ const checks: Check[] = [
     await expectStatus(me, 401, 'Access after logout');
   }],
   ['Pilot admin onboarding without public signup', async () => {
-    if (signupEnabled !== false) {
-      return 'public signup is enabled by this local development configuration; the pilot gate requires ' +
-        'PRACTICE_PUBLIC_SIGNUP_ENABLED=false with NODE_ENV=production';
-    }
+    // The provisioning surface must never be exposed, regardless of the signup configuration.
     assert.equal(provisioningStatus, 404,
       `Public account creation must not be exposed; the approved flow is the create-admin script (HTTP ${provisioningStatus}).`);
+    // A pilot gate that exits 0 while public signup is enabled does not gate anything.
+    assert.equal(signupEnabled, false,
+      'Public signup must be disabled for the pilot (PRACTICE_PUBLIC_SIGNUP_ENABLED=false with NODE_ENV=production).');
   }],
 ];
 

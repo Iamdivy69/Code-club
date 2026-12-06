@@ -31,7 +31,9 @@ export async function readRoadmap(db: Prisma.TransactionClient, problem: Prisma.
       where: { problem }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: {
         id: true, chapterId: true, order: true, title: true, difficulty: true, topic: true, leetcodeUrl: true, createdAt: true,
         problemId: true, problem: { select: { slug: true } }, progress: {
-          where: studentId ? { studentId } : { OR: [] }, select: { status: true, solvedAt: true, updatedAt: true },
+          // Prisma drops an empty OR; an explicit impossible student id keeps non-student views
+          // from attaching an arbitrary learner's progress.
+          where: studentId ? { studentId } : { studentId: { in: [] } }, select: { status: true, solvedAt: true, updatedAt: true },
         },
       },
     } },

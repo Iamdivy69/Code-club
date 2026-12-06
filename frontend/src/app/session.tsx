@@ -1,4 +1,5 @@
 import { clearReadingStorage } from '../features/practice/reading-storage';
+import { clearHintCache } from '../features/practice/hint-cache';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AuthSession, FirstLoginChallenge, LoginResult, SessionUser } from '../../../shared/src/types/practice';
@@ -19,7 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    const expired = () => { setUser(null); void clearReadingStorage().catch(() => { /* Storage may be disabled by this browser. */ }); };
+    const expired = () => { clearHintCache(); setUser(null); void clearReadingStorage().catch(() => { /* Storage may be disabled by this browser. */ }); };
     window.addEventListener('practice-session-expired', expired);
     refreshSession().then((next) => { if (active) setUser(next); })
       .catch(() => { if (active) setUser(null); })
@@ -28,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function acceptSession(data: AuthSession) {
+    clearHintCache();
     await clearReadingStorage().catch(() => { /* Public cache cleanup must not block sign-in. */ });
     saveToken(data.accessToken);
     setUser(data.user);
@@ -48,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   function clearSession() {
+    clearHintCache();
     void clearReadingStorage().catch(() => { /* Storage may be disabled by this browser. */ });
     saveToken(null);
     setUser(null);

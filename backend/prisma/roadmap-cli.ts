@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { z } from 'zod';
 import { createDatabase } from '../src/database.js';
 import { executionPolicy, loadReleasedCatalogue } from '../src/modules/practice/execution-policy.js';

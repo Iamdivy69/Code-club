@@ -38,6 +38,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
   let first: Actor, second: Actor, outsider: Actor, wrongSchool: Actor, late: Actor;
   let problem: { id: string; slug: string }, extra: { id: string; slug: string }, bank: { id: string; slug: string };
   let unverifiedDraft: { id: string; slug: string }, ownDraft: { id: string; slug: string }, unreleased: { id: string; slug: string };
+  let readingProblem: { id: string; slug: string }, visibleOnly: { id: string; slug: string };
   let classId: string, peerClass: string, otherClass: string;
   const school = randomUUID(), otherSchool = randomUUID();
   const actors: string[] = [];
@@ -124,6 +125,13 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     ownDraft = await fixture('draft', 'DRAFT');
     unverifiedDraft = await fixture('unverified-draft', 'DRAFT', false);
     unreleased = await fixture('unreleased', undefined, true, true);
+    readingProblem = await fixture('reading-secret');
+    visibleOnly = await db.problem.create({ data: {
+      slug: prefix + '-visible-only', title: 'Visible only', topic: 'Arrays', difficulty: 'EASY', description: 'Return one.',
+      isPublished: true, createdByUserId: teacher.id, starterCode: { javascript: code },
+      practiceContract: { create: { enabled: true, functionName: 'answer', parameterOrder: ['value'],
+        cases: { create: { hidden: false, position: 0, inputJson: '{"value":1}', expectedOutputJson: '1' } } } },
+    }, select: { id: true, slug: true } });
   }, 30_000);
 
   afterAll(async () => {
@@ -191,6 +199,8 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect(teacherOptions.problems.find((row: { slug: string }) => row.slug === unverifiedDraft.slug).unverified).toBe(true);
     expect(teacherOptions.problems.find((row: { slug: string }) => row.slug === ownDraft.slug).unverified).toBe(false);
     expect(slugs).not.toEqual(expect.arrayContaining([unreleased.slug]));
+    expect(slugs).not.toContain(visibleOnly.slug);
+    expect((await request('POST', staff, teacher, values({ problems: [{ slug: visibleOnly.slug, marks: 3 }] }))).statusCode).toBe(400);
     const peerOptions = (await request('GET', staff + '/options', peer)).json();
     expect(peerOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(ownDraft.slug);
     expect(peerOptions.problems.map((row: { slug: string }) => row.slug)).not.toContain(unverifiedDraft.slug);
@@ -326,6 +336,8 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect(results.candidates.find((row: { id: string }) => row.id === first.id)).toMatchObject({
       finalScore: 25, decision: 'PASS', comment: 'Solid answer', reviewed: true,
     });
+    const detail = (await request('GET', manage(id, 'candidates/' + first.id), teacher)).json();
+    expect(detail.candidate.finalScore).toBe(25);
     expect(results.counts.unreviewed).toBe(1);
     expect(await db.auditLog.count({ where: { eventType: 'practice_exam_graded', resourceId: id } })).toBe(1);
     const failed = await db.practiceExamAttempt.create({ data: {
@@ -561,5 +573,53 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     const result = await request('POST', manage(auto, 'candidates/' + first.id + '/status'), teacher, { disqualified: false, reason: 'Reviewed event' });
     expect(result.json()).toEqual({ status: 'IN_PROGRESS' });
     expect(await db.auditLog.count({ where: { resourceId: auto, eventType: { in: ['practice_exam_disqualified', 'practice_exam_reinstated'] } } })).toBe(2);
+  }, 30_000);
+
+  it('keeps adverse integrity events after the informational event budget', async () => {
+    const id = await create({ maxFocusLosses: 1, autoDisqualify: true });
+    await start(id);
+    const event = (type: string) => request('POST', studentPath(id, 'events'), first, { type });
+    for (let index = 1; index <= eventCap; index++) {
+      expect((await event('COPY')).statusCode, 'copy ' + index).toBe(204);
+    }
+    expect((await event('COPY')).statusCode).toBe(429);
+    expect((await event('FOCUS_LOST')).statusCode).toBe(204);
+    expect((await event('FOCUS_LOST')).statusCode).toBe(204);
+    const candidate = await db.practiceExamCandidate.findUniqueOrThrow({
+      where: { examId_userId: { examId: id, userId: first.id } },
+    });
+    expect(candidate).toMatchObject({ status: 'DISQUALIFIED', focusLosses: 2, eventCount: eventCap + 2 });
+    expect(await db.practiceExamEvent.count({ where: { examId: id, userId: first.id } })).toBe(eventCap + 2);
+  }, 120_000);
+
+  it('grades the latest autosaved draft when a candidate finishes early', async () => {
+    const id = await create({ autoSubmitDrafts: true, problems: [{ slug: extra.slug, marks: 10 }] });
+    await start(id);
+    const draft = await request('PUT', task(id, extra.id, '/draft'), first,
+      { language: 'javascript', code: code + ' /* finish-draft */' });
+    expect(draft.statusCode, draft.body).toBe(200);
+    expect((await request('POST', studentPath(id, 'finish'), first)).statusCode).toBe(200);
+    await expect.poll(async () => db.practiceSubmission.count({
+      where: { examId: id, userId: first.id, problemId: extra.id },
+    }), { timeout: 12_000 }).toBe(1);
+    const graded = await db.practiceSubmission.findFirstOrThrow({ where: { examId: id, userId: first.id, problemId: extra.id } });
+    expect(graded.code).toContain('finish-draft');
+  }, 30_000);
+
+  it('withholds exam-pinned public reading material until results are released', async () => {
+    const id = await create({ problems: [{ slug: readingProblem.slug, marks: 10 }] });
+    const reading = () => request('GET', '/reading/' + readingProblem.slug);
+    expect((await reading()).statusCode).toBe(404);
+    await start(id);
+    expect((await reading()).statusCode).toBe(404);
+    await close(id);
+    expect((await reading()).statusCode).toBe(404);
+    expect((await request('POST', manage(id, 'release'), teacher, { release: true })).statusCode).toBe(200);
+    const released = await reading();
+    expect(released.statusCode, released.body).toBe(200);
+    expect(released.json().problem).toMatchObject({
+      hints: ['Private exam hint'],
+      editorial: 'Private exam editorial',
+    });
   }, 30_000);
 });

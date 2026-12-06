@@ -6,6 +6,8 @@ cd /opt/codeclub
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 DIR=/var/backups/codeclub
 mkdir -p "$DIR"
+# umask only protects new files; tighten dumps left by an earlier run too.
+chmod -R go-rwx "$DIR"
 FILE="$DIR/codeclub-$STAMP.dump"
 docker compose -f compose.yml -f compose.prod.yml exec -T postgres pg_dump -U practice -d practice -Fc > "$FILE"
 test "$(stat -c %s "$FILE")" -gt 10000

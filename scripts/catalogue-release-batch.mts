@@ -64,8 +64,11 @@ async function previousSummary(): Promise<{ entries: SummaryEntry[]; runs: Summa
         Boolean(run) && typeof run === 'object' && typeof (run as { generatedAt?: unknown }).generatedAt === 'string')
       : [];
     return { entries, runs };
-  } catch {
-    return { entries: [], runs: [] };
+  } catch (error) {
+    // Only a missing summary is empty history. A malformed file must stop the run rather than
+    // silently discard the previous release evidence on the next write.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { entries: [], runs: [] };
+    throw error;
   }
 }
 
@@ -95,10 +98,18 @@ for (const [slug, candidate] of scan.candidates) {
     .filter(([language]) => Boolean(fixtures.manifest.entries[slug]!.languages[language as keyof typeof fixtures.manifest.entries[string]['languages']])));
 }
 fixtures.manifest.entries = Object.fromEntries(Object.entries(fixtures.manifest.entries).filter(([slug]) => selected.has(slug)));
+if (!selected.size) {
+  console.error('Refused: the selection contains no solution-backed catalogue candidates, so an empty run cannot be release evidence.');
+  process.exit(3);
+}
 
 const execute = judge0(judgeUrl, process.env[tokenEnv], { schedule: boundedExecutionQueue(undefined, 4), timeoutMs: 60_000 });
 const result = await verifyCatalogue(scan, releaseReview, fixtures.manifest, fixtures.readSolution, execute);
 const checkedPairs = result.reports.reduce((sum, row) => sum + (row.languages ? row.languages.length : 0), 0);
+if (!checkedPairs) {
+  console.error('Refused: no language pair was checked, so this run cannot produce release-grade evidence.');
+  process.exit(3);
+}
 const report = {
   evidenceKind: 'controlled-judge0', releaseGrade: true, judgeHost: target.host, generatedAt,
   candidate: review.version,

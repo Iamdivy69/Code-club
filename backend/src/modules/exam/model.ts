@@ -240,13 +240,17 @@ export async function candidateInScope(db: Prisma.TransactionClient, examId: str
 const pickerSelect = {
   id: true, slug: true, title: true, topic: true, difficulty: true, starterCode: true,
   practiceContract: { select: { contentVersion: true, verificationState: true,
-    catalogue: { select: { sourceSlug: true, contentDigest: true, display: true } } } },
+    catalogue: { select: { sourceSlug: true, contentDigest: true, display: true } },
+    cases: { where: { hidden: true }, select: { position: true }, take: 1 } } },
 } satisfies Prisma.ProblemSelect;
 
-function pickerScope(policy: ExecutionPolicy, universityId: string, userId: string): Prisma.ProblemWhereInput {
+function pickerScope(policy: ExecutionPolicy, universityId: string, userId: string, requireHidden = true): Prisma.ProblemWhereInput {
   return {
     AND: [
-      { practiceContract: { hiddenSetEnabled: true, enabled: true, contestOnly: false } },
+      // Official grading needs at least one hidden case; the picker hides ungradable problems and
+      // examPins rechecks the suite so a stale draft is refused with a clear 400.
+      { practiceContract: { hiddenSetEnabled: true, enabled: true, contestOnly: false,
+        ...(requireHidden && { cases: { some: { hidden: true } } }) } },
       { OR: [
         { practiceContract: { OR: [{ verificationState: null }, { verificationState: 'VERIFIED' }] } },
         // A teacher may use their own unverified bank draft in their own exam. The draft-owner
@@ -288,11 +292,14 @@ export async function examPins(db: Prisma.TransactionClient, policy: ExecutionPo
   rows: z.infer<typeof selection>[], allowedLanguages: string[]) {
   const slugs = rows.map(({ slug }) => slug);
   await lockProblemPins(db, slugs);
-  const options = await db.problem.findMany({ where: { slug: { in: slugs }, ...pickerScope(policy, universityId, owner) }, select: pickerSelect });
+  const options = await db.problem.findMany({ where: { slug: { in: slugs }, ...pickerScope(policy, universityId, owner, false) }, select: pickerSelect });
   const bySlug = new Map(options.map((row) => [row.slug, row]));
   return rows.map(({ slug, marks }, position) => {
     const row = bySlug.get(slug);
     if (!row?.practiceContract) return missing('Exam problem');
+    if (!row.practiceContract.cases.length) {
+      throw new AppError(400, 'EXAM_SUITE_INVALID', row.title + ' has no hidden test case for official grading.');
+    }
     if (!pickerLanguages(row, policy).some((language) => allowedLanguages.includes(language))) {
       throw new AppError(400, 'EXAM_LANGUAGE_UNAVAILABLE', 'Select a supported language for ' + row.title + '.');
     }

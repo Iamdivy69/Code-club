@@ -13,6 +13,8 @@ import { issueFirstLoginReset, prepareFirstLoginReset } from './first-login.js';
 const issuer = 'dsa-visualizer';
 const accessHours = 1;
 export const sessionDays = 7;
+// Refresh tokens slide for a week, but a session family cannot be kept alive forever.
+export const absoluteSessionDays = 30;
 const account = { id: true, name: true, email: true, role: true, isActive: true, deletedAt: true, approvalStatus: true,
   emailVerified: true, mustResetPassword: true, mfaEnabled: true } satisfies Prisma.UserSelect;
 type Account = Prisma.UserGetPayload<{ select: typeof account }>;
@@ -158,8 +160,17 @@ export function makeSessions(db: PrismaClient, config: Config, verificationRequi
       const { userId, sessionId } = identify(value, 'refresh');
       const now = new Date();
       const where = { userId, ...(sessionId && { id: sessionId }), refreshTokenHash: hash(value!), expiresAt: { gt: now } };
-      const session = await db.session.findUnique({ where, select: { id: true, user: { select: account } } });
-      if (!session) throw new AppError(401, 'UNAUTHORIZED', 'Your session expired. Sign in to continue.');
+      const session = await db.session.findUnique({ where, select: { id: true, createdAt: true, user: { select: account } } });
+      if (!session) {
+        // A verified refresh token whose hash no longer matches is a replay of a rotated token.
+        // Revoke the family so a stolen cookie cannot outlive the legitimate client's rotation.
+        if (sessionId) await db.session.deleteMany({ where: { id: sessionId, userId } });
+        throw new AppError(401, 'UNAUTHORIZED', 'Your session expired. Sign in to continue.');
+      }
+      if (+now - +session.createdAt > absoluteSessionDays * 86_400_000) {
+        await db.session.deleteMany({ where: { id: session.id, userId } });
+        throw new AppError(401, 'UNAUTHORIZED', 'Your session expired. Sign in to continue.');
+      }
       const fresh = bundle(principal(session.user, verificationRequired), session.id);
       const updated = await db.session.updateMany({
         where,

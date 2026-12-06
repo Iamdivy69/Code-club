@@ -2,12 +2,15 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors.js';
+import { notExamPinned } from '../exam/pin-window.js';
 import { importedDisplay, problemSlug } from './problem-spec.js';
 
 // Deliberately stricter than publishedPractice: mapped legacy drafts are not public reading material.
+// Exam-pinned problems are also withheld while the exam runs and until its results are released.
 export const publicReadingProblem = {
   isPublished: true,
   practiceContract: { enabled: true, contestOnly: false, OR: [{ publicationScope: null }, { publicationScope: 'PLATFORM' }] },
+  ...notExamPinned,
 } satisfies Prisma.ProblemWhereInput;
 
 export const readingRoutes: FastifyPluginAsync<{ db: PrismaClient; billingEnabled?: boolean }> = async (app, { db, billingEnabled = false }) => {

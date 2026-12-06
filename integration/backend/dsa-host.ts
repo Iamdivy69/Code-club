@@ -27,11 +27,22 @@ export const dsaPractice: FastifyPluginAsync = async (app) => {
     return;
   }
 
-  const config = configSchema.parse(process.env);
+  const configResult = configSchema.safeParse(process.env);
+  if (!configResult.success) {
+    // A malformed practice value must disable this plugin, not abort the whole DSA host startup.
+    app.log.error({ issues: configResult.error.issues.length }, 'Practice configuration is invalid; practice endpoints are disabled');
+    app.get('/availability', async () => ({ enabled: false }));
+    app.get('/health', async () => ({ database: 'not-checked', judge0: 'not-configured', coordination: 'disabled' }));
+    return;
+  }
+  const config = configResult.data;
+  if (!env.REDIS_URL) {
+    app.log.warn('REDIS_URL is not configured; using the in-process practice execution queue.');
+  }
   const executor = attachPracticeExecutor(app, {
     ...config,
     REDIS_URL: env.REDIS_URL,
-    JUDGE0_QUEUE_MODE: 'redis',
+    JUDGE0_QUEUE_MODE: env.REDIS_URL ? 'redis' : 'local',
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError || (error instanceof HostAppError && error.isOperational)) {

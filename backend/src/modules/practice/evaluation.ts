@@ -59,10 +59,15 @@ export async function evaluateSource(execute: Execute, suite: Suite, test: TestC
   return { verdict, execution };
 }
 
+const checkerOutputLimitBytes = (() => {
+  const configured = Number(process.env.PRACTICE_CHECKER_OUTPUT_LIMIT_BYTES);
+  return Number.isSafeInteger(configured) && configured > 0 ? Math.min(configured, 8 * 1024 * 1024) : 1024 * 1024;
+})();
+
 function checkerMatches(name: string, test: TestCase, output: string) {
   const checker = findChecker(name);
   if (!checker) throw new AppError(503, 'SUITE_INVALID', 'This problem has an unknown answer checker.');
-  if (Buffer.byteLength(output) > 65_536) return false;
+  if (Buffer.byteLength(output) > checkerOutputLimitBytes) return false;
   let actual: unknown;
   try { actual = JSON.parse(output); } catch { return false; }
   return checker(JSON.parse(test.inputJson), JSON.parse(test.expectedOutputJson), actual);

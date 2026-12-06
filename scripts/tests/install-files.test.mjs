@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdtemp, readFile, writeFile, mkdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { contained, edit, installPlan } from '../../integration/install-files.mjs';
+import { contained, edit, installPlan, includeSource } from '../../integration/install-files.mjs';
 
 async function fixture(run) {
   const root = await mkdtemp(join(tmpdir(), 'codeclub-installer-'));
@@ -25,8 +25,21 @@ test('destinations reject lexical and symlink escapes while permitting names beg
   await assert.rejects(contained(root, 'link/escape'), /links/);
 }));
 
-test('all destinations are rechecked before the first write', async () => fixture(async root => {
-  const a = join(root, 'a'), b = join(root, 'b');
+test('source collection includes feature CSS used by imported routes', async () => fixture(async root => {
+  const feature = join(root, 'features', 'roadmap');
+  await mkdir(feature, { recursive: true });
+  await writeFile(join(feature, 'Roadmap.tsx'), 'export const Roadmap = 1;\n');
+  await writeFile(join(feature, 'roadmap.css'), '.roadmap { color: red; }\n');
+  await writeFile(join(feature, 'notes.md'), 'not copied\n');
+  const files = new Map();
+  await includeSource(files, join(root, 'features'), 'frontend/src/features');
+  assert.deepEqual([...files.keys()].sort(), [
+    'frontend/src/features/roadmap/Roadmap.tsx',
+    'frontend/src/features/roadmap/roadmap.css',
+  ]);
+}));
+
+test('all destinations are rechecked before the first write', async () => fixture(async root => {  const a = join(root, 'a'), b = join(root, 'b');
   await writeFile(a, 'old a'); await writeFile(b, 'old b');
   const plan = installPlan({ target: root });
   plan.recordExisting('a', a, 'old a', 'new a');
@@ -39,10 +52,12 @@ test('all destinations are rechecked before the first write', async () => fixtur
 
 test('a write failure restores earlier changed files and removes earlier creations', async () => fixture(async root => {
   const a = join(root, 'a'); await writeFile(a, 'original');
-  await writeFile(join(root, 'blocked'), 'file, not directory');
+  await writeFile(join(root, 'zz-blocked'), 'file, not directory');
   const plan = installPlan({ target: root });
   plan.recordExisting('a', a, 'original', 'updated');
-  await plan.addFiles(new Map([['created', 'new'], ['blocked/nested', 'fail']]));
+  // Sort order writes 'created' first, then fails on the nested destination so the rollback branch
+  // (restore the earlier update, remove the earlier creation) actually runs.
+  await plan.addFiles(new Map([['created', 'new'], ['zz-blocked/nested', 'fail']]));
   await assert.rejects(plan.report(true));
   assert.equal(await readFile(a, 'utf8'), 'original');
   await assert.rejects(readFile(join(root, 'created')), { code: 'ENOENT' });

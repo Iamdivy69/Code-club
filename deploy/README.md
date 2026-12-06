@@ -18,10 +18,10 @@ Each cron command loads it first with `set -a; . /etc/codeclub/ops.env; set +a;`
 
 ```cron
 # Nightly database backup at 02:15 UTC.
-15 2 * * * set -a; . /etc/codeclub/ops.env; set +a; /opt/codeclub/deploy/backup.sh >> /var/log/codeclub-backup.log 2>&1
+15 2 * * * set -a; . /etc/codeclub/ops.env; set +a; bash /opt/codeclub/deploy/backup.sh >> /var/log/codeclub-backup.log 2>&1
 
 # Dead-man health switch every five minutes.
-*/5 * * * * set -a; . /etc/codeclub/ops.env; set +a; /opt/codeclub/deploy/health-check.sh >> /var/log/codeclub-health.log 2>&1
+*/5 * * * * set -a; . /etc/codeclub/ops.env; set +a; bash /opt/codeclub/deploy/health-check.sh >> /var/log/codeclub-health.log 2>&1
 ```
 
 `health-check.sh` pings `HEALTH_PING_URL` only when the API, database, Redis and disk are

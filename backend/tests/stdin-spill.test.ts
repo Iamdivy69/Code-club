@@ -88,7 +88,7 @@ it.each(['javascript', 'typescript'] as const)('runs the spilled %s design prese
   let output: string | undefined;
   runInNewContext(language === 'typescript' ? ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText : source, {
     console: { log: (value: string) => { output = value; } },
-    eval: () => ({ readFileSync: () => stdin }),
+    process: { getBuiltinModule: () => ({ readFileSync: () => stdin }) },
   }, { timeout: 1_000 });
   expect(JSON.parse(output!)).toEqual(operations.slice(1).map((name, i) => name === 'set' ? null : args[i]![0]));
 });

@@ -100,7 +100,7 @@ async function main() {
     const path = 'frontend/public/practice-reading/' + file;
     source.set(path, await readFile(join(standalone, path), 'utf8'));
   }
-  for (const folder of ['frontend/src/features/practice', 'frontend/src/features/platform']) {
+  for (const folder of ['frontend/src/features/practice', 'frontend/src/features/platform', 'frontend/src/features/roadmap']) {
     await includeSource(source, join(standalone, folder), folder);
   }
   for (const file of ['frontend/src/app/api-errors.ts', 'shared/src/types/practice.ts']) {

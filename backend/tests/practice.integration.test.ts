@@ -31,7 +31,8 @@ const fixtureRunner: Execute = async (source, language, stdin) => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return state / 2 ** 32;
     };
-    runInNewContext(source, { console: { log: (value: string) => { stdout = value; } }, Math: { random } }, { timeout: 1000 });
+    runInNewContext(source, { console: { log: (value: string) => { stdout = value; } }, Math: { random },
+      process: { getBuiltinModule: () => ({ readFileSync: () => '' }) } }, { timeout: 1000 });
     return { status: 3, stdout, stderr: '', compileOutput: '', time: .01, memory: 900 };
   }
   const hiddenCase = source.includes('countAbove([-11');
@@ -48,7 +49,6 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
   let app: ReturnType<typeof createApp>;
   let seed: Awaited<ReturnType<typeof seedPractice>>;
   let student: string;
-  let sessionCookie: string;
 
   beforeAll(async () => {
     const url = new URL(connection!);
@@ -66,7 +66,6 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect(login.statusCode).toBe(200);
     expect(login.cookies[0]?.httpOnly).toBe(true);
     student = login.json().accessToken;
-    sessionCookie = login.cookies[0]!.value;
   }, 10000);
 
   afterAll(async () => { await app?.close(); await db?.$disconnect(); });
@@ -294,11 +293,24 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
 
   it('rotates a refresh token and requires authentication for the catalogue', async () => {
     expect((await app.inject('/api/practice/problems')).statusCode).toBe(401);
-    const refresh = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { refreshToken: sessionCookie } });
-    expect(refresh.statusCode).toBe(200);
-    expect(refresh.cookies[0]?.value).not.toBe(sessionCookie);
-    const replay = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { refreshToken: sessionCookie } });
+    // A replayed rotation revokes the whole session family, so use a dedicated session here
+    // instead of the suite-wide one that the later tests still need.
+    const login = await app.inject({ method: 'POST', url: '/api/auth/login',
+      payload: { email: seed.user.email, password: testPassword } });
+    expect(login.statusCode).toBe(200);
+    const original = login.cookies[0]!.value;
+    const refresh = (value: string) => app.inject({ method: 'POST', url: '/api/auth/refresh',
+      cookies: { refreshToken: value } });
+    const rotated = await refresh(original);
+    expect(rotated.statusCode).toBe(200);
+    expect(rotated.cookies[0]?.value).not.toBe(original);
+    const replay = await refresh(original);
     expect(replay.statusCode).toBe(401);
+    // The replay killed the family, so even the legitimate rotated token is now useless.
+    expect((await refresh(rotated.cookies[0]!.value)).statusCode).toBe(401);
+    // The suite session was never part of that family and keeps working.
+    expect((await app.inject({ url: '/api/practice/problems',
+      headers: { authorization: 'Bearer ' + student } })).statusCode).toBe(200);
   });
 
   it('preserves the existing demo student password when fixtures are reseeded', async () => {
@@ -337,6 +349,10 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       const signup = await post('signup', { name: 'Recovery fixture', email, password: testPassword });
       expect(signup.statusCode).toBe(201);
       expect(signup.json()).toEqual({ created: true, verificationRequired: true });
+      // A second signup for the same address must not confirm that the account exists.
+      const duplicate = await post('signup', { name: 'Recovery fixture', email, password: testPassword });
+      expect(duplicate.statusCode).toBe(signup.statusCode);
+      expect(duplicate.json()).toEqual(signup.json());
       const first = await link(1, '/verify-email');
       expect(signup.body).not.toContain(first);
       const user = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true, emailVerified: true } });
@@ -878,6 +894,7 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       starters: { javascript: 'function countAbove(values, threshold) {}' },
       visible: [{ input: { values: [1, 6, 3, 8], threshold: 4 }, expected: 2 }],
       hidden: [{ input: { values: [-11, -3, -3, 17, 0], threshold: -4 }, expected: 4 }],
+      hints: ['Count each value exactly once.'],
       editorial: 'Traverse the array and count matching entries.',
     };
     const base = '/api/practice';
@@ -925,6 +942,11 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect((await run(guest)).statusCode).toBe(404);
     expect((await submit(guest)).statusCode).toBe(404);
     expect((await request('GET', problem, member)).json().problem.status).toBe('NOT_STARTED');
+    const live = (await request('GET', problem, member)).json().problem;
+    expect(live.hints).toEqual([]);
+    expect(live.editorial).toBeNull();
+    expect(live.editorialLocked).toBe(true);
+    expect(hostPreview.json().problem.hints).toEqual(draft.hints);
     expect((await run(member)).json().results[0].passed).toBe(true);
     const key = randomUUID();
     const accepted = await submit(member, key);
@@ -1636,6 +1658,9 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect(tests.map((result) => [result.statusCode, result.json()])).toEqual([[201, { id: requestKey }], [201, { id: requestKey }]]);
     const id = requestKey;
     expect((await invite('Different test')).statusCode).toBe(409);
+    const freshInvite = await app.inject({ method: 'POST', url: base + '/tests', headers: recruiter,
+      payload: { handle, title: 'Rapid second test', minutes: 15, problemSlugs: ['count-above'], requestKey: randomUUID() } });
+    expect(freshInvite.statusCode).toBe(429);
     const studentNotices = (await app.inject({ url: '/api/practice/notifications', headers })).json().notifications;
     const pair = { recruiterId: applicant.id, candidateId: seed.user.id };
     const firstMessage = await db.practiceRecruiterInterest.findFirstOrThrow({ where: { ...pair, message } });

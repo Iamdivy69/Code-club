@@ -35,7 +35,9 @@ for (;;) {
     break;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    ancestor = resolve(ancestor, '..');
+    const parent = resolve(ancestor, '..');
+    if (parent === ancestor) throw new Error('Storage path has no readable ancestor inside the project.');
+    ancestor = parent;
   }
 }
 await mkdir(storage, { recursive: true });
@@ -167,6 +169,12 @@ async function auditFolder(directory: string, inStarter = false) {
   }
 }
 await auditFolder(resolve(values.source));
+const auditFailures = Object.entries(sourceImplementationAudit)
+  .filter(([key, value]) => key !== 'folders' && value !== 0);
+if (auditFailures.length) {
+  throw new Error('Source implementation audit found unreviewed implementation material: ' +
+    auditFailures.map(([key, value]) => key + '=' + value).join(', '));
+}
 const report = {
   candidate: review.version, sourceRevision: original.version,
   approvedManifestSha256: sha(await readFile(reviewPath, 'utf8')),

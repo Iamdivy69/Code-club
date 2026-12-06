@@ -137,7 +137,10 @@ export async function staffDetail(db: Prisma.TransactionClient, exam: PracticeEx
   const bestByProblem = new Map(best.map((row) => [row.problemId, row]));
   const suggestedByProblem = new Map(best.map((row) => [row.problemId, row.awarded]));
   const manualByProblem = new Map(finalMarks.map((row) => [row.problemId, row.marks.toNumber()]));
-  const finalScore = finalTotal(problems, userId, suggestedByProblem, manualByProblem);
+  // Per-problem maps are keyed by problem id here; summing through finalTotal's user-prefixed
+  // lookup would always miss and report a zero total.
+  const finalScore = problems.reduce((sum, problem) =>
+    sum + (manualByProblem.get(problem.id) ?? suggestedByProblem.get(problem.id) ?? 0), 0);
   return {
     candidate: candidateRow(candidate, exam, finalScore), problems, hasMore: submissions.length > 50,
     marks: problems.map((problem) => {

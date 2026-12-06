@@ -85,15 +85,84 @@ describe.skipIf(!connection)('rate limits', () => {
     expect((await send(6)).statusCode).toBe(429);
   });
 
-  it('caps authentication traffic per IP across different addresses', async () => {
+  it('raises the shared campus ceiling while keeping a per-account login budget', async () => {
     const remoteAddress = '127.1.1.1';
-    const send = (index: number) => app.inject({ method: 'POST', url: '/api/auth/resend-verification',
-      remoteAddress, payload: { email: 'bulk-' + index + '@practice.test' } });
-    for (let index = 1; index <= 300; index++) {
-      expect((await send(index)).statusCode, 'request ' + index).toBe(202);
+    // Malformed logins exercise the preHandler ceiling without paying a bcrypt comparison.
+    const send = (index: number) => app.inject({ method: 'POST', url: '/api/auth/login',
+      remoteAddress, payload: { email: 'not-an-email-' + index, password: 'x' } });
+    for (let index = 1; index <= 301; index++) {
+      expect((await send(index)).statusCode, 'request ' + index).toBe(400);
     }
-    expect((await send(301)).statusCode).toBe(429);
   }, 120_000);
+
+  it('caps failed logins per account even when every attempt uses a new source address', async () => {
+    const email = 'spray-' + randomUUID() + '@practice.test';
+    const attempt = (index: number) => app.inject({ method: 'POST', url: '/api/auth/login',
+      remoteAddress: '127.2.0.' + index, payload: { email, password } });
+    for (let index = 1; index <= 20; index++) {
+      expect((await attempt(index)).statusCode, 'attempt ' + index).toBe(401);
+    }
+    expect((await attempt(21)).statusCode).toBe(429);
+  }, 60_000);
+
+  it('bounds rotating link tokens per source address', async () => {
+    const remoteAddress = '127.2.1.1';
+    const verify = () => app.inject({ method: 'POST', url: '/api/auth/verify-email', remoteAddress,
+      payload: { token: randomUUID() } });
+    for (let index = 1; index <= 12; index++) {
+      expect((await verify()).statusCode, 'token ' + index).not.toBe(429);
+    }
+    expect((await verify()).statusCode).toBe(429);
+  });
+
+  it('treats plus and Gmail-dot aliases as one inbox for the mail ceiling', async () => {
+    const local = 'alias' + randomUUID().slice(0, 8);
+    const aliases = [local + '@gmail.com', local + '+one@gmail.com', local + '+two@gmail.com',
+      local.slice(0, 4) + '.' + local.slice(4) + '@gmail.com',
+      local.slice(0, 2) + '.' + local.slice(2, 5) + '.' + local.slice(5) + '+three@gmail.com',
+      local + '+four@gmail.com'].map((value) => value.toLowerCase());
+    const send = (index: number) => app.inject({ method: 'POST', url: '/api/auth/resend-verification',
+      remoteAddress: '127.2.3.' + index, payload: { email: aliases[index - 1] } });
+    for (let index = 1; index <= 5; index++) {
+      expect((await send(index)).statusCode, 'alias ' + index).toBe(202);
+    }
+    expect((await send(6)).statusCode).toBe(429);
+  });
+
+  it('sets no-store on refresh and revokes the session when a rotated token is replayed', async () => {
+    const remoteAddress = '127.2.4.1';
+    const email = 'refresh-reuse-' + randomUUID() + '@practice.test';
+    const user = await db.user.create({ data: {
+      email, name: 'Refresh Reuse', role: 'STUDENT', passwordHash, emailVerified: true,
+    } });
+    created.push(user.id);
+    const login = await app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress,
+      payload: { email, password } });
+    expect(login.statusCode).toBe(200);
+    const userId = login.json().user.id as string;
+    const cookie = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0]! : value ?? '').split(';')[0]!.replace(/^[^=]*=/, '');
+    const original = cookie(login.headers['set-cookie']);
+    expect(original.split('.')).toHaveLength(3);
+    const refresh = (value: string) => app.inject({ method: 'POST', url: '/api/auth/refresh', remoteAddress,
+      cookies: { refreshToken: value } });
+    const rotated = await refresh(original);
+    expect(rotated.statusCode).toBe(200);
+    expect(rotated.headers['cache-control']).toBe('no-store');
+    const replacement = cookie(rotated.headers['set-cookie']);
+    expect(replacement).not.toBe(original);
+    expect((await refresh(original)).statusCode).toBe(401);
+    expect(await db.session.count({ where: { userId } })).toBe(0);
+    expect((await refresh(replacement)).statusCode).toBe(401);
+  });
+
+  it('rate-limits the unauthenticated health probe', async () => {
+    const remoteAddress = '127.2.5.1';
+    const health = () => app.inject({ method: 'GET', url: '/api/practice/health', remoteAddress });
+    for (let index = 1; index <= 60; index++) {
+      expect((await health()).statusCode, 'probe ' + index).toBe(200);
+    }
+    expect((await health()).statusCode).toBe(429);
+  }, 60_000);
 
   it('refresh does not count against the shared auth ceiling', async () => {
     const remoteAddress = '127.1.2.1';

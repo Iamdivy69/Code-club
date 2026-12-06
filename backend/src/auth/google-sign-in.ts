@@ -21,7 +21,10 @@ const claims = z.object({
   sub: z.string().min(1).max(255), nonce: key, email: emailAddress, email_verified: z.literal(true),
   name: z.string().optional(), hd: z.string().optional(),
 });
-const limit = { config: { rateLimit: { max: 300, timeWindow: '15 minutes', keyGenerator: (request: FastifyRequest) => 'ip:' + request.ip } } };
+const startLimit = { config: { rateLimit: { max: 300, timeWindow: '15 minutes', keyGenerator: (request: FastifyRequest) => 'ip:' + request.ip } } };
+// The callback performs bcrypt work and can create an account. Keep /start and /link generous
+// (they only write an attempt row) and cap the expensive callback tightly.
+const callbackLimit = { config: { rateLimit: { max: 30, timeWindow: '15 minutes', keyGenerator: (request: FastifyRequest) => 'ip:' + request.ip } } };
 
 function destination(next = '') {
   if (next.length <= 500 && /^\/(practice(?:\/|[?#]|$)|solve\/)/.test(next) &&
@@ -68,19 +71,19 @@ export function registerGoogleSignIn(app: FastifyInstance, options: Options) {
     return provider.authorize({ state, nonce, challenge });
   }
 
-  app.get('/api/auth/google/start', limit, async (request, reply) => reply.redirect(await start(request, reply), 303));
+  app.get('/api/auth/google/start', startLimit, async (request, reply) => reply.redirect(await start(request, reply), 303));
   app.get('/api/auth/google/connection', async (request, reply) => {
     privateResponse(reply);
     const { id } = await auth.authenticate(request);
     const linked = await db.practiceGoogleIdentity.findUnique({ where: { userId: id }, select: { createdAt: true } });
     return { connected: Boolean(linked) };
   });
-  app.post('/api/auth/google/link', limit, async (request, reply) => {
+  app.post('/api/auth/google/link', startLimit, async (request, reply) => {
     const sessionId = await auth.startProviderLink(request, request.cookies[options.refreshCookie]);
     return { url: await start(request, reply, sessionId) };
   });
 
-  app.get(googleCallback, limit, async (request, reply) => {
+  app.get(googleCallback, callbackLimit, async (request, reply) => {
     privateResponse(reply);
     const query = returned.safeParse(request.query);
     const browser = key.safeParse(request.cookies[attemptCookie]);

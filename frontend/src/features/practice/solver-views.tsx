@@ -100,7 +100,7 @@ export function StatementView({ problem, note, onNoteChange, noteBusy, noteMessa
       <h2>Constraints</h2>
       <ul className="constraint-list">{problem.constraints.map((line) => <li key={line}>{line}</li>)}</ul>
 
-      {problem.hints.length > 0 && (
+      {problem.hints.length > 0 && !problem.hintsLocked && !problem.contestOnly && (
         <>
           <h2>Hints</h2>
           <div className="hint-list">

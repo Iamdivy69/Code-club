@@ -27,6 +27,8 @@ const assignmentTarget = z.object({ id: z.uuid(), assignmentId: z.uuid() });
 const slugs = z.array(z.string().min(1).max(200)).min(1).max(10);
 const label = z.string().trim().min(3).max(100);
 const interestCooldown = 7 * 86_400_000;
+const invitationCooldown = 60_000;
+const skillsTestLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 const newestInterest = [{ createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.PracticeRecruiterInterestOrderByWithRelationInput[];
 const studentPlacement = '/practice/placement?view=student';
 const candidateHandle = z.string().regex(/^[a-z][a-z0-9-]{2,31}$/);
@@ -389,7 +391,7 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       select: { id: true, candidateHandle: true, message: true, createdAt: true },
     }) };
   });
-  app.post('/tests', async (request, reply) => {
+  app.post('/tests', skillsTestLimit, async (request, reply) => {
     const { id } = await authenticate(request);
     const { company } = await recruiter(id);
     const input = z.object({
@@ -398,6 +400,13 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     const assessmentId = input.requestKey ?? randomUUID();
     const test = await versionTransaction(db, async (tx) => {
       const candidate = await approvedCandidate(tx, input.handle, id);
+      // One invitation burst per candidate: a second distinct test within a minute is a flood,
+      // not a correction. An idempotent replay of the same request key stays allowed.
+      const recent = await tx.practiceAssessment.findFirst({
+        where: { recruiterId: id, candidateId: candidate.userId, createdAt: { gt: new Date(Date.now() - invitationCooldown) }, id: { not: assessmentId } },
+        select: { id: true },
+      });
+      if (recent) throw new AppError(429, 'INVITATION_COOLDOWN', 'Wait a minute before inviting the same candidate again.');
       const assets = await orderedProblems(input.problemSlugs, tx);
       const data = { id: assessmentId, recruiterId: id, candidateId: candidate.userId, title: input.title, durationMinutes: input.minutes };
       const created = await tx.practiceAssessment.createMany({ data, skipDuplicates: true });

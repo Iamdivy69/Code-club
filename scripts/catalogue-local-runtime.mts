@@ -6,7 +6,20 @@ import { AppError } from '../backend/src/errors.js';
 import type { Execute, Execution } from '../backend/src/modules/practice/judge.js';
 import type { PracticeLanguage } from '../backend/src/modules/practice/contracts.js';
 
-const images = { native: 'ghcr.io/engineer-man/piston:latest', java: 'eclipse-temurin:17-jdk' };
+const images = {
+  native: process.env.PISTON_IMAGE ?? 'ghcr.io/engineer-man/piston:latest',
+  java: process.env.TEMURIN_IMAGE ?? 'eclipse-temurin:17-jdk',
+};
+/** A mutable tag makes a release-evidence run non-reproducible; fail when the runner starts. */
+function requirePinnedImages() {
+  for (const [name, image] of Object.entries(images)) {
+    const variable = name === 'java' ? 'TEMURIN_IMAGE' : 'PISTON_IMAGE';
+    const allowLatest = name === 'java' ? process.env.TEMURIN_ALLOW_LATEST : process.env.PISTON_ALLOW_LATEST;
+    if (!image.includes('@sha256:') && image.endsWith(':latest') && !allowLatest) {
+      throw new Error('Pin ' + variable + ' to a version or digest (a bare :latest tag is not reproducible).');
+    }
+  }
+}
 const compileMarker = '__CODECLUB_COMPILE_ERROR__\n';
 const isolationLimits = ['--network', 'none', '--read-only', '--tmpfs', '/tmp:rw,exec,size=128m',
   '--memory', '512m', '--cpus', '1', '--pids-limit', '128', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'];
@@ -22,6 +35,7 @@ function required(result: SpawnSyncReturns<string>, action: string) {
 /** Original local-fixture runner. Every submitted program executes in a fresh,
  * network-disabled, read-only container. TypeScript is only transpiled on the host. */
 export async function createLocalRuntime(directory: string) {
+  requirePinnedImages();
   await mkdir(directory, { recursive: true });
   const imageDigests = Object.fromEntries(Object.entries(images).map(([name, image]) => [name,
     required(docker(['image', 'inspect', image, '--format', '{{.Id}}']), 'Local fixture image unavailable; run docker pull ' + image),

@@ -82,6 +82,10 @@ try {
     const recruiter = await prisma.user.create({ data: {
       name: 'Merge Recruiter', email: 'recruiter-' + suffix + '@merge.test', passwordHash, role: 'STUDENT', emailVerified: true,
     } });
+    const ambassador = await prisma.user.create({ data: {
+      name: 'Merge Ambassador', email: 'ambassador-' + suffix + '@merge.test', passwordHash, role: 'STUDENT', emailVerified: true,
+      student: { create: { universityId: university.id, registerNumber: 'amb-' + suffix, degree: 'Computer Science', batch: 'Rehearsal' } },
+    } });
     const problem = await prisma.problem.create({ data: {
       slug: 'legacy-' + suffix, title: 'Legacy teacher exercise', description: 'Original description before installation.',
       topic: 'Arrays', difficulty: 'EASY', isPublished: true, createdByUserId: teacher.id,
@@ -97,7 +101,8 @@ try {
       universityId: university.id, primaryTeacherId: teacher.id, enrollments: { create: { studentId: student.id } },
     } });
     fixture = { classId: classroom.id, database: dbURL.pathname.slice(1), student: { id: student.id, email: student.email }, teacher: { id: teacher.id, email: teacher.email },
-      universityId: university.id, recruiter: { id: recruiter.id, email: recruiter.email }, officer: { id: officer.id, email: officer.email }, superAdmin: { id: superAdmin.id, email: superAdmin.email },
+      universityId: university.id, recruiter: { id: recruiter.id, email: recruiter.email }, ambassador: { id: ambassador.id, email: ambassador.email },
+      officer: { id: officer.id, email: officer.email }, superAdmin: { id: superAdmin.id, email: superAdmin.email },
       problem: { id: problem.id, slug: problem.slug }, progressId: progress.id, interviewId: interview.id };
   } else {
     fixture = JSON.parse(await readFile(record, 'utf8'));

@@ -31,6 +31,14 @@ async function main() {
     if (!url || !validJudgeEndpoint(url.href, process.env.NODE_ENV ?? 'production', process.env.JUDGE0_ALLOW_PRIVATE_HTTP === 'true') || url.hash || url.hostname === 'ce.judge0.com' || url.hostname.endsWith('.judge0.com') || url.hostname.endsWith('.rapidapi.com')) {
       throw new Error('Use a controlled Judge0 endpoint for reviewed private catalogue fixtures.');
     }
+    // The catalogue runner may only reach loopback/private infrastructure or a host the operator
+    // names explicitly. An arbitrary public HTTPS host would execute private fixtures elsewhere.
+    const judgeHosts = (process.env.CATALOGUE_JUDGE_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
+    const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    if (!loopback && !privateIpv4.test(url.hostname) && !judgeHosts.includes(url.hostname.toLowerCase())) {
+      throw new Error('Add the catalogue judge host to CATALOGUE_JUDGE_ALLOWED_HOSTS; only loopback and private hosts are accepted by default.');
+    }
     const { manifest: solutions, readSolution } = await loadCatalogueSolutions(resolve(values.solutions));
     const execute = judge0(url.href, process.env.CATALOGUE_JUDGE_API_KEY, { rapidApiKey: process.env.CATALOGUE_JUDGE_RAPIDAPI_KEY });
     const verdict = await verifyCatalogue(scan, manifest, solutions, readSolution, execute);
@@ -44,7 +52,22 @@ async function main() {
   if (databaseMode && manifest) {
     if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL for catalogue comparison or apply.');
     const db = createDatabase(process.env.DATABASE_URL);
-    try { entries = await persistCatalogue(db, manifest, scan, values.apply); }
+    try {
+      if (values.apply) {
+        // Preflight before writing: a run with invalid or conflicting entries must not leave a
+        // partial import behind and then exit non-zero.
+        const preview = await persistCatalogue(db, manifest, scan);
+        if (preview.some(({ status }) => ['invalid', 'conflicting', 'unsupported'].includes(status))) {
+          entries = preview;
+          const refused: Record<string, number> = {};
+          for (const { status } of preview) refused[status] = (refused[status] ?? 0) + 1;
+          console.log(JSON.stringify({ mode: 'apply-refused', counts: refused, entries: preview }, null, 2));
+          process.exitCode = 2;
+          return;
+        }
+      }
+      entries = await persistCatalogue(db, manifest, scan, values.apply);
+    }
     finally { await db.$disconnect(); }
   }
   const counts: Record<string, number> = {};

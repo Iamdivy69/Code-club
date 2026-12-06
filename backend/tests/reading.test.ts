@@ -34,7 +34,10 @@ it('projects only explicitly published public material with visible examples, wi
     const query = findFirst.mock.calls[0]![0];
     expect(query.where).toEqual({ slug: 'batch-total', isPublished: true, practiceContract: {
       enabled: true, contestOnly: false, OR: [{ publicationScope: null }, { publicationScope: 'PLATFORM' }],
-    } });
+    }, practiceExamProblems: { none: { exam: { OR: [
+      { status: { in: ['SCHEDULED', 'LIVE'] } },
+      { status: 'ENDED' },
+    ] } } } });
     expect(query.select.practiceContract.select.cases.where).toEqual({ hidden: false });
     expect(JSON.stringify(query)).not.toMatch(/mappedLegacy|Study|Submission|starterCode/);
     expect(response.body).not.toContain('PRIVATE');

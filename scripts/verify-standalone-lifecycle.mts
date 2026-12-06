@@ -34,7 +34,7 @@ try {
   assert.deepEqual(await restored.user.findUniqueOrThrow({ where: { email: 'student@practice.test' }, select: { id: true, passwordHash: true } }), beforeUser);
   const originalEnvMatches = await bcrypt.compare(original.PRACTICE_SEED_PASSWORD ?? '', beforeUser.passwordHash);
   // Verify auth only on the disposable restored copy when its historical password is unavailable.
-  if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: await bcrypt.hash(candidate.PRACTICE_SEED_PASSWORD!, 4) } });
+  if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: await bcrypt.hash(candidate.PRACTICE_SEED_PASSWORD!, 12) } });
   try { await login('http://127.0.0.1:35011', 'student@practice.test', originalEnvMatches ? original.PRACTICE_SEED_PASSWORD! : candidate.PRACTICE_SEED_PASSWORD!); }
   finally { if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: beforeUser.passwordHash } }); }
   const migrations = await restored.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL`;

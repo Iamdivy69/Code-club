@@ -17,6 +17,7 @@ import { requireAssessmentProblem } from '../placement/assessment.js';
 import { requireCompetitionAttempt } from '../competition/access.js';
 import { existingSubmission, getProblem, listProblems, saveSubmission, submissionProblemScope, toSubmission, toSubmissionResult } from './repository.js';
 import { roadmapProblemForUser } from '../roadmap/roadmap.js';
+import { examContentPin } from '../exam/pin-window.js';
 
 const sourceInput = z.object({ problemSlug: z.string().min(1).max(200), language: languageKey, code: z.string().max(50_000).refine((value) => value.trim().length > 0) });
 const eventFields = { competitionId: z.uuid().optional(), assessmentId: z.uuid().optional(), assignmentId: z.uuid().optional() };
@@ -62,10 +63,14 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
   const starter = startersSchema.parse(item.starterCode);
   const listedLanguages = new Set(policy.listed(item.contract.catalogue, Object.keys(starter)));
   const exclusiveStatus = item.contract.contestOnly ? await submissionStatus(db, userId, item.id) : undefined;
-  const activeContest = item.contract.contestOnly && Boolean(await db.practiceCompetitionProblem.findFirst({
-    where: { problemId: item.id, competition: { ...openCompetitions(), hostId: { not: userId } } }, select: { problemId: true },
-  }));
-  const editorialLocked = Boolean(item.contract.editorial && (activeContest || (billingEnabled && !await editorialAccess(db, userId, item.id))));
+  const [activeContest, examContentLocked] = await Promise.all([
+    item.contract.contestOnly ? db.practiceCompetitionProblem.findFirst({
+      where: { problemId: item.id, competition: { ...openCompetitions(), hostId: { not: userId } } }, select: { problemId: true },
+    }).then(Boolean) : false,
+    db.practiceExamProblem.findFirst({ where: { problemId: item.id, ...examContentPin }, select: { problemId: true } }).then(Boolean),
+  ]);
+  const hintsLocked = activeContest || examContentLocked;
+  const editorialLocked = Boolean(item.contract.editorial && (hintsLocked || (billingEnabled && !await editorialAccess(db, userId, item.id))));
   const examples = bankExamples.safeParse(item.contract.bankExamples).data;
   return {
     id: item.id, slug: item.slug, title: item.title, topic: item.topic, difficulty: item.difficulty,
@@ -80,7 +85,9 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
     ...(editorialLocked && { editorialLocked: true }),
     ...(item.contract.catalogue?.visualizerPath && { visualizerPath: item.contract.catalogue.visualizerPath }),
     description: item.description, constraints: item.constraints?.split('\n').filter(Boolean) ?? [],
-    hints: stringList.safeParse(item.hints).data ?? [], cases: item.contract.cases.map((test) => publicCase(test, item.contract.designContract)),
+    hints: hintsLocked ? [] : stringList.safeParse(item.hints).data ?? [],
+    ...(hintsLocked && { hintsLocked: true }),
+    cases: item.contract.cases.map((test) => publicCase(test, item.contract.designContract)),
   };
 }
 

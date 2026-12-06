@@ -64,7 +64,7 @@ export async function includeSource(files, root, destination) {
     const path = join(root, item.name);
     const target = destination + '/' + item.name;
     if (item.isDirectory()) await includeSource(files, path, target);
-    if (item.isFile() && /\.tsx?$/.test(item.name)) files.set(target, await readFile(path, 'utf8'));
+    if (item.isFile() && /\.(?:tsx?|css)$/.test(item.name)) files.set(target, await readFile(path, 'utf8'));
   }
 }
 

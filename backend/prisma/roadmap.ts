@@ -87,24 +87,33 @@ export async function seedRoadmap(tx: Prisma.TransactionClient, policy: Executio
   let createdChapters = 0;
   for (const [index, [title, slugs]] of chapters.entries()) {
     const order = index + 1;
-    // Seed only empty positions. An editor may have reordered either level since bootstrap.
-    const saved = existing.find(chapter => chapter.order === order);
-    if (saved ? saved.title !== title : existing.some(chapter => chapter.title === title)) continue;
-    const chapter = saved ?? await tx.roadmapChapter.create({ data: { order, title }, select: { id: true } });
-    if (!saved) createdChapters++;
-    const occupied = new Set(saved?.problems.map(item => item.order));
+    // Identify a seeded chapter by title first: another chapter may already occupy the numeric
+    // slot (the repository fixture does), and keying only by order silently skips this chapter.
+    let saved = existing.find(chapter => chapter.title === title);
+    if (!saved) {
+      // Take the DSA V2 slot when free, otherwise the next free slot after it, so the seeded
+      // chapters keep their relative order instead of moving behind unrelated chapters.
+      const taken = new Set(existing.map(chapter => chapter.order));
+      let targetOrder = order;
+      while (taken.has(targetOrder)) targetOrder++;
+      const created = await tx.roadmapChapter.create({ data: { order: targetOrder, title }, select: { id: true } });
+      saved = { id: created.id, order: targetOrder, title, problems: [] };
+      existing.push(saved);
+      createdChapters++;
+    }
+    const occupied = new Set(saved.problems.map(item => item.order));
     const items = slugs.flatMap((slug, position) => {
       const problem = bySlug.get(slug);
       const order = position + 1;
       if (!problem || occupied.has(order) || linked.has(problem.id)) return [];
       linked.add(problem.id);
-      return [{ chapterId: chapter.id, order, problemId: problem.id, title: problem.title, topic: problem.topic, difficulty: problem.difficulty }];
+      return [{ chapterId: saved.id, order, problemId: problem.id, title: problem.title, topic: problem.topic, difficulty: problem.difficulty }];
     });
     if (items.length) {
       const rows = await tx.roadmapProblem.createManyAndReturn({ data: items, select: { id: true } });
       added.push(...rows.map(({ id }) => id));
     }
-    await updateChapterTotal(tx, chapter.id);
+    await updateChapterTotal(tx, saved.id);
   }
   const progressUpdated = await backfillRoadmapProgress(tx, added);
   return { chaptersCreated: createdChapters, itemsCreated: added.length, progressUpdated };

@@ -63,13 +63,15 @@ export function ThemeButton({ className }: { className?: string }) {
   );
 }
 
+import { feedbackHref } from './feedback-url';
+
 export function LegalLinks() {
-  const feedback = import.meta.env.VITE_FEEDBACK_URL;
+  const feedback = feedbackHref(import.meta.env.VITE_FEEDBACK_URL);
   return (
     <nav className="public-footer" aria-label="Legal and feedback">
       <Link to="/privacy">Privacy</Link>
       <Link to="/terms">Terms</Link>
-      {feedback ? <a href={feedback} target="_blank" rel="noreferrer">Send feedback</a> : null}
+      {feedback ? <a href={feedback} target="_blank" rel="noopener noreferrer">Send feedback</a> : null}
     </nav>
   );
 }

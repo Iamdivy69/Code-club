@@ -356,10 +356,10 @@ try {
   const assignmentHistory = collegeTeacher.getByRole('navigation', { name: 'Assignment status' });
   await assignmentHistory.getByRole('button', { name: 'Archived', exact: true }).click();
   const historyItem = collegeTeacher.locator('article.place-assignment').filter({ hasText: 'Existing cohort exercise' });
-  await historyItem.getByRole('button', { name: 'View completion', exact: true }).click();
+  await historyItem.getByRole('button', { name: /^View completion for / }).click();
   await historyItem.getByRole('region', { name: 'Student completion' }).getByText('Merge Student', { exact: true }).waitFor();
   await historyItem.getByRole('list', { name: 'Remaining problems' }).getByRole('link', { name: 'Count Above a Threshold', exact: true }).waitFor();
-  assert.equal(await historyItem.getByRole('button', { name: 'Send reminder', exact: true }).count(), 0);
+  assert.equal(await historyItem.getByRole('button', { name: /^Send reminder for / }).count(), 0);
   await collegeTeacher.getByRole('button', { name: 'Placement team', exact: true }).click();
   await collegeTeacher.getByText('Merge Placement Officer', { exact: true }).waitFor();
   const teamLead = collegeTeacher.locator('.feature-row').filter({ hasText: 'Merge Placement Officer' });

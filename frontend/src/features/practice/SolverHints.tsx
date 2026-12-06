@@ -1,32 +1,38 @@
 import { useEffect, useState } from 'react';
 import type { SolverHint, SolverHintStatus } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { useSession } from '../../app/session';
 import { Button } from '../../ui/Button';
 import { useResource } from '../platform/resource';
+import { cachedHints, hintCacheKey, rememberHint, type HintLevel } from './hint-cache';
 
 const choices = [
   [1, 'Nudge'],
   [2, 'Approach'],
   [3, 'Walkthrough'],
 ] as const;
-type Level = typeof choices[number][0];
-
-/* The Description tab unmounts when another left tab is opened. Keep fetched
-   hint text at module scope so switching tabs cannot spend the daily quota
-   again just to re-read a hint. */
-const hintCache = new Map<string, Partial<Record<Level, string>>>();
+type Level = HintLevel;
 
 function HintChoices({ slug }: { slug: string }) {
+  const { user } = useSession();
+  const cacheKey = hintCacheKey(user?.id, slug);
   const path = '/practice/problems/' + encodeURIComponent(slug) + '/hints';
   const { data, error, reload } = useResource<SolverHintStatus>(path);
-  const [results, setResults] = useState<Partial<Record<Level, string>>>(() => hintCache.get(slug) ?? {});
+  const [results, setResults] = useState<Partial<Record<Level, string>>>(() => cachedHints(cacheKey) ?? {});
   const [selected, setSelected] = useState<Level | null>(() => {
-    const cached = hintCache.get(slug);
+    const cached = cachedHints(cacheKey);
     const first = cached ? Object.keys(cached)[0] : undefined;
     return first ? Number(first) as Level : null;
   });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+
+  useEffect(() => {
+    // The account can change while this component stays mounted (for example a re-login in a
+    // second tab); never carry the previous user's cached text into the new session.
+    setResults(cachedHints(cacheKey) ?? {});
+    setSelected(null);
+  }, [cacheKey]);
 
   useEffect(() => {
     if (!data?.resetAt || data.remaining !== 0) return;
@@ -43,11 +49,10 @@ function HintChoices({ slug }: { slug: string }) {
     setBusy(true);
     try {
       const { data } = await api.post<SolverHint>(path, { level }, { timeout: 55_000 });
-      setResults((current) => {
-        const next = { ...current, [level]: data.hint };
-        hintCache.set(slug, next);
-        return next;
-      });
+      // Write the cache before the state update: an unmount during the update must not lose the
+      // paid hint, and the state updater stays pure.
+      rememberHint(cacheKey, level, data.hint);
+      setResults((current) => ({ ...current, [level]: data.hint }));
       setSelected(level);
     } catch (reason) {
       setFailure(errorMessage(reason, 'Could not load the hint.'));

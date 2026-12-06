@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { createDatabase } from './database.js';
 import { createStandaloneLearner } from './auth/signup.js';
+import { loadSeedHost } from './seed-load-guard.js';
 
 // Load-test accounts are disposable and must never exist in production.
 if (process.env.LOAD_SEED_CONFIRM !== 'staging' || process.env.NODE_ENV === 'production') {
@@ -15,6 +16,12 @@ const settings = z.object({
   LOAD_PASSWORD: z.string().min(12).max(72),
   LOAD_ACCOUNTS: z.coerce.number().int().min(1).max(2_000).default(300),
 }).parse(process.env);
+try {
+  loadSeedHost(settings.DATABASE_URL);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Refusing to seed load accounts.');
+  process.exit(1);
+}
 const total = settings.LOAD_ACCOUNTS;
 const label = (index: number) => String(index).padStart(3, '0');
 const emails = Array.from({ length: total }, (_, index) => 'load-' + label(index + 1) + '@load.test');

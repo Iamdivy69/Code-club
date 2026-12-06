@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { parse } from 'dotenv';
 import { createDatabase } from '../backend/src/database.js';
 import { readManifest, scanCatalogue } from '../backend/src/modules/practice/catalogue-source.js';
@@ -24,7 +24,7 @@ if (apply) {
   if (!path) throw new Error('Pass --backup=<pg_dump custom archive> before publication.');
   const bytes = await readFile(resolve(path));
   assert.ok(bytes.length > 5 && bytes.subarray(0, 5).toString() === 'PGDMP', 'Backup must be a nonempty pg_dump custom archive.');
-  backup = { path: resolve(path), sha256: createHash('sha256').update(bytes).digest('hex'), verification: 'custom archive header and SHA256; operator must verify target and restore before publication' };
+  backup = { path: relative(root, resolve(path)), sha256: createHash('sha256').update(bytes).digest('hex'), verification: 'custom archive header and SHA256; operator must verify target and restore before publication' };
 }
 const db = createDatabase(url.href);
 const reviews = await readManifest(resolve(root, '.local/catalogue/candidate/reviewed.json'));
