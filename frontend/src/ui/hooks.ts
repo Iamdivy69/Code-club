@@ -90,7 +90,9 @@ export function useNativeDialog({
   }
 
   function onNativeClose() {
-    if (open) onClose();
+    // The close event is queued: if the dialog was reopened before it fired (StrictMode remounts a
+    // dialog that mounts already open), it is stale and must not dismiss the dialog.
+    if (open && !ref.current?.open) onClose();
   }
 
   return { ref, closing, reduced, dismissible, onCancel, onBackdrop, onBackdropDown, onNativeClose };
