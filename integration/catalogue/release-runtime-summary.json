@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-06T10:10:40.318Z",
+  "generatedAt": "2026-12-06T13:32:42.040Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
@@ -2131,7 +2131,7 @@
     {
       "slug": "diameter-of-binary-tree",
       "status": "passed",
-      "contentDigest": "c66a2b6281cab57fc6af1b639ac225c73b38667791f9a8b99c433c3ca848d208",
+      "contentDigest": "ce3e5655b7866b089044f3ffc0b626a624e696d3ce95f73aa5b60963fceb2ef2",
       "languages": [
         {
           "language": "javascript",
@@ -3986,7 +3986,7 @@
     {
       "slug": "invert-binary-tree",
       "status": "passed",
-      "contentDigest": "a4a0adcfae067fc6c6adbeffbb4cb6b216c231335cc488481ec380ab27c446e2",
+      "contentDigest": "bc38273303e2aaf483f269695530d79fc7436f0f926c3c688601358f51d0bb76",
       "languages": [
         {
           "language": "javascript",
@@ -5792,7 +5792,7 @@
     {
       "slug": "maximum-depth-of-binary-tree",
       "status": "passed",
-      "contentDigest": "62eb4c61766f089614b16e59eafe72a24d4595688dad0d639d38ad7abf325212",
+      "contentDigest": "3d74d6de2938e3993e92dc56ab6106cde187b3662ac330c0e60b6292945ec93e",
       "languages": [
         {
           "language": "javascript",
@@ -6667,7 +6667,7 @@
     {
       "slug": "minimum-genetic-mutation",
       "status": "passed",
-      "contentDigest": "93ba5bedf7cbc48354c0748ceec64157046b86dbcc61b97275f31789f55630c0",
+      "contentDigest": "40b9081f554b54edd77c52f5634c5f3bdcec38277b959442605fa1767c967027",
       "languages": [
         {
           "language": "javascript",
@@ -9677,7 +9677,7 @@
     {
       "slug": "same-tree",
       "status": "passed",
-      "contentDigest": "a0f4ad950f90490b5664b1e8cb806b82ce9de7ba46c7be18b28c2982448acb35",
+      "contentDigest": "b342819502a71b4a5f4ab4593c70f7eee0e9ef67b2d9a7b7f77693f3ea6c0d21",
       "languages": [
         {
           "language": "javascript",
@@ -11784,7 +11784,7 @@
     {
       "slug": "validate-binary-search-tree",
       "status": "passed",
-      "contentDigest": "0e183f182a8f594d10e93cb40cbdfb7349d18ed5056f68ee98d3cc5746a51ca7",
+      "contentDigest": "c44ecff24fdd46878a4843286ee9c5285809bdf5f181ba0618e97fce756cd815",
       "languages": [
         {
           "language": "javascript",
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-06T10:10:40.318Z",
+  "updatedAt": "2026-12-06T13:32:42.040Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -14684,6 +14684,18 @@
       "judgeHost": "127.0.0.1:3000",
       "slugs": [
         "sudoku-solver"
+      ]
+    },
+    {
+      "generatedAt": "2026-12-06T13:32:42.040Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "diameter-of-binary-tree",
+        "invert-binary-tree",
+        "maximum-depth-of-binary-tree",
+        "minimum-genetic-mutation",
+        "same-tree",
+        "validate-binary-search-tree"
       ]
     }
   ]
