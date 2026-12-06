@@ -167,6 +167,8 @@ function CreateEvent({ cancelled }: { cancelled(): void }) {
 export default function Competitions() {
   const list = useResource<{ events: Event[] }>('/practice/competitions');
   const { user } = useSession();
+  const canHost = user?.role === 'TEACHER' || user?.role === 'ADMIN';
+  const participant = user?.role === 'STUDENT';
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
@@ -210,21 +212,21 @@ export default function Competitions() {
         <span className="contest-pulse">{upcomingCount} upcoming</span>
       </>}
       actions={<>
-        {canOpenProblemBank(user?.role) && <Link className="cc-btn cc-btn--secondary" to={problemBankPage}>Problem Bank</Link>}
-        <Link className="cc-btn cc-btn--secondary" to="/practice/leaderboard">Leaderboard</Link>
-        <Button variant="primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</Button>
+        {canOpenProblemBank(user?.role) && <Link className="cc-btn cc-btn--secondary" to={problemBankPage}>Problem bank</Link>}
+        {participant && <Link className="cc-btn cc-btn--secondary" to="/practice/leaderboard">Leaderboard</Link>}
+        {canHost && <Button variant="primary" onClick={() => setCreating((value) => !value)}>{creating ? 'Close form' : 'Create competition'}</Button>}
       </>}
       data-testid="contests-header"
     />
-    {creating ? <CreateEvent cancelled={() => setCreating(false)} /> : <>
-      <form className="contest-join" onSubmit={join}>
+    {creating && canHost ? <CreateEvent cancelled={() => setCreating(false)} /> : <>
+      {participant && <form className="contest-join" onSubmit={join}>
         <span className="contest-join__icon" aria-hidden="true"><LockKeyhole size={17} /></span>
         <label className="contest-field contest-join__field">Join with an invite code
           <input name="invite" required maxLength={12} autoComplete="off" placeholder="e.g. 03FF30F60CC8" />
         </label>
         <Button type="submit">Join</Button>
         {notice && <p role="alert" className="error contest-join__error">{notice}</p>}
-      </form>
+      </form>}
 
       <div className="contest-filterbar">
         <nav className="learn-tabs contest-tabs" aria-label="Competition status">
@@ -355,6 +357,8 @@ function BattleClock({ endsAt, onEnd }: { endsAt: string; onEnd(): void }) {
 
 export function CompetitionDetail() {
   const { id } = useParams();
+  const { user } = useSession();
+  const participant = user?.role === 'STUDENT';
   const event = useResource<Competition>('/practice/competitions/' + id);
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
@@ -412,7 +416,7 @@ export function CompetitionDetail() {
           {item.isPrivate && <Badge tone="neutral" icon={<LockKeyhole size={12} aria-hidden="true" />}>Invite only</Badge>}
           <span className="contest-header-fact"><Users size={14} aria-hidden="true" /> {Math.max(item.roster.length, item.rows.length)} joined</span>
         </>}
-        actions={canJoin ? <Button variant="primary" disabled={working} onClick={() => void act('/join')}>{battle ? 'Join as a player' : 'Join competition'}</Button> : undefined}
+        actions={canJoin && participant ? <Button variant="primary" disabled={working} onClick={() => void act('/join')}>{battle ? 'Join as a player' : 'Join competition'}</Button> : undefined}
       />
       {notice && <p className="error" role="alert">{notice}</p>}
       <section className="contest-summary">

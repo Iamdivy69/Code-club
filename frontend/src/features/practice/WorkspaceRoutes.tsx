@@ -12,6 +12,7 @@ import Editions from '../platform/Editions';
 import { CertificationsView, VerifyCertificate } from '../platform/Certifications';
 import { ProblemBank } from './ProblemBank';
 import { Catalogue } from './Catalogue';
+import TeacherClasses from './TeacherClasses';
 import { VerifyProfile } from '../platform/ProfileProof';
 import PracticePlans from '../platform/PracticePlans';
 import RoadmapPage from '../roadmap/Roadmap';
@@ -36,6 +37,7 @@ type Props = {
 export function WorkspaceRoutes({ privatePage, publicPage = (page) => page, legacyPage, notFound }: Props) {
   return <Routes>
     <Route index element={privatePage(<Catalogue />)} />
+    <Route path="classes" element={privatePage(<TeacherClasses />)} />
     <Route path="dashboard" element={privatePage(<Study />)} />
     <Route path="roadmap" element={privatePage(<RoadmapPage />)} />
     <Route path="roadmap/classes/:id" element={privatePage(<TeacherRoadmap />)} />

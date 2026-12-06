@@ -22,7 +22,7 @@ function ClassProgress({ id }: { id: string }) {
   const { data, error, reload } = useResource<RoadmapClassProgress>(path + '?page=' + page);
   return <main className="catalogue feature-page roadmap-page">
     <header className="catalogue-header"><h1>{data ? data.cohort.name + ' roadmap progress' : 'Class roadmap progress'}</h1>
-      <Link className="inline-link" to="/practice/placement">Back to classes</Link>
+      <Link className="inline-link" to="/practice/classes">Back to classes</Link>
     </header>
     {error ? <p className="error" role="alert">{error} <button className="button" onClick={reload}>Retry</button></p>
       : !data ? <p role="status">Loading class progress...</p>

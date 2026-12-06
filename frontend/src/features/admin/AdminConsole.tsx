@@ -107,7 +107,7 @@ export default function AdminConsole() {
 
         <div className="admin-content">
           <Routes>
-            <Route index element={<Navigate replace to="/practice/admin/analytics" />} />
+            <Route index element={<Navigate replace to={platform ? '/practice/admin/universities' : '/practice/admin/analytics'} />} />
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="users" element={<AdminUsersPage key="users" platform={platform} />} />
             <Route path="users/:id" element={<UserDetails actorId={user!.id} />} />
@@ -119,7 +119,7 @@ export default function AdminConsole() {
             <Route path="roadmap" element={<AdminRoadmap />} />
             {platform && <Route path="universities" element={<Universities />} />}
             {platform && <Route path="admins" element={<UniversityAdmins />} />}
-            <Route path="*" element={<Navigate replace to="/practice/admin/analytics" />} />
+            <Route path="*" element={<Navigate replace to={platform ? '/practice/admin/universities' : '/practice/admin/analytics'} />} />
           </Routes>
         </div>
       </div>

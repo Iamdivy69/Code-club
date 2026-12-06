@@ -1,0 +1,54 @@
+/* Staff account surfaces. Tokens only, so light and dark keep parity. */
+.account-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.account-facts > div {
+  display: grid;
+  grid-template-columns: minmax(72px, 110px) minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.account-facts > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.account-facts dt {
+  color: var(--text-muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.account-facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.account-links {
+  display: grid;
+  gap: 8px;
+}
+.account-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-input);
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 650;
+  transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.account-link:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.account-link svg {
+  color: var(--accent-text);
+}

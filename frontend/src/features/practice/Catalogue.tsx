@@ -5,6 +5,7 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { Difficulty, PracticeLanguage, ProblemSummary } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
+import { useSession } from '../../app/session';
 import { DataTable } from '../../ui/DataTable';
 import type { DataColumn, SortState } from '../../ui/DataTable';
 import { Badge, DifficultyBadge } from '../../ui/Badge';
@@ -117,6 +118,8 @@ function ProgressSkeleton() {
 }
 
 export function Catalogue() {
+  const { user } = useSession();
+  const learner = user?.role === 'STUDENT';
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [problems, setProblems] = useState<ProblemSummary[] | null>(null);
@@ -132,7 +135,7 @@ export function Catalogue() {
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
   const availableLanguages = useMemo(() => [...new Set(problems?.flatMap((problem) => problem.languages ?? []) ?? [])].sort(), [problems]);
   const topics = useMemo(() => [...new Set(problems?.map((problem) => problem.topic) ?? [])].sort((a, b) => a.localeCompare(b)), [problems]);
-  const progress = useMemo(() => summarise(problems), [problems]);
+  const progress = useMemo(() => learner ? summarise(problems) : null, [problems, learner]);
   const results = useMemo(() => problems?.filter((item) => (
     (item.title + ' ' + item.topic).toLowerCase().includes(search.trim().toLowerCase()) &&
     (!difficulty || item.difficulty === difficulty) &&
@@ -197,13 +200,13 @@ export function Catalogue() {
   }
 
   const columns: DataColumn<ProblemSummary>[] = [
-    {
+    ...(learner ? [{
       key: 'status',
       header: <span className="sr-only">Status</span>,
       width: '54px',
-      align: 'center',
-      render: (row) => <StatusMark status={row.status} />,
-    },
+      align: 'center' as const,
+      render: (row: ProblemSummary) => <StatusMark status={row.status} />,
+    }] : []),
     {
       key: 'title',
       header: 'Problem',
@@ -216,7 +219,7 @@ export function Catalogue() {
             <span>{row.topic}</span>
             <span className="problems-title__difficulty"><DifficultyBadge difficulty={row.difficulty} /></span>
             {row.executionPending && <Badge tone="neutral" size="sm">Read &amp; edit</Badge>}
-            {row.saved && <Bookmark size={12} aria-label="Saved" className="problems-title__saved" />}
+            {learner && row.saved && <Bookmark size={12} aria-label="Saved" className="problems-title__saved" />}
           </span>
         </span>
       ),
@@ -261,17 +264,19 @@ export function Catalogue() {
   return (
     <main className="problems-page" data-testid="problem-catalogue">
       <PageHeader
-        title="Practice Problems"
-        subtitle="A judged catalogue for interview prep. Write a solution, run the examples, then submit for the hidden tests."
+        title={learner ? 'Practice Problems' : 'Problem library'}
+        subtitle={learner
+          ? 'A judged catalogue for interview prep. Write a solution, run the examples, then submit for the hidden tests.'
+          : 'Browse the published catalogue and open a problem to try it while you pick it for an exam.'}
         actions={(
           <>
             <Button variant="secondary" icon={<Code2 size={16} />} onClick={() => navigate('/practice/compiler')}>Open compiler</Button>
-            <Button variant="primary" icon={<Shuffle size={16} />} onClick={pickOne} disabled={!problems?.length} data-testid="pick-one">Pick one</Button>
+            <Button variant="primary" icon={<Shuffle size={16} />} onClick={pickOne} disabled={!problems?.length} data-testid="pick-one">{learner ? 'Pick one' : 'Try a problem'}</Button>
           </>
         )}
       />
 
-      {progress ? <ProgressSummary progress={progress} /> : !error ? <ProgressSkeleton /> : null}
+      {learner && (progress ? <ProgressSummary progress={progress} /> : !error ? <ProgressSkeleton /> : null)}
       {!results && !error && <p className="sr-only" role="status">Loading problems…</p>}
 
       <section className="problems-toolbar" aria-label="Problem filters" data-testid="catalogue-filters">
@@ -295,18 +300,20 @@ export function Catalogue() {
         <Select label="Language" hideLabel value={language} onChange={(event) => filter('language', event.target.value)} data-testid="filter-language">
           <option value="">All languages</option>{availableLanguages.map((key) => <option key={key} value={key}>{practiceLanguageLabels[key]}</option>)}
         </Select>
-        <Select label="Progress" hideLabel value={state} onChange={(event) => filter('status', event.target.value)} data-testid="filter-status">
-          <option value="">All progress</option><option value="NOT_STARTED">Not started</option><option value="ATTEMPTED">Attempted</option><option value="SOLVED">Solved</option>
-        </Select>
-        <Button
-          variant={savedOnly ? 'primary' : 'secondary'}
-          icon={<Bookmark size={15} fill={savedOnly ? 'currentColor' : 'none'} />}
-          aria-pressed={savedOnly}
-          onClick={() => filter('saved', savedOnly ? '' : '1')}
-          data-testid="filter-saved"
-        >
-          Saved
-        </Button>
+        {learner && <>
+          <Select label="Progress" hideLabel value={state} onChange={(event) => filter('status', event.target.value)} data-testid="filter-status">
+            <option value="">All progress</option><option value="NOT_STARTED">Not started</option><option value="ATTEMPTED">Attempted</option><option value="SOLVED">Solved</option>
+          </Select>
+          <Button
+            variant={savedOnly ? 'primary' : 'secondary'}
+            icon={<Bookmark size={15} fill={savedOnly ? 'currentColor' : 'none'} />}
+            aria-pressed={savedOnly}
+            onClick={() => filter('saved', savedOnly ? '' : '1')}
+            data-testid="filter-saved"
+          >
+            Saved
+          </Button>
+        </>}
         {hasFilters && <Button variant="ghost" size="sm" icon={<FilterX size={15} />} onClick={clearFilters}>Clear</Button>}
       </section>
 
@@ -329,7 +336,7 @@ export function Catalogue() {
             rows={pageRows ?? []}
             columns={columns}
             rowKey={(row) => row.id}
-            caption="Practice problems"
+            caption={learner ? 'Practice problems' : 'Problem library'}
             loading={!pageRows}
             loadingRows={8}
             sort={sort}
@@ -340,7 +347,7 @@ export function Catalogue() {
             empty={(
               <EmptyState
                 title={hasFilters ? 'No problems match these filters' : 'No problems yet'}
-                description={hasFilters ? 'Try a different difficulty, topic or language, or clear the filters.' : 'The catalogue is empty. Check back after your teacher publishes problems.'}
+                description={hasFilters ? 'Try a different difficulty, topic or language, or clear the filters.' : learner ? 'The catalogue is empty. Check back after your teacher publishes problems.' : 'The library is empty. Publish problems from the problem bank to see them here.'}
                 icon={<Play size={20} />}
                 action={hasFilters ? <Button variant="secondary" onClick={clearFilters}>Clear filters</Button> : undefined}
               />
@@ -348,7 +355,7 @@ export function Catalogue() {
             rowProps={(row) => ({ 'data-testid': `problem-row-${row.slug}` })}
           />
           <div className="problems-footer">
-            <p>Attempts are saved automatically. Submissions are judged for correctness.</p>
+            <p>{learner ? 'Attempts are saved automatically. Submissions are judged for correctness.' : 'Open a problem to try it before you add it to an exam.'}</p>
             <Pagination page={currentPage} totalPages={totalPages} onPageChange={goPage} ariaLabel="Problem pages" />
           </div>
         </>
@@ -357,7 +364,7 @@ export function Catalogue() {
           rows={[]}
           columns={columns}
           rowKey={(row) => row.id}
-          caption="Practice problems"
+          caption={learner ? 'Practice problems' : 'Problem library'}
           loading
           loadingRows={8}
           className="problems-table"

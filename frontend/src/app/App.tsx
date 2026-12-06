@@ -1,5 +1,5 @@
 import { useAuthOptions } from './auth-options';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Code2 } from 'lucide-react';
@@ -10,10 +10,13 @@ import { FirstLoginPassword } from './first-login-password';
 import { Brand, LegalLinks, Shell, ThemeButton } from './Shell';
 import type { FirstLoginChallenge } from '../../../shared/src/types/practice';
 import { GoogleResult, SignInMethods } from './google-account';
+import { guardTarget, labelForRole, roleHome } from './nav';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
+import { AccountProfile } from '../features/account/AccountProfile';
 import { VerifyCertificate } from '../features/platform/Certifications';
 import { Privacy } from '../features/legal/Privacy';
 import { Terms } from '../features/legal/Terms';
+import { useToast } from '../ui/Toast';
 
 const AdminConsole = lazy(() => import('../features/admin/AdminConsole'));
 const Solver = lazy(() => import('../features/practice/Solver'));
@@ -21,9 +24,35 @@ const Solver = lazy(() => import('../features/practice/Solver'));
 function SignedIn({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
   const location = useLocation();
+  const toast = useToast();
+  const announced = useRef('');
+  const target = guardTarget(user?.role, location.pathname, location.search);
+  // Google sign-in can only return to an allow-listed path, so the login page
+  // marks its default destination with home=1 and the role home takes over here.
+  const wantsHome = location.pathname === '/practice' && new URLSearchParams(location.search).get('home') === '1';
+  useEffect(() => {
+    if (!target || wantsHome) {
+      announced.current = '';
+      return;
+    }
+    if (!user) return;
+    const key = `${location.pathname}${location.search}|${user.role}`;
+    if (announced.current === key) return;
+    announced.current = key;
+    toast.info(`That page isn't part of the ${labelForRole(user.role)} workspace`);
+  }, [target, wantsHome, user, toast, location.pathname, location.search]);
   if (loading) return <div className="screen-status" role="status">Loading your workspace…</div>;
   if (!user) return <Navigate replace to="/login" state={{ next: location.pathname + location.search }} />;
+  if (wantsHome) return <Navigate replace to={roleHome(user.role)} />;
+  if (target) return <Navigate replace to={target} />;
   return children;
+}
+
+/** `/` and the brand mark both land on the role's own home page. */
+function HomeRedirect() {
+  const { user, loading } = useSession();
+  if (loading) return <div className="screen-status" role="status">Loading your workspace…</div>;
+  return <Navigate replace to={roleHome(user?.role)} />;
 }
 
 function AccountLayout({ children }: { children: ReactNode }) {
@@ -39,7 +68,12 @@ function Login({ signup = false }: { signup?: boolean }) {
   const location = useLocation();
   const [params] = useSearchParams();
   const state = location.state as { next?: string } | null;
-  const next = state?.next && /^\/(practice(?:\/|\?|$)|solve\/|account(?:\?|$))/.test(state.next) ? state.next : '/practice';
+  const requested = state?.next && /^\/(practice(?:\/|\?|$)|solve\/|account(?:\?|$))/.test(state.next) ? state.next : '';
+  // Bare /practice is the signed-out default, not an explicit deep link: after
+  // a successful sign-in each role still lands on its own home page.
+  const explicitNext = requested && !/^\/practice\/?$/.test(requested) ? requested : '';
+  const next = explicitNext || roleHome(user?.role);
+  const googleNext = explicitNext || '/practice?home=1';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { options: authOptions, error: optionsError, retry: retryOptions } = useAuthOptions();
@@ -83,7 +117,7 @@ function Login({ signup = false }: { signup?: boolean }) {
         <button className="button primary" disabled={busy || loading || (signup && authOptions?.signupEnabled !== true)} type="submit">{busy ? (signup ? 'Creating account…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'}<ArrowRight size={16} /></button>
       </form>}
       {authOptions?.googleEnabled && !verificationSent && <a className="button login-option"
-        href={api.getUri({ url: '/auth/google/start', params: { next, referral: params.get('ref') || undefined } })}>
+        href={api.getUri({ url: '/auth/google/start', params: { next: googleNext, referral: params.get('ref') || undefined } })}>
         Continue with Google
       </a>}
       {(signup || authOptions?.signupEnabled) && <Link className="inline-link login-option" state={location.state} to={signup ? '/login' : '/signup'}>{signup ? 'Back to sign in' : 'Create a practice account'}</Link>}
@@ -97,10 +131,11 @@ function Login({ signup = false }: { signup?: boolean }) {
 
 export function App() {
   return <Routes>
-    <Route path="/" element={<Navigate replace to="/practice" />} />
+    <Route path="/" element={<HomeRedirect />} />
     <Route path="/login" element={<Login key="login" />} />
     <Route path="/signup" element={<Login key="signup" signup />} />
     <Route path="/account" element={<SignedIn><Shell><SignInMethods /></Shell></SignedIn>} />
+    <Route path="/account/profile" element={<SignedIn><Shell><AccountProfile /></Shell></SignedIn>} />
     <Route path="/verify-email" element={<AccountLayout><AccountLinkForm key="verify" mode="verify-email" /></AccountLayout>} />
     <Route path="/resend-verification" element={<AccountLayout><AccountLinkForm key="resend" mode="resend-verification" /></AccountLayout>} />
     <Route path="/forgot-password" element={<AccountLayout><AccountLinkForm key="forgot" mode="forgot-password" /></AccountLayout>} />

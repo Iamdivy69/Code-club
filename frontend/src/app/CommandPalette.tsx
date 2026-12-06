@@ -5,14 +5,13 @@ import type { LucideIcon } from 'lucide-react';
 import type { ProblemSummary } from '../../../shared/src/types/practice';
 import { api, errorMessage } from './api';
 import { useSession } from './session';
-import { adminPages } from '../features/admin/admin-pages';
 import { DifficultyBadge } from '../ui/Badge';
 import { Kbd } from '../ui/Kbd';
 import { Skeleton } from '../ui/Skeleton';
 import { useNativeDialog } from '../ui/hooks';
 import { cx } from '../ui/utils';
-import { searchablePages } from './nav';
-import type { PageEntry } from './nav';
+import { entryGroup, entryLabel, entryTo, searchablePages } from './nav';
+import type { PageEntry, Role } from './nav';
 
 interface PageResult {
   kind: 'page';
@@ -41,13 +40,13 @@ export interface CommandPaletteProps {
   onClose(): void;
 }
 
-function asPageResult(entry: PageEntry): PageResult {
+function asPageResult(entry: PageEntry, role?: Role): PageResult {
   return {
     kind: 'page',
     id: `page-${entry.id}`,
-    label: entry.label,
-    to: entry.to,
-    group: entry.group,
+    label: entryLabel(entry, role),
+    to: entryTo(entry, role),
+    group: entryGroup(entry, role),
     icon: entry.icon,
     description: entry.keywords,
   };
@@ -69,9 +68,11 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
   const [problems, setProblems] = useState<ProblemSummary[] | null>(null);
   const [problemError, setProblemError] = useState('');
 
+  const role = user?.role;
+  const canBrowseProblems = role === 'STUDENT' || role === 'TEACHER';
   const pages = useMemo(
-    () => searchablePages(user?.role, adminPages(user?.role)).map(asPageResult),
-    [user?.role],
+    () => searchablePages(role).map((entry) => asPageResult(entry, role)),
+    [role],
   );
 
   useEffect(() => {
@@ -94,7 +95,7 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
   }, [open]);
 
   useEffect(() => {
-    if (!open || problems !== null) return;
+    if (!open || problems !== null || !canBrowseProblems) return;
     const controller = new AbortController();
     api.get<{ problems: ProblemSummary[] }>('/practice/problems', { signal: controller.signal })
       .then(({ data }) => {
@@ -104,7 +105,7 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
         if (!controller.signal.aborted) setProblemError(errorMessage(reason, 'Problems could not be loaded. Pages are still searchable.'));
       });
     return () => controller.abort();
-  }, [open, problems]);
+  }, [open, problems, canBrowseProblems]);
 
   useEffect(() => {
     onClose();
@@ -118,7 +119,7 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
     return pages.filter((page) => `${page.label} ${page.group} ${page.description ?? ''}`.toLowerCase().includes(term));
   }, [pages, term]);
   const problemResults = useMemo<ProblemResult[]>(() => {
-    if (!term || !problems) return [];
+    if (!canBrowseProblems || !term || !problems) return [];
     return problems
       .filter((problem) => `${problem.title} ${problem.topic} ${problem.difficulty}`.toLowerCase().includes(term))
       .slice(0, 8)
@@ -202,7 +203,7 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
             aria-label="Search problems and pages"
             autoComplete="off"
             spellCheck={false}
-            placeholder="Search problems, topics and pages…"
+            placeholder={canBrowseProblems ? 'Search problems, topics and pages…' : 'Search pages…'}
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActive(0); }}
             onKeyDown={onKeyDown}
@@ -246,7 +247,7 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
             </div>
           ))}
 
-          {term && (
+          {canBrowseProblems && term && (
             <div role="group" aria-labelledby="cc-command-group-problems" className="cc-command__group">
               <div className="cc-command__group-title" id="cc-command-group-problems">
                 Problems
@@ -289,12 +290,12 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
             </div>
           )}
 
-          {!term && <p className="cc-command__hint">Type a problem title or topic. Pages are listed above.</p>}
-          {flat.length === 0 && !problemError && !problems && (
+          {!term && <p className="cc-command__hint">{canBrowseProblems ? 'Type a problem title or topic. Pages are listed above.' : 'Type to filter the pages available to your role.'}</p>}
+          {flat.length === 0 && canBrowseProblems && !problemError && !problems && (
             <p className="cc-command__message" role="status">Searching…</p>
           )}
-          {flat.length === 0 && (problemError || problems) && (
-            <p className="cc-command__message">No results for “{query.trim()}”. Try a topic such as arrays, graphs or strings.</p>
+          {flat.length === 0 && (!canBrowseProblems || problemError || problems) && (
+            <p className="cc-command__message">No results for “{query.trim()}”. Try a different page name.</p>
           )}
         </div>
 

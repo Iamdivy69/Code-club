@@ -2,23 +2,30 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Bell,
   ChevronDown,
-  KeyRound,
   LogOut,
   Menu,
   Moon,
   Search,
-  Settings2,
   Sun,
-  UserRound,
 } from 'lucide-react';
 import { useSession } from './session';
 import { useTheme } from './theme';
 import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { NotificationLink } from '../features/platform/Notifications';
 import { CommandPalette } from './CommandPalette';
-import { primaryNav, utilityNav, accountNav, visibleEntries, matchesPath } from './nav';
+import {
+  accountNav,
+  entryGroup,
+  entryLabel,
+  entryTo,
+  matchesPath,
+  primaryNav,
+  roleHome,
+  sectionsForRole,
+  utilityNav,
+  visibleEntries,
+} from './nav';
 import type { PageEntry, Role } from './nav';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -39,14 +46,21 @@ const avatarTone: Record<Role, 'accent' | 'violet' | 'warning' | 'danger'> = {
   SUPER_ADMIN: 'danger',
 };
 
+function workspaceName(role?: Role): string {
+  if (role === 'TEACHER') return 'teaching';
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return 'administration';
+  return 'practice';
+}
+
 export function Brand({ compact = false }: { compact?: boolean }) {
+  const { user } = useSession();
   return (
-    <Link className={cx('cc-brand', compact && 'cc-brand--compact')} to="/practice" aria-label="CodeClub practice home" data-testid="brand">
+    <Link className={cx('cc-brand', compact && 'cc-brand--compact')} to={roleHome(user?.role)} aria-label="CodeClub workspace home" data-testid="brand">
       <img src="/practice.svg" alt="" width="34" height="34" />
       {!compact && (
         <span className="cc-brand__text">
           <strong>CodeClub</strong>
-          <small>practice</small>
+          <small>{workspaceName(user?.role)}</small>
         </span>
       )}
     </Link>
@@ -76,32 +90,32 @@ export function LegalLinks() {
   );
 }
 
-function NavItemLink({ item, active, onNavigate }: { item: PageEntry; active: boolean; onNavigate?(): void }) {
+function NavItemLink({ item, role, active, onNavigate }: { item: PageEntry; role?: Role; active: boolean; onNavigate?(): void }) {
   const Icon = item.icon;
   return (
     <Link
-      to={item.to}
+      to={entryTo(item, role)}
       className={cx('cc-topnav__link', active && 'cc-topnav__link--active')}
       aria-current={active ? 'page' : undefined}
       onClick={onNavigate}
     >
       <Icon size={15} aria-hidden="true" className="cc-topnav__icon" />
-      <span>{item.label}</span>
+      <span>{entryLabel(item, role)}</span>
     </Link>
   );
 }
 
-function DrawerLink({ item, active, onNavigate }: { item: PageEntry; active: boolean; onNavigate(): void }) {
+function DrawerLink({ item, role, active, onNavigate }: { item: PageEntry; role?: Role; active: boolean; onNavigate(): void }) {
   const Icon = item.icon;
   return (
     <Link
-      to={item.to}
+      to={entryTo(item, role)}
       className={cx('cc-drawer__link', active && 'cc-drawer__link--active')}
       aria-current={active ? 'page' : undefined}
       onClick={onNavigate}
     >
       <Icon size={18} aria-hidden="true" />
-      <span>{item.label}</span>
+      <span>{entryLabel(item, role)}</span>
     </Link>
   );
 }
@@ -137,11 +151,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const primary = visibleEntries(primaryNav, user?.role);
-  const utility = visibleEntries(utilityNav, user?.role);
-  const account = accountNav;
-  const activePrimary = primary.find((item) => matchesPath(item, pathname, search));
-  const moreActive = !activePrimary && utility.some((item) => matchesPath(item, pathname, search));
+  const role = user?.role;
+  const primary = visibleEntries(primaryNav, role);
+  const utility = visibleEntries(utilityNav, role);
+  const account = visibleEntries(accountNav, role);
+  const sections = sectionsForRole(role);
+  const canBrowseProblems = role === 'STUDENT' || role === 'TEACHER';
+  const activePrimary = primary.find((item) => matchesPath(item, pathname, search, role));
+  const moreActive = !activePrimary && utility.some((item) => matchesPath(item, pathname, search, role));
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -158,17 +175,18 @@ export function Shell({ children }: { children: ReactNode }) {
     const Icon = entry.icon;
     return {
       id: entry.id,
-      label: entry.label,
+      label: entryLabel(entry, role),
       icon: <Icon size={16} />,
-      to: entry.to,
-      separatorBefore: index > 0 && utility[index - 1].group !== entry.group,
+      to: entryTo(entry, role),
+      separatorBefore: index > 0 && entryGroup(utility[index - 1], role) !== entryGroup(entry, role),
     };
   });
 
   const accountItems: MenuItem[] = [
-    { id: 'practice', label: 'Your practice', icon: <UserRound size={16} />, to: '/practice/dashboard' },
-    { id: 'profile', label: 'Profile and settings', icon: <Settings2 size={16} />, to: '/practice/dashboard?tab=profile' },
-    { id: 'sign-in', label: 'Sign-in methods', icon: <KeyRound size={16} />, to: '/account' },
+    ...account.map((entry) => {
+      const Icon = entry.icon;
+      return { id: entry.id, label: entryLabel(entry, role), icon: <Icon size={16} />, to: entryTo(entry, role) };
+    }),
     {
       id: 'sign-out',
       label: signingOut ? 'Signing out…' : 'Sign out',
@@ -192,7 +210,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Brand />
           <nav className="cc-topnav" aria-label="Primary" data-testid="primary-nav">
             {primary.map((item) => (
-              <NavItemLink key={item.id} item={item} active={matchesPath(item, pathname, search)} />
+              <NavItemLink key={item.id} item={item} role={role} active={matchesPath(item, pathname, search, role)} />
             ))}
             {utility.length > 0 && (
               <DropdownMenu
@@ -210,7 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
               type="button"
               className="cc-search-trigger"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Search problems and pages, Control K"
+              aria-label={canBrowseProblems ? 'Search problems and pages, Control K' : 'Search pages, Control K'}
               aria-haspopup="dialog"
               aria-expanded={paletteOpen}
               aria-keyshortcuts="Control+K Meta+K"
@@ -242,7 +260,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="cc-shell__content" id="cc-main" tabIndex={-1}>
         {children}
         <footer className="cc-footer">
-          <p className="cc-footer__note">CodeClub practice</p>
+          <p className="cc-footer__note">CodeClub {workspaceName(role)}</p>
           <LegalLinks />
         </footer>
       </div>
@@ -265,31 +283,17 @@ export function Shell({ children }: { children: ReactNode }) {
           onClick={() => { setDrawerOpen(false); setPaletteOpen(true); }}
         >
           <Search size={16} aria-hidden="true" />
-          <span>Search problems and pages</span>
+          <span>{canBrowseProblems ? 'Search problems and pages' : 'Search pages'}</span>
           <Kbd>Ctrl K</Kbd>
         </button>
 
-        <DrawerGroup title="Practice">
-          {primary.map((item) => (
-            <DrawerLink key={item.id} item={item} active={matchesPath(item, pathname, search)} onNavigate={() => setDrawerOpen(false)} />
-          ))}
-        </DrawerGroup>
-
-        <DrawerGroup title="Explore">
-          {utility.map((item) => (
-            <DrawerLink key={item.id} item={item} active={matchesPath(item, pathname, search)} onNavigate={() => setDrawerOpen(false)} />
-          ))}
-        </DrawerGroup>
-
-        <DrawerGroup title="Account">
-          {account.map((item) => (
-            <DrawerLink key={item.id} item={item} active={matchesPath(item, pathname, search)} onNavigate={() => setDrawerOpen(false)} />
-          ))}
-          <Link className="cc-drawer__link" to="/practice/notifications" onClick={() => setDrawerOpen(false)}>
-            <Bell size={18} aria-hidden="true" />
-            <span>Notifications</span>
-          </Link>
-        </DrawerGroup>
+        {sections.map((section) => (
+          <DrawerGroup key={section.id} title={section.label}>
+            {section.entries.map((item) => (
+              <DrawerLink key={item.id} item={item} role={role} active={matchesPath(item, pathname, search, role)} onNavigate={() => setDrawerOpen(false)} />
+            ))}
+          </DrawerGroup>
+        ))}
 
         <div className="cc-drawer__settings">
           <Switch checked={theme === 'dark'} onCheckedChange={() => toggle()} label="Dark theme" />
