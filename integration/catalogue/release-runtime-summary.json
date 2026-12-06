@@ -2,7 +2,7 @@
   "evidenceKind": "controlled-judge0",
   "releaseGrade": true,
   "judgeHost": "127.0.0.1:3000",
-  "generatedAt": "2026-12-04T16:04:24.554Z",
+  "generatedAt": "2026-12-06T10:10:40.318Z",
   "candidate": "20f5919c4efa5550a937898471dda7d17edecf92-standalone-fixture-r3",
   "passed": true,
   "checkedPairs": 1488,
@@ -10755,49 +10755,49 @@
     {
       "slug": "sudoku-solver",
       "status": "passed",
-      "contentDigest": "5371352eba31874d0c37ca243f02055483d888e9afba604fd678611813b1734f",
+      "contentDigest": "f71283fc2d77b946ab7e43d2d66f9e17595e167b7dc599a53d60e374030bc05e",
       "languages": [
         {
           "language": "javascript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         },
         {
           "language": "typescript",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         },
         {
           "language": "python",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         },
         {
           "language": "java",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         },
         {
           "language": "cpp",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         },
         {
           "language": "c",
           "status": "passed",
-          "acceptedCases": 5,
-          "rejectedCases": 5,
-          "totalCases": 5
+          "acceptedCases": 4,
+          "rejectedCases": 4,
+          "totalCases": 4
         }
       ]
     },
@@ -12174,7 +12174,7 @@
       ]
     }
   ],
-  "updatedAt": "2026-12-04T16:04:24.554Z",
+  "updatedAt": "2026-12-06T10:10:40.318Z",
   "runs": [
     {
       "generatedAt": "2026-12-02T08:32:41.671Z",
@@ -14678,6 +14678,13 @@
       "generatedAt": "2026-12-04T16:04:24.554Z",
       "judgeHost": "127.0.0.1:3000",
       "slugs": []
+    },
+    {
+      "generatedAt": "2026-12-06T10:10:40.318Z",
+      "judgeHost": "127.0.0.1:3000",
+      "slugs": [
+        "sudoku-solver"
+      ]
     }
   ]
 }
