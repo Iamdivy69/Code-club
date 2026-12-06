@@ -134,6 +134,9 @@ export function officerApplications(db: PrismaClient) {
     },
 
     async decide(actor: string, id: string, input: { status: 'APPROVED' | 'REJECTED'; version: number; reason?: string }) {
+      if (input.status === 'REJECTED' && !input.reason?.trim()) {
+        throw new AppError(400, 'REASON_REQUIRED', 'Give a reason for rejecting this application.');
+      }
       await requireReviewer(db, actor);
       const lookup = await db.practiceOfficerApplication.findUnique({ where: { id }, select: { universityId: true, submittedEmail: true } });
       if (!lookup) return requestMissing();

@@ -9,7 +9,7 @@ export function OperationalSettings() {
   useEffect(() => { if (resource.data) setForm(resource.data); }, [resource.data]);
   async function save(e: FormEvent) {
     e.preventDefault(); if (!form || busy) return; setBusy(true); setNotice(''); setError('');
-    try { const { id: _id, ...values } = form; const { data } = await api.put<Settings>('/practice/admin/settings', values); setForm(data); setNotice('Settings saved.'); }
+    try { const { id: _id, ...values } = form; const { data } = await api.put<Settings>('/practice/admin/settings', values); setForm(data); resource.reload(); setNotice('Settings saved.'); }
     catch (error) { setError(errorMessage(error, 'Could not save settings.')); } finally { setBusy(false); }
   }
   if (!form) return <div>{resource.error ? <><p className="error" role="alert">{resource.error}</p><button className="button" onClick={resource.reload}>Retry settings</button></> : <p role="status">Loading settings...</p>}</div>;

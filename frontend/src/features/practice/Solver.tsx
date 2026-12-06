@@ -126,6 +126,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const [testExpected, setTestExpected] = useState(initial.cases[0]?.expected ?? 'null');
   const [testError, setTestError] = useState('');
   const [run, setRun] = useState<RunResult | null>(null);
+  const [runKind, setRunKind] = useState<'run' | 'custom'>('run');
   const [submission, setSubmission] = useState<SubmissionResult | null>(null);
   const [history, setHistory] = useState<Submission[]>([]);
   const [detail, setDetail] = useState<SubmissionDetail | null>(null);
@@ -136,6 +137,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const pending = useRef<Attempt | null>(null);
   const [layouts, setLayouts] = useState<PaneLayouts>(() => readLayouts(layoutStoreKey));
   const [prefs, setPrefs] = useState<EditorPrefs>(() => readEditorPrefs(languageInfo?.indentSize ?? 2));
+  const tabSizeCustomized = useRef(localStorage.getItem(editorPrefsKey + ':tab') === '1');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -203,6 +205,10 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     toStorage(key, code);
     setLanguage(value);
     setCode(fromStorage(draftRoot + value, initial.starterCode[value] ?? ''));
+    if (!tabSizeCustomized.current) {
+      const indent = initial.languages.find((choice) => choice.key === value)?.indentSize ?? 2;
+      setPrefs((current) => ({ ...current, tabSize: indent }));
+    }
     setRun(null);
     setSubmission(null);
     setError('');
@@ -214,7 +220,17 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   }
 
   function updatePrefs(patch: Partial<EditorPrefs>) {
+    if (patch.tabSize !== undefined) {
+      tabSizeCustomized.current = true;
+      localStorage.setItem(editorPrefsKey + ':tab', '1');
+    }
     setPrefs((current) => ({ ...current, ...patch }));
+  }
+
+  function resetEditorPrefs() {
+    tabSizeCustomized.current = false;
+    localStorage.removeItem(editorPrefsKey + ':tab');
+    setPrefs({ fontSize: 14, tabSize: languageInfo?.indentSize ?? 2 });
   }
 
   async function saveStudy(changes: { note?: string; saved?: boolean }) {
@@ -226,6 +242,11 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
       setStudyMessage(changes.note !== undefined ? 'Note saved.' : data.study.saved ? 'Problem saved.' : 'Bookmark removed.');
     } catch (reason) { setStudyMessage(errorMessage(reason, 'Could not save your change.')); }
     finally { setStudyBusy(false); }
+  }
+
+  function requestKey() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
   }
 
   async function execute(action: 'run' | 'custom' | 'submit') {
@@ -246,6 +267,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
       }
     }
     setRun(null);
+    setRunKind(action === 'custom' ? 'custom' : 'run');
     setSubmission(null);
     setError('');
     setBusy(action);
@@ -257,7 +279,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
         const { data } = await api.post<RunResult>('/practice/judge/run', { ...body, testcases }, { timeout: 180_000 });
         setRun(data);
       } else {
-        if (pending.current?.code !== code || pending.current.language !== language) pending.current = { code, language, key: crypto.randomUUID() };
+        if (pending.current?.code !== code || pending.current.language !== language) pending.current = { code, language, key: requestKey() };
         const { data } = await api.post<SubmitResult>('/practice/judge/submit', { ...body, requestKey: pending.current.key }, { timeout: 180_000 });
         pending.current = null;
         setSubmission(data.submission);
@@ -398,7 +420,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
                 {[2, 4, 8].map((size) => <option key={size} value={size}>{size}</option>)}
               </select>
             </div>
-            <Button size="sm" variant="ghost" className="editor-settings__reset" onClick={() => updatePrefs({ fontSize: 14, tabSize: languageInfo?.indentSize ?? 2 })}>Reset editor settings</Button>
+            <Button size="sm" variant="ghost" className="editor-settings__reset" onClick={resetEditorPrefs}>Reset editor settings</Button>
           </div>
         )}
       </div>
@@ -466,6 +488,7 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
             content: (
               <ResultConsole
                 run={run}
+                runKind={runKind}
                 submission={submission}
                 busy={busy}
                 error={error}

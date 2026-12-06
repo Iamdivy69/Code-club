@@ -16,12 +16,18 @@ type Row = { candidate: OpportunityImportCandidate; selected: boolean; index: nu
 function CandidateCard({ row, disabled, onChange }: { row: Row; disabled: boolean; onChange(row: Row): void }) {
   const { candidate, selected, index } = row;
   function edit(change: Partial<OpportunityImportCandidate>) {
-    onChange({ ...row, candidate: { ...candidate, ...change } });
+    // Drop the edited fields from the server's invalid list and let a completed, flag-free row
+    // become selectable without another extraction round.
+    const invalidFields = candidate.invalidFields.filter((field) => !Object.hasOwn(change, field));
+    const next = { ...candidate, ...change, invalidFields };
+    onChange({ ...row, candidate: next, selected: row.selected || (invalidFields.length === 0 && next.flags.length === 0) });
   }
+  const invalidLabels = candidate.invalidFields.map((field) => fields.find((entry) => entry.key === field)?.label ?? field);
   return <fieldset className="feature-form opportunity-candidate" disabled={disabled}>
     <legend>{candidate.title || 'Listing ' + (index + 1)}</legend>
     <label className="check-label"><input type="checkbox" checked={selected} onChange={(event) => onChange({ ...row, selected: event.target.checked })} /> Include this listing</label>
     {candidate.flags.length > 0 && <ul>{candidate.flags.map((flag, index) => <li key={index}>{flag}</li>)}</ul>}
+    {invalidLabels.length > 0 && <p className="error">Needs: {invalidLabels.join(', ')}</p>}
     <div className="field-grid">
       {fields.map(({ key, label, type, limit }) => <label key={key}>{label}
         <input type={type} maxLength={limit} value={candidate[key]} onChange={(event) => edit({ [key]: event.target.value })} />
@@ -50,7 +56,14 @@ export function OpportunityImport({ onImported }: { onImported(): void }) {
     setError('');
     try {
       const { data } = await api.post<{ opportunities: OpportunityImportCandidate[] }>(path + '/extract', { researchText: research }, { timeout: 45_000 });
-      setRows(data.opportunities.map((candidate, index) => ({ candidate, selected: !candidate.invalidFields.length && !candidate.flags.length, index })));
+      setRows(data.opportunities.map((candidate, index) => ({
+        candidate: {
+          ...candidate,
+          // A date input discards free-text deadlines; keep the value empty and let the reviewer pick one.
+          closingDate: /^\d{4}-\d{2}-\d{2}$/.test(candidate.closingDate) ? candidate.closingDate : '',
+        },
+        selected: !candidate.invalidFields.length && !candidate.flags.length, index,
+      })));
       if (!data.opportunities.length) setError('No opportunities were found in this text.');
     } catch (failure) {
       setError(errorMessage(failure, 'Could not extract opportunities.'));

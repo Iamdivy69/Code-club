@@ -40,7 +40,8 @@ export function Tabs({
   const [internal, setInternal] = useState(defaultValue ?? items[0]?.id ?? '');
   const selected = value ?? internal;
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const active = items.find((item) => item.id === selected) ?? items[0];
+  const active = items.find((item) => item.id === selected && !item.disabled)
+    ?? items.find((item) => !item.disabled) ?? items[0];
 
   function select(id: string, focus = false) {
     if (value === undefined) setInternal(id);

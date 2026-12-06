@@ -32,7 +32,7 @@ function publicAccounts(universityId?: string) {
 
 export async function rankedPage(db: Pick<PrismaClient, '$queryRaw'>, page: number, limit: number, cap: number, universityId?: string): Promise<LeaderboardPage> {
   const offset = (page - 1) * limit;
-  if (offset >= cap) return { rows: [], total: 0, page, limit, capped: true, hasNext: false };
+  if (offset >= cap) return { rows: [], total: cap, page, limit, capped: true, hasNext: false };
   const count = Math.min(limit, cap - offset);
   const records = await db.$queryRaw<Array<RankedProfile | { handle: null; total: number }>>`
     WITH eligible AS (${publicAccounts(universityId)}),

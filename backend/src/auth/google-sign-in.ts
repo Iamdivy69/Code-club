@@ -59,9 +59,13 @@ export function registerGoogleSignIn(app: FastifyInstance, options: Options) {
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const previous = key.safeParse(request.cookies[attemptCookie]);
-    await db.practiceGoogleAttempt.deleteMany({
-      where: { OR: [{ expiresAt: { lte: new Date() } }, ...(previous.success ? [{ browserDigest: sha(previous.data) }] : [])] },
-    });
+    if (previous.success) {
+      // Remove only this browser's expired attempts: deleting live rows makes a second tab
+      // invalidate the first tab's in-flight callback.
+      await db.practiceGoogleAttempt.deleteMany({
+        where: { browserDigest: sha(previous.data), expiresAt: { lte: new Date() } },
+      });
+    }
     await db.practiceGoogleAttempt.create({ data: {
       stateDigest: sha(state), browserDigest: sha(browser), verifier, nonce, nextPath: destination(next),
       referral: referralHandle.safeParse(referral).data, linkSessionId,

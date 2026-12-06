@@ -175,6 +175,7 @@ export function SubmissionMetrics({ submission }: { submission: SubmissionResult
   const { runtimeMs, memoryKb, percentiles } = submission;
   const language = practiceLanguageLabels[submission.language];
   if (submission.verdict !== 'Accepted') {
+    if (runtimeMs === null && memoryKb === null) return null;
     return <p className="result-footnote">
       {runtimeMs !== null && <span>{runtimeMs} ms</span>}
       {runtimeMs !== null && memoryKb !== null && <span aria-hidden="true"> · </span>}
@@ -299,7 +300,7 @@ export interface TestcaseConsoleProps {
 }
 
 export function TestcaseConsole({ problem, input, expected, error, busy, executionPending, hasCode, onInput, onExpected, onRun }: TestcaseConsoleProps) {
-  const samples = problem.cases.slice(0, 4);
+  const samples = useMemo(() => problem.cases.slice(0, 4), [problem.cases]);
   const active = useMemo(
     () => samples.findIndex((item) => item.input === input && item.expected === expected),
     [samples, input, expected],
@@ -370,6 +371,7 @@ export function TestcaseConsole({ problem, input, expected, error, busy, executi
 /* -------------------------------------------------------------------------- */
 export interface ResultConsoleProps {
   run: RunResult | null;
+  runKind?: 'run' | 'custom';
   submission: SubmissionResult | null;
   busy: 'run' | 'custom' | 'submit' | null;
   error: string;
@@ -378,7 +380,7 @@ export interface ResultConsoleProps {
   onSaved(id: string, rating: PracticeReflectionRating): void;
 }
 
-export function ResultConsole({ run, submission, busy, error, executionPending, event, onSaved }: ResultConsoleProps) {
+export function ResultConsole({ run, runKind = 'run', submission, busy, error, executionPending, event, onSaved }: ResultConsoleProps) {
   if (busy) {
     return (
       <div className="console-body">
@@ -455,19 +457,21 @@ export function ResultConsole({ run, submission, busy, error, executionPending, 
   if (run) {
     const passed = run.results.filter((item) => item.passed).length;
     const allPassed = passed === run.results.length && run.results.length > 0;
+    const custom = runKind === 'custom';
+    const caseLabel = custom ? 'custom cases' : 'example cases';
     return (
       <div className="console-body verdict-panel" data-testid="verdict-panel">
         <div className={cx('verdict', allPassed ? 'verdict--success' : 'verdict--danger')} role="status">
           <div className="verdict__copy">
-            <h3 className="verdict__title">{allPassed ? 'All examples passed' : 'Wrong Answer'}</h3>
-            <p className="verdict__sub"><span className="verdict__score">{passed} / {run.results.length}</span> example cases passed</p>
+            <h3 className="verdict__title">{allPassed ? (custom ? 'Custom test passed' : 'All examples passed') : 'Wrong Answer'}</h3>
+            <p className="verdict__sub"><span className="verdict__score">{passed} / {run.results.length}</span> {caseLabel} passed</p>
           </div>
           <div className="verdict__stamp">
-            <strong>Example run</strong>
+            <strong>{custom ? 'Custom run' : 'Example run'}</strong>
             <span>not a final grade</span>
           </div>
         </div>
-        <p className="result-summary"><strong>{passed}</strong> of <strong>{run.results.length}</strong> cases passed. Failed cases are expanded below.</p>
+        <p className="result-summary"><strong>{passed}</strong> of <strong>{run.results.length}</strong> {custom ? 'custom cases' : 'cases'} passed. Failed cases are expanded below.</p>
         <ul className="case-list">
           {run.results.map((item) => (
             <li key={item.index}>

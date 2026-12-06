@@ -29,8 +29,10 @@ export function AccountLinkForm({ mode }: { mode: Mode }) {
   const requestPath = mode === 'verify-email' ? '/resend-verification' : '/forgot-password';
 
   useEffect(() => {
-    if (!needsEmail && window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  }, [needsEmail]);
+    // Keep the one-time token in the URL until it is consumed: a reload or a restored tab must
+    // still be able to submit the same email link.
+    if (done && !needsEmail && window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }, [done, needsEmail]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

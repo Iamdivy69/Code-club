@@ -26,6 +26,7 @@ export default function () {
       { headers: { 'content-type': 'application/json' }, tags: { kind: 'login' } });
     check(res, { 'login 200': (r) => r.status === 200 });
     token = res.json('accessToken');
+    if (!token) fail(`login failed for load-${n}@load.test (status ${res.status}): ${res.body}`);
   }
   const auth = { headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } };
   check(http.get(`${BASE}/api/practice/problems/${SLUG}`, { ...auth, tags: { kind: 'read' } }), { 'read 200': (r) => r.status === 200 });
@@ -33,6 +34,8 @@ export default function () {
   const sub = http.post(`${BASE}/api/practice/judge/submit`,
     JSON.stringify({ problemSlug: SLUG, language: LANGUAGE, code: CODE, requestKey: uuidv4() }),
     { ...auth, tags: { kind: 'submit' }, timeout: '60s' });
-  check(sub, { 'submit 200': (r) => r.status === 200 });
+  check(sub, {
+    'submit 200 accepted': (r) => r.status === 200 && r.json('submission.verdict') === 'ACCEPTED',
+  });
   sleep(6 + Math.random() * 6);              // stay under 10 submits/min per user
 }

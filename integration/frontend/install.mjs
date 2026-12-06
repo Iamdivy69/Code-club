@@ -106,9 +106,9 @@ async function main() {
   for (const file of ['frontend/src/app/api-errors.ts', 'shared/src/types/practice.ts']) {
     source.set(file, await readFile(join(standalone, file), 'utf8'));
   }
-  for (const file of ['PracticeMount.tsx', 'api.ts', 'session.tsx', 'theme.tsx']) {
+  await Promise.all(['PracticeMount.tsx', 'api.ts', 'session.tsx', 'theme.tsx'].map(async (file) => {
     source.set('frontend/src/app/' + file, await readFile(join(kit, file), 'utf8'));
-  }
+  }));
   source.set('frontend/src/app/practice-host.css', await scopedStyles());
 
   const plan = installPlan(info);
@@ -119,7 +119,7 @@ async function main() {
     let expected = value;
     const edits = patches[file];
     if (edits && digest(value) === hash) expected = edit(value, edits, file);
-    else if (digest(value) !== hash && (!edits || digest(edit(value, edits.map(([a, b]) => [b, a]), file)) !== hash)) {
+    else if (digest(value) !== hash && (!edits || digest(edit(value, edits.map(([a, b]) => [b, a]).reverse(), file)) !== hash)) {
       throw new Error('Unexpected host changes in ' + file);
     }
     plan.recordExisting(file, path, before, expected);

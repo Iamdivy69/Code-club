@@ -14,7 +14,8 @@ function element(tag, text) {
 }
 function validProblem(problem) {
   return problem && validSlug(problem.slug) && ['title', 'topic', 'difficulty', 'description'].every(key => typeof problem[key] === 'string')
-    && Array.isArray(problem.examples) && problem.examples.every(item => item && typeof item.input === 'string' && typeof item.output === 'string')
+    && Array.isArray(problem.examples) && problem.examples.every(item => item && typeof item.input === 'string' && typeof item.output === 'string' && typeof item.index === 'number')
+    && typeof problem.contentVersion === 'number'
     && ['constraints', 'hints'].every(key => Array.isArray(problem[key]) && problem[key].every(value => typeof value === 'string'))
     && (!problem.editorial || typeof problem.editorial === 'string');
 }
@@ -115,8 +116,14 @@ async function refreshSaved() {
     await Promise.all(Array.from({ length: Math.min(4, requests.length) }, check));
     await updateSaved();
     if (generation !== renderEpoch) return;
-    if (selected) await load(selected);
-    else status.textContent = removed ? 'Removed ' + removed + ' unavailable saved problem(s).'
+    if (selected) {
+      await load(selected);
+      if (unavailable.has(selected) && generation === renderEpoch) {
+        activeSlug = ''; saved.value = '';
+        status.textContent = removed ? 'Removed ' + removed + ' unavailable saved problem(s).'
+          : 'This saved problem is no longer available.';
+      }
+    } else status.textContent = removed ? 'Removed ' + removed + ' unavailable saved problem(s).'
       : navigator.onLine ? 'Saved public material checked.' : 'Offline - Choose previously saved material.';
   } catch { if (selected && generation === renderEpoch) await load(selected); }
 }
@@ -150,6 +157,7 @@ if ('BroadcastChannel' in window) {
 }
 (async () => {
   const slug = new URLSearchParams(location.search).get('slug');
+  const initiallyControlled = Boolean(navigator.serviceWorker?.controller);
   if (slug && validSlug(slug)) void load(slug);
   if (!('serviceWorker' in navigator) || !('caches' in window)) {
     if (!slug) status.textContent = 'Online reading is available. Offline storage is unsupported in this browser.';
@@ -163,9 +171,9 @@ if ('BroadcastChannel' in window) {
       const timer = setTimeout(() => reject(new Error('Timed out')), 7000);
       navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve(); }, { once: true });
     });
-    if (activeSlug) await load(activeSlug);
-    else await refreshSaved();
-  } catch { if (!slug) status.textContent = 'Offline storage is unavailable. Choose a public problem to read online.'; }
+  } catch { /* Offline caching is best effort; online reading still works. */ }
+  if (activeSlug && !initiallyControlled) await load(activeSlug);
+  else if (!activeSlug) await refreshSaved();
 })();
 
 

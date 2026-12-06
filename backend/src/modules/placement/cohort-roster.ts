@@ -73,7 +73,9 @@ export async function addRosterRows(tx: Prisma.TransactionClient, cohort: Cohort
   ]);
   const byEmail = new Map(accounts.map((user) => [user.email.toLowerCase(), user]));
   const enrolled = new Set(roster.map(({ studentId }) => studentId));
-  const pending = new Set(invites.map(({ email }) => email));
+  // An invite for an address that already has an account is stale: the account path decides the
+  // row, so do not reserve a seat for it.
+  const pending = new Set(invites.filter(({ email }) => !byEmail.has(email.toLowerCase())).map(({ email }) => email));
   const domains = new Set(cohort.university.emailDomains.map((domain) => domain.trim().toLowerCase()));
   let seats = Math.max(0, cohort.maxStudents - roster.length - invites.length);
   const add: Prisma.ClassStudentCreateManyInput[] = [];

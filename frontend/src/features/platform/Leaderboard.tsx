@@ -105,13 +105,13 @@ function Rankings({ scope, page, handle, movePage }: {
               })}</tbody>
             </table>
           </div>
-          {data.capped && <p className="lb-pager__note">Showing the top {scope === 'global' ? 500 : 100} ranked profiles.</p>}
-          {(data.hasNext || page > 1) && <nav className="lb-pager" aria-label="Leaderboard pages">
-            <Button variant="secondary" size="sm" icon={<ArrowLeft size={15} />} disabled={page === 1} onClick={() => movePage(page - 1)}>Previous</Button>
-            <span className="lb-pager__note" aria-live="polite">Page {page} of {totalPages}</span>
-            <Button variant="secondary" size="sm" iconRight={<ArrowRight size={15} />} disabled={!data.hasNext} onClick={() => movePage(page + 1)}>Next</Button>
-          </nav>}
         </>}
+      {data.capped && <p className="lb-pager__note">Showing the top {scope === 'global' ? 500 : 100} ranked profiles.</p>}
+      {(data.hasNext || page > 1) && <nav className="lb-pager" aria-label="Leaderboard pages">
+        <Button variant="secondary" size="sm" icon={<ArrowLeft size={15} />} disabled={page === 1} onClick={() => movePage(page - 1)}>Previous</Button>
+        <span className="lb-pager__note" aria-live="polite">Page {page} of {totalPages}</span>
+        <Button variant="secondary" size="sm" iconRight={<ArrowRight size={15} />} disabled={!data.hasNext} onClick={() => movePage(page + 1)}>Next</Button>
+      </nav>}
     </section>
   </>;
 }

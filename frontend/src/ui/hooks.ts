@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MouseEvent, RefObject, SyntheticEvent } from 'react';
+import type { MouseEvent, PointerEvent as ReactPointerEvent, RefObject, SyntheticEvent } from 'react';
 
 /** Tracks prefers-reduced-motion so components can swap movement for a cross-fade. */
 export function useReducedMotion(): boolean {
@@ -35,8 +35,14 @@ export function useNativeDialog({
   initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const mounted = useRef<HTMLDialogElement | null>(null);
+  const backdropPressed = useRef(false);
   const reduced = useReducedMotion();
   const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    mounted.current = ref.current;
+  });
 
   useEffect(() => {
     const dialog = ref.current;
@@ -62,7 +68,8 @@ export function useNativeDialog({
   }, [open, reduced, closeMs, initialFocusRef]);
 
   useEffect(() => () => {
-    const dialog = ref.current;
+    // Refs are detached before passive-effect cleanup, so use the node captured while mounted.
+    const dialog = mounted.current;
     if (dialog?.open) dialog.close();
   }, []);
 
@@ -71,13 +78,20 @@ export function useNativeDialog({
     if (dismissible) onClose();
   }
 
+  function onBackdropDown(event: ReactPointerEvent<HTMLDialogElement>) {
+    backdropPressed.current = event.target === ref.current;
+  }
+
   function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === ref.current && dismissible) onClose();
+    // A drag that starts inside the dialog and ends over the backdrop must not dismiss it.
+    const pressedOnBackdrop = backdropPressed.current;
+    backdropPressed.current = false;
+    if (pressedOnBackdrop && event.target === ref.current && dismissible) onClose();
   }
 
   function onNativeClose() {
     if (open) onClose();
   }
 
-  return { ref, closing, reduced, dismissible, onCancel, onBackdrop, onNativeClose };
+  return { ref, closing, reduced, dismissible, onCancel, onBackdrop, onBackdropDown, onNativeClose };
 }

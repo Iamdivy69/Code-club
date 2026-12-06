@@ -55,7 +55,11 @@ function reader() {
     caches: { async open() { return { async keys() { return []; }, async delete() { state.deletions++; }, async match() {} }; } },
     fetch: (...args) => state.network(...args), URL, URLSearchParams, Option: class extends Node { constructor(text, value) { super(); this.textContent = text; this.value = value; } },
     window: { addEventListener() {} }, setTimeout() {}, clearTimeout() {} };
-  runInNewContext(readerSource, context); return { ...state, context, nodes, setNetwork(fn) { state.network = fn; }, getDeletions() { return state.deletions; } };
+  runInNewContext(readerSource, context);
+  const api = { context, nodes, setNetwork(fn) { state.network = fn; }, getDeletions() { return state.deletions; } };
+  Object.defineProperty(api, 'network', { get: () => state.network, set: (fn) => { state.network = fn; } });
+  Object.defineProperty(api, 'deletions', { get: () => state.deletions });
+  return api;
 }
 const problem = slug => ({ slug, title: slug, topic: 'Arrays', difficulty: 'EASY', description: 'description', examples: [], constraints: [], hints: [], contentVersion: 1 });
 const body = slug => new Response(JSON.stringify({ problem: problem(slug) }));

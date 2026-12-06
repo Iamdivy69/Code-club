@@ -126,7 +126,7 @@ async function main() {
       }
     } else if (changes[file]) {
       if (digest(value) === hash) expected = edit(value, changes[file], file);
-      else if (digest(edit(value, changes[file].map(([a, b]) => [b, a]), file)) !== hash) {
+      else if (digest(edit(value, changes[file].map(([a, b]) => [b, a]).reverse(), file)) !== hash) {
         throw new Error('Unexpected host changes in ' + file);
       }
     } else if (digest(value) !== hash) throw new Error('Unexpected host changes in ' + file);

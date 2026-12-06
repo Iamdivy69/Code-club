@@ -47,7 +47,7 @@ export function Switch({
         <span className="cc-switch__thumb" aria-hidden="true" />
       </button>
       <label htmlFor={switchId} id={labelId} className="cc-switch__label">{label}</label>
-      {name && <input type="hidden" name={name} value={checked ? 'true' : 'false'} />}
+      {name && <input type="hidden" name={name} value={checked ? 'true' : 'false'} disabled={disabled} />}
       {hint && <span className="cc-field__hint cc-switch__hint" id={hintId}>{hint}</span>}
     </div>
   );

@@ -123,7 +123,7 @@ export function placementTeam(db: PrismaClient) {
         let userId: string;
         if (action.type === 'invite' || action.type === 'designate') {
           const target = await tx.teacher.findFirst({
-            where: { ...verifiedTeacher, universityId, user: { ...verifiedUser, email: action.email } }, select: { userId: true },
+            where: { ...verifiedTeacher, universityId, user: { ...verifiedUser, email: { equals: action.email, mode: 'insensitive' } } }, select: { userId: true },
           });
           if (!target) return missingMember();
           userId = target.userId;

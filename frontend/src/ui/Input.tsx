@@ -11,7 +11,8 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, hint, error, required, hideLabel, icon, inputSize = 'md', className, id, ...rest },
+  { label, hint, error, required, hideLabel, icon, inputSize = 'md', className, id,
+    'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy, ...rest },
   ref,
 ) {
   const field = useField({ id, label, hint, error, required, hideLabel });
@@ -30,8 +31,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={field.id}
           className="cc-input"
           required={field.required}
-          aria-invalid={field.invalid || undefined}
-          aria-describedby={field.describedBy}
+          aria-invalid={field.invalid || ariaInvalid || undefined}
+          aria-describedby={cx(field.describedBy, ariaDescribedBy) || undefined}
         />
       </span>
       <FieldMessages hint={hint} error={error} hintId={field.hintId} errorId={field.errorId} />

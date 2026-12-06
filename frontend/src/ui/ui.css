@@ -121,6 +121,8 @@
 .cc-field__hint { color: var(--text-muted); font-size: .78rem; line-height: 1.45; }
 .cc-field__error { color: var(--danger); font-size: .78rem; line-height: 1.45; }
 .cc-input-wrap { position: relative; display: block; min-width: 0; }
+.cc-input-wrap--sm .cc-input { padding-block: 6px; font-size: .875rem; }
+.cc-input-wrap--md .cc-input { padding-block: 10px; }
 .cc-input, .cc-textarea, .cc-select { width: 100%; }
 /* Explicit inner padding: Preflight's form reset otherwise wins here. */
 .cc-input, .cc-textarea { padding: 10px 12px; }
@@ -352,6 +354,8 @@
   vertical-align: middle;
 }
 .cc-table tbody th { text-align: start; font-weight: 600; }
+.cc-table tbody th small,
+.cc-table tbody th .muted { font-weight: 400; }
 .cc-table tbody th.cc-table__cell--center { text-align: center; }
 .cc-table tbody th.cc-table__cell--end { text-align: end; font-variant-numeric: tabular-nums; }
 .cc-table tbody tr:last-child td,

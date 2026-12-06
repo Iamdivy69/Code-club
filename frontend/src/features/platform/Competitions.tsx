@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, memo, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock, Crown, LockKeyhole, Search, Shield, Swords,
@@ -61,7 +61,8 @@ function useNow(active: boolean) {
   return now;
 }
 
-function EventWhen({ event, now }: { event: Event; now: number }) {
+const EventWhen = memo(function EventWhen({ event }: { event: Event }) {
+  const now = useNow(event.status === 'Active' || event.status === 'Upcoming');
   if (event.status === 'Active' && event.endsAt) return <span className="contest-when contest-when--live">
     <Clock size={13} aria-hidden="true" /> {clockLabel(event.endsAt, now)} remaining
   </span>;
@@ -71,7 +72,7 @@ function EventWhen({ event, now }: { event: Event; now: number }) {
   if (event.status === 'Lobby') return <span className="contest-when"><Swords size={13} aria-hidden="true" /> waiting for host</span>;
   if (event.endsAt) return <span className="contest-when"><CalendarDays size={13} aria-hidden="true" /> ended {dateLabel(event.endsAt)}</span>;
   return null;
-}
+});
 
 function CreateEvent({ cancelled }: { cancelled(): void }) {
   const [selected, setSelected] = useState<string[]>([]);
@@ -173,7 +174,8 @@ export default function Competitions() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const type = params.get('type') ?? 'all';
-  const tab = (params.get('state') as StatusTab | null) ?? 'all';
+  const stateParam = params.get('state');
+  const tab: StatusTab = stateParam === 'live' || stateParam === 'past' || stateParam === 'upcoming' ? stateParam : 'all';
   const navigate = useNavigate();
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNotice('');
@@ -199,9 +201,15 @@ export default function Competitions() {
     { id: 'upcoming', label: 'Upcoming', events: upcoming, hint: 'Scheduled contests and battle lobbies waiting for players.' },
     { id: 'past', label: 'Past', events: past, hint: 'Finished rooms with final standings.' },
   ].filter((group) => group.events.length > 0);
-  const now = useNow(Boolean(visible?.some((item) => item.status === 'Active' || item.status === 'Upcoming')));
   const liveCount = byType?.filter((item) => item.status === 'Active').length ?? 0;
   const upcomingCount = byType?.filter((item) => item.status === 'Upcoming' || item.status === 'Lobby').length ?? 0;
+  const shouldPoll = Boolean(visible?.some((item) => item.status === 'Active' || item.status === 'Upcoming' || item.status === 'Lobby'));
+  useEffect(() => {
+    if (!shouldPoll) return;
+    // Status changes happen on the server; refetch so the Live/Past groups and countdowns agree.
+    const timer = window.setInterval(list.reload, 15_000);
+    return () => window.clearInterval(timer);
+  }, [shouldPoll, list.reload]);
 
   return <main className="contest-page">
     <PageHeader
@@ -271,13 +279,13 @@ export default function Competitions() {
                   <span className="contest-row__meta">
                     <span><Users size={13} aria-hidden="true" /> {item.players} {item.players === 1 ? 'player' : 'players'}</span>
                     {item.kind === 'BATTLE'
-                      ? <span><Clock size={13} aria-hidden="true" /> {item.battleDurationMinutes} min match · teams of {item.battleMaxTeamSize}</span>
+                      ? <span><Clock size={13} aria-hidden="true" /> {item.battleDurationMinutes ?? '—'} min match · teams of {item.battleMaxTeamSize ?? '—'}</span>
                       : <span><Clock size={13} aria-hidden="true" /> {item.startsAt && item.endsAt ? Math.max(0, Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000)) : '—'} min window</span>}
                   </span>
                 </span>
                 <span className="contest-row__side">
                   <Badge tone={statusTone[item.status]} dot={item.status === 'Active'}>{statusLabel[item.status]}</Badge>
-                  <EventWhen event={item} now={now} />
+                  <EventWhen event={item} />
                   <ChevronRight size={17} className="contest-row__arrow" aria-hidden="true" />
                 </span>
               </Link>)}
@@ -427,7 +435,7 @@ export function CompetitionDetail() {
               <p className="muted">{item.kind === 'CONTEST' ? (item.submitGraceSeconds > 0
                 ? 'Submissions accepted for ' + item.submitGraceSeconds + 's after the end time'
                 : 'Submissions close at the end time') : ''}</p></>
-            : <p className="contest-summary__dates">{item.battleDurationMinutes} minute match · teams of {item.battleMaxTeamSize}</p>}
+            : <p className="contest-summary__dates">{item.battleDurationMinutes ?? '—'} minute match · teams of {item.battleMaxTeamSize ?? '—'}</p>}
         </div>
         {battle && item.status === 'Active' && item.endsAt && <BattleClock endsAt={item.endsAt} onEnd={reload} />}
         {!battle && item.status === 'Upcoming' && item.startsAt && <ContestCountdown startsAt={item.startsAt} />}
@@ -488,12 +496,13 @@ export function CompetitionDetail() {
 }
 
 function ContestCountdown({ startsAt, endsAt }: { startsAt?: string; endsAt?: string }) {
-  const target = startsAt ?? endsAt!;
+  const target = startsAt ?? endsAt;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
+  if (!target) return null;
   return <div className="contest-summary__clock" data-testid="contest-countdown">
     <Clock size={16} aria-hidden="true" />
     <span>{startsAt ? 'Starts in' : 'Ends in'}</span>

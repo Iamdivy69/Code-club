@@ -45,6 +45,7 @@ export function AdminUsersPage({ approvals = false, platform }: { approvals?: bo
   const [selected, setSelected] = useState<string[]>([]);
   const [bulk, setBulk] = useState<'deactivate' | 'reactivate' | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [statsVersion, setStatsVersion] = useState(0);
   const query = new URLSearchParams(filters);
   query.set('page', String(page));
   // Keep bulk actions inside the backend's 30 writes/minute budget.
@@ -100,15 +101,18 @@ export function AdminUsersPage({ approvals = false, platform }: { approvals?: bo
     const targets = checkedRows.filter(manageable);
     setBulkBusy(true);
     const results = await Promise.allSettled(targets.map((row) => api.put(adminApi + '/users/' + row.userId, { isActive: active })));
-    const failed = results.filter((result) => result.status === 'rejected').length;
+    const failedRows = targets.filter((_row, index) => results[index]?.status === 'rejected');
     setBulkBusy(false);
     setBulk(null);
     setSelected([]);
     users.reload();
-    if (failed === 0) toast.success(active ? 'Accounts reactivated' : 'Accounts deactivated', {
+    setStatsVersion((value) => value + 1);
+    if (failedRows.length === 0) toast.success(active ? 'Accounts reactivated' : 'Accounts deactivated', {
       description: targets.length + (targets.length === 1 ? ' account' : ' accounts') + ' updated.',
     });
-    else toast.error('Some accounts were not updated', { description: failed + ' of ' + targets.length + ' failed. Review the table and try again.' });
+    else toast.error('Some accounts were not updated', {
+      description: failedRows.slice(0, 5).map((row) => row.email).join(', ') + (failedRows.length > 5 ? ` and ${failedRows.length - 5} more` : '') + ' failed to update.',
+    });
   }
 
   const columns: DataColumn<AdminUserSummary>[] = [
@@ -208,7 +212,7 @@ export function AdminUsersPage({ approvals = false, platform }: { approvals?: bo
           : <Link className="cc-btn cc-btn--secondary cc-btn--sm" to="/practice/admin/imports">Import accounts</Link>}
       />
 
-      <UserStats approvals={approvals} />
+      <UserStats key={statsVersion} approvals={approvals} />
 
       <form className="admin-filter" key={filterKey} onSubmit={search}>
         <div className="admin-filter__fields">

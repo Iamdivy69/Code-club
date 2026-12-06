@@ -14,7 +14,7 @@ function client() {
   const handlers = {};
   const state = { events: [], posts: 0, refresh: async () => { throw Error('not configured'); } };
   const client = { interceptors: { request: { use(handler) { handlers.request = handler; } }, response: { use(_success, error) { handlers.error = error; } } },
-    post() { state.posts++; return state.refresh(); }, async request(value) { return value; } };
+    post() { state.posts++; return state.refresh(); }, async request(value) { state.retried = value; return { data: 'retried' }; } };
   const module = { exports: {} };
   runInNewContext(compiled.outputFiles[0].text, { module, exports: module.exports,
     fixtureAxios: { create() { return client; }, isAxiosError(error) { return error?.axios === true; } },
@@ -35,6 +35,20 @@ test('a rejected refresh credential expires the session and clears the bearer to
   const state = client(); state.api.saveToken('expired-token'); state.refresh = async () => { throw { axios: true, response: { status: 401 } }; };
   await assert.rejects(state.handlers.error(unauthorized()), /Your session expired/);
   assert.equal(state.authorization(), undefined); assert.deepEqual(state.events, ['practice-session-expired']);
+});
+test('a successful refresh retries the original request once with the new token', async () => {
+  const state = client(); state.api.saveToken('expired-token');
+  state.refresh = async () => ({ data: { accessToken: 'replacement', user: { id: 'learner' } } });
+  const config = { url: '/practice/study/overview', headers: { set() {} } };
+  const result = await state.handlers.error({ axios: true, response: { status: 401 }, config });
+  assert.deepEqual(result, { data: 'retried' });
+  assert.equal(config.refreshed, true);
+  assert.equal(state.retried, config);
+  assert.equal(state.authorization(), 'Bearer replacement');
+  config.refreshed = true;
+  state.posts = 0;
+  await assert.rejects(state.handlers.error({ axios: true, response: { status: 401 }, config }), error => error.config === config);
+  assert.equal(state.posts, 0);
 });
 test('concurrent refreshes share one request and publish the replacement token', async () => {
   const state = client(); let finish; state.refresh = () => new Promise(resolve => { finish = resolve; });

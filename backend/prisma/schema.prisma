@@ -435,6 +435,7 @@ model RoadmapProblem {
   progress    RoadmapProgress[]
 
   @@index([chapterId])
+  @@index([problemId])
   @@map("roadmap_problems")
 }
 
@@ -450,6 +451,7 @@ model RoadmapProgress {
 
   @@unique([studentId, roadmapProblemId])
   @@index([studentId])
+  @@index([roadmapProblemId])
   @@map("roadmap_progress")
 }
 

@@ -117,7 +117,7 @@ export function CertificationsView() {
               </div>
               <div className="cc-stat">
                 <span className="cc-stat__label">Closest track</span>
-                <strong className="cc-stat__value">{Math.max(0, ...data.tracks.map((track) => track.certificateId ? 100 : track.required ? Math.round(track.solved / track.required * 100) : 0))}%</strong>
+                <strong className="cc-stat__value">{Math.max(0, ...data.tracks.map((track) => track.certificateId ? 100 : track.required ? Math.min(100, Math.round(track.solved / track.required * 100)) : 0))}%</strong>
                 <span className="cc-stat__hint">best progress so far</span>
               </div>
               <div className="cc-stat">

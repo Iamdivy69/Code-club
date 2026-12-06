@@ -64,7 +64,15 @@ function fixedWindow(redis: Redis | undefined, limit: number, windowMs: number) 
       }
     }
     const now = Date.now();
-    if (local.size > 10_000) for (const [entry, row] of local) if (row.expires <= now) local.delete(entry);
+    if (local.size > 10_000) {
+      for (const [entry, row] of local) if (row.expires <= now) local.delete(entry);
+      // Keep the fallback bounded even when every remaining entry is live.
+      while (local.size > 20_000) {
+        const oldest = local.keys().next().value;
+        if (oldest === undefined) break;
+        local.delete(oldest);
+      }
+    }
     const row = local.get(key);
     if (!row || row.expires <= now) {
       local.set(key, { count: 1, expires: now + windowMs });

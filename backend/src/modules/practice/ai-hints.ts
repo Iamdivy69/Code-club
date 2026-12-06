@@ -122,12 +122,13 @@ export const solverHintRoutes: FastifyPluginAsync<Options> = async (app, { db, a
       const result = await solverHint(db, item, level, connection);
       return { ...result, level, enabled: true, ...allowance };
     } catch (error) {
-      if (day) await db.$transaction(async (tx) => {
-        await lockMembership(tx, id);
-        await tx.practiceHintAllowance.updateMany({
+      if (day) {
+        // Best effort: a refund failure must never replace the generation error or leave the
+        // client with a 500 when the real failure was a 409/502.
+        await db.practiceHintAllowance.updateMany({
           where: { userId: id, day, used: { gt: 0 } }, data: { used: { decrement: 1 } },
-        });
-      });
+        }).catch(() => undefined);
+      }
       throw error;
     }
   });

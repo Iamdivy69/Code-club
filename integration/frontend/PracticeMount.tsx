@@ -41,7 +41,7 @@ function useAvailability() {
   return { enabled, error, retry: () => setRevision(value => value + 1) };
 }
 function AvailabilityError({ error, retry }: { error: string; retry(): void }) {
-  return <main className="screen-status"><p className="error" role="alert">{error}</p><button className="button" onClick={retry}>Retry Practice</button></main>;
+  return <div className="dsa-practice-content"><main className="screen-status"><p className="error" role="alert">{error}</p><button className="button" onClick={retry}>Retry Practice</button></main></div>;
 }
 
 function Loading() {

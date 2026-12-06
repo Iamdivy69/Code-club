@@ -33,7 +33,7 @@ function saveCsv(name: string, content: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 const steps = [
@@ -171,12 +171,19 @@ function ImportForm({ universityId, onBusy, embedded = false }: { universityId?:
     }
     clearResults();
     changeBusy(true);
+    let csv: string;
     try {
-      const csv = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      csv = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+    } catch {
+      setError('Choose a UTF-8 CSV file. Check its encoding and try again.');
+      changeBusy(false);
+      return;
+    }
+    try {
       const upload = { csv, fileName: file.name, universityId };
       const { data } = await api.post<AdminBulkPreview>(base + '/validate-csv', upload);
       setPreview({ upload, report: data });
-    } catch (reason) { setError(errorMessage(reason, 'Could not read the CSV. Check its UTF-8 encoding.')); }
+    } catch (reason) { setError(errorMessage(reason, 'The CSV could not be validated.')); }
     finally { changeBusy(false); }
   }
 

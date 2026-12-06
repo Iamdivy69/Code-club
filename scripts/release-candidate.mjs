@@ -12,7 +12,7 @@ async function scan(path) {
     else if (entry.isFile()) files.push({ path: relative(root, full).replaceAll('\\', '/'), sha256: sha(await readFile(full)) });
   }
 }
-for (const folder of ['backend', 'frontend', 'shared', 'scripts', 'docker']) await scan(resolve(root, folder));
+await Promise.all(['backend', 'frontend', 'shared', 'scripts', 'docker'].map((folder) => scan(resolve(root, folder))));
 for (const name of ['package.json', 'package-lock.json', 'Dockerfile', 'compose.yml', '.env.example', '.dockerignore']) files.push({ path: name, sha256: sha(await readFile(resolve(root, name))) });
 files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 const sourceRevision = sha(files.map(file => file.path + '\0' + file.sha256 + '\n').join(''));

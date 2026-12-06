@@ -51,7 +51,7 @@ export function InstitutionOnboarding() {
       <label>Domain evidence<textarea name="evidence" required minLength={10} maxLength={1000} rows={3}
         placeholder="Institution website or a reference that confirms this domain" /></label>
     </ActionForm>}
-    {!!data?.history.length && <section className="feature-card">
+    {data && data.history.length > 0 && <section className="feature-card">
       <h2>Institution applications</h2>
       {data.history.map((application) => <article className="officer-application" key={application.id}>
         <strong>{application.name} · {application.domain}</strong>

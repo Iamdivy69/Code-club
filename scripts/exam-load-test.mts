@@ -83,7 +83,13 @@ export async function runExamLoadTest(connection: string, count: number, options
     const start = performance.now();
     const response = await app.inject({ method, url: path, headers: token ? { authorization: 'Bearer ' + token } : undefined, payload });
     if (response.statusCode >= 400) {
-      throw new Error(method + ' ' + (timing ?? path) + ' returned ' + response.statusCode + ' (' + response.json().error + ').');
+      const text = response.body ?? '';
+      let detail = text;
+      try {
+        const parsed = JSON.parse(text) as { error?: unknown };
+        if (typeof parsed.error === 'string') detail = parsed.error;
+      } catch { /* A non-JSON error body is still useful as text. */ }
+      throw new Error(method + ' ' + (timing ?? path) + ' returned ' + response.statusCode + ' (' + detail + ').');
     }
     if (timing) {
       const entries = timings.get(timing) ?? [];

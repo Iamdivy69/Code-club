@@ -77,11 +77,16 @@ export function CommandPalette({ open, onOpen, onClose }: CommandPaletteProps) {
 
   useEffect(() => {
     function onGlobalKey(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        if (open) onClose();
-        else onOpen();
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      // Editors and form fields own Ctrl/Cmd+K while they have focus; only the already-open
+      // palette may be dismissed from anywhere.
+      if (!open) {
+        const target = event.target instanceof Element ? event.target : null;
+        if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], .monaco-editor')) return;
       }
+      event.preventDefault();
+      if (open) onClose();
+      else onOpen();
     }
     document.addEventListener('keydown', onGlobalKey);
     return () => document.removeEventListener('keydown', onGlobalKey);

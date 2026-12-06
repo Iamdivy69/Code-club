@@ -14,10 +14,10 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
  * behaviour; the 44px row is the touch target.
  */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
-  { label, hint, error, className, id, required, ...rest },
+  { label, hint, error, hideLabel, className, id, required, ...rest },
   ref,
 ) {
-  const field = useField({ id, label, hint, error, required });
+  const field = useField({ id, label, hint, error, required, hideLabel });
   return (
     <div className={cx('cc-check-field', className)}>
       <label className="cc-check">

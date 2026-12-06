@@ -88,7 +88,8 @@ export async function candidateDirectory(db: PrismaClient, actor: string, query:
       FROM counts JOIN eligible account ON account.id = counts.id
       ${query.language ? Prisma.sql`WHERE EXISTS (
         SELECT 1 FROM solves s JOIN practice_submissions submission ON submission.user_id = s.user_id AND submission.problem_id = s.problem_id
-        WHERE s.user_id = account.id AND submission.verdict = 'ACCEPTED' AND submission.language = ${query.language} AND submission.exam_id IS NULL
+        WHERE s.user_id = account.id AND submission.verdict = 'ACCEPTED' AND submission.progress_eligible
+          AND submission.language = ${query.language} AND submission.exam_id IS NULL
       )` : Prisma.empty}
     ),
     result_page AS (

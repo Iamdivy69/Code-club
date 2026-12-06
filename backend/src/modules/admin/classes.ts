@@ -32,7 +32,7 @@ const writeLimit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } 
 const summary = {
   id: true, name: true, code: true, degree: true, batch: true, startDate: true, endDate: true, createdAt: true, isActive: true,
   university: { select: { id: true, name: true } },
-  primaryTeacher: { select: { userId: true, universityId: true, user: { select: { name: true, email: true } } } },
+  primaryTeacher: { select: { userId: true, universityId: true, user: { select: { name: true, email: true, role: true, isActive: true, approvalStatus: true, deletedAt: true } } } },
   _count: { select: { enrollments: true } },
   practiceCohortArchive: { select: { archivedAt: true } },
 } satisfies Prisma.ClassSelect;
@@ -41,9 +41,13 @@ const detail = { ...summary, semester: true, academicYear: true, updatedAt: true
 type ClassDetail = Prisma.ClassGetPayload<{ select: typeof detail }>;
 
 function present({ _count, primaryTeacher, practiceCohortArchive, ...row }: ClassSummary) {
+  const teacherUser = primaryTeacher.user;
+  const teacherEligible = teacherUser.role === 'TEACHER' && teacherUser.isActive
+    && teacherUser.approvalStatus === 'APPROVED' && !teacherUser.deletedAt;
   return {
     ...row, isActive: row.isActive && !practiceCohortArchive, archivedAt: practiceCohortArchive?.archivedAt ?? null,
-    primaryTeacher: primaryTeacher.universityId === row.university.id ? { userId: primaryTeacher.userId, ...primaryTeacher.user } : null,
+    primaryTeacher: primaryTeacher.universityId === row.university.id && teacherEligible
+      ? { userId: primaryTeacher.userId, name: teacherUser.name, email: teacherUser.email } : null,
     enrollmentCount: _count.enrollments,
   };
 }

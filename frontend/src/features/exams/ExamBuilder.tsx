@@ -140,8 +140,8 @@ function Builder({ data }: { data?: ExamDashboard }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (step < steps.length - 1) { go(step + 1); return; }
-    if (ready && !pending) void save();
+    // Enter in a field must not skip a step; Continue and the step rail drive navigation.
+    if (step === steps.length - 1 && ready && !pending) void save();
   }
 
   const last = steps.length - 1;
@@ -286,8 +286,7 @@ function Builder({ data }: { data?: ExamDashboard }) {
                 })}</div>
               </fieldset>
             </>}
-            {!options.data?.universityId && <div className="exam-inline-empty"><GraduationCap size={18} aria-hidden="true" /><p>Choose a university to see its classes. This list is limited to classes you can run.</p></div>}
-            <ExamError message={options.error} />
+            {options.data && !options.data.universityId && <div className="exam-inline-empty"><GraduationCap size={18} aria-hidden="true" /><p>Choose a university to see its classes. This list is limited to classes you can run.</p></div>}
           </div>}
 
           {step === 5 && <div className="exam-review">

@@ -10,7 +10,8 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { label, hint, error, required, hideLabel, className, id, children, ...rest },
+  { label, hint, error, required, hideLabel, className, id, children,
+    'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy, ...rest },
   ref,
 ) {
   const field = useField({ id, label, hint, error, required, hideLabel });
@@ -28,8 +29,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           id={field.id}
           className="cc-select"
           required={field.required}
-          aria-invalid={field.invalid || undefined}
-          aria-describedby={field.describedBy}
+          aria-invalid={field.invalid || ariaInvalid || undefined}
+          aria-describedby={cx(field.describedBy, ariaDescribedBy) || undefined}
         >
           {children}
         </select>

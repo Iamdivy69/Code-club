@@ -20,10 +20,11 @@ export async function backfillRefreshHashes(tx: Prisma.TransactionClient, signin
   if (apply) await tx.$executeRaw`LOCK TABLE sessions IN SHARE ROW EXCLUSIVE MODE`;
   let cursor: string | null = null;
   let checked = 0, missing = 0;
+  type Row = { id: string; token: string | null; hash: string | null };
   for (;;) {
-    const rows: Array<{ id: string; token: string | null; hash: string | null }> = cursor === null
-      ? await tx.$queryRaw`SELECT id::text, refresh_token AS token, refresh_token_hash AS hash FROM sessions ORDER BY id LIMIT 500`
-      : await tx.$queryRaw`SELECT id::text, refresh_token AS token, refresh_token_hash AS hash FROM sessions WHERE id > ${cursor}::uuid ORDER BY id LIMIT 500`;
+    const rows: Row[] = cursor === null
+      ? await tx.$queryRaw<Row[]>`SELECT id::text, refresh_token AS token, refresh_token_hash AS hash FROM sessions ORDER BY id LIMIT 500`
+      : await tx.$queryRaw<Row[]>`SELECT id::text, refresh_token AS token, refresh_token_hash AS hash FROM sessions WHERE id > ${cursor}::uuid ORDER BY id LIMIT 500`;
     if (!rows.length) break;
     for (const row of rows) {
       if (!row.token) throw new Error('Legacy session has no plaintext token; resolve the row before migration.');
@@ -45,7 +46,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = createDatabase(process.env.DATABASE_URL);
   try {
     const result = await db.$transaction(tx => backfillRefreshHashes(tx, {
-      JWT_SECRET: process.env.JWT_SECRET, JWT_PRIVATE_KEY: process.env.JWT_PRIVATE_KEY,
+      JWT_SECRET: process.env.JWT_SECRET || undefined, JWT_PRIVATE_KEY: process.env.JWT_PRIVATE_KEY || undefined,
     }, process.argv.includes('--apply')), { timeout: 120_000 });
     console.log(JSON.stringify(result));
   } finally { await db.$disconnect(); }

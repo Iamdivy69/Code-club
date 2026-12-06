@@ -42,7 +42,9 @@ async function lockDomainForApplicant(tx: Prisma.TransactionClient, id: string) 
   await lockInstitutionDomain(tx, before.domain);
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
   const after = await account(tx, id);
-  if (before.domain !== after.domain || before.user.email !== after.user.email) throw invalidEmail();
+  if (before.domain !== after.domain || before.user.email !== after.user.email) {
+    throw new AppError(409, 'INSTITUTION_EMAIL_CHANGED', 'Your verified email changed. Refresh and try again.');
+  }
   return { ...after, domain: before.domain };
 }
 
@@ -94,7 +96,14 @@ export function institutionOnboarding(db: PrismaClient) {
         const existing = await tx.practiceInstitutionApplication.findFirst({
           where: { domain, status: { in: ['PENDING', 'APPROVED'] } }, select: { id: true, applicantId: true, status: true },
         });
-        if (existing?.status === 'PENDING' && existing.applicantId === actor) return { id: existing.id, created: false };
+        if (existing?.status === 'PENDING' && existing.applicantId === actor) {
+          // The same applicant resubmitted with new evidence: keep the review queue entry, but
+          // store the latest name/evidence instead of silently discarding it.
+          await tx.practiceInstitutionApplication.update({
+            where: { id: existing.id }, data: { ...input, submittedEmail: user.email },
+          });
+          return { id: existing.id, created: false };
+        }
         if (existing?.status === 'PENDING') throw new AppError(409, 'INSTITUTION_PENDING', 'An application for this domain is already awaiting review.');
         if (existing || (await universitiesForDomain(tx, domain)).length) throw assigned();
         const { id } = await tx.practiceInstitutionApplication.create({
@@ -170,6 +179,7 @@ export function institutionOnboarding(db: PrismaClient) {
         await recordPracticeAudit(tx, actor, status === 'APPROVED' ? 'practice_institution_approved'
           : status === 'REVOKED' ? 'practice_institution_revoked' : 'practice_institution_rejected', {
           id, type: 'institution_application', label: row.domain, state: status, reason: decision.reason,
+          universityId: universityId ?? undefined,
         });
         if (row.applicantId) await notify(tx, [row.applicantId], {
           title: status === 'APPROVED' ? 'Institution domain approved' : status === 'REVOKED' ? 'Institution domain revoked' : 'Institution request reviewed',

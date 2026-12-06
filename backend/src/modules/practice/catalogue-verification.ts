@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
+import { AppError } from '../../errors.js';
 import type { Candidate, Manifest, Scan } from './catalogue-source.js';
 import type { PracticeLanguage } from './contracts.js';
 import { evaluate } from './evaluation.js';
@@ -68,8 +69,14 @@ async function verifyLanguage(candidate: Candidate, language: PracticeLanguage, 
     }
     return { status: rejectedCases ? 'passed' : 'wrong-fixture-passed',
       acceptedCases, rejectedCases, totalCases: cases.length, acceptedDigest, wrongDigest } as const;
-  } catch {
-    return { status: 'execution-unavailable' } as const;
+  } catch (error) {
+    // A fixture whose signature does not match the reviewed contract fails in buildDriver with
+    // SUITE_INVALID; that is an authoring problem, not an outage of the code runner.
+    if (error instanceof AppError && error.code === 'SUITE_INVALID') return { status: 'invalid-fixture' } as const;
+    if (error instanceof AppError && (error.code === 'JUDGE_UNAVAILABLE' || error.code === 'JUDGE_BUSY')) {
+      return { status: 'execution-unavailable' } as const;
+    }
+    throw error;
   }
 }
 

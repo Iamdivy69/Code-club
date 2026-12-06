@@ -124,6 +124,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       closeTimers.current.delete(id);
     }
     closing.current.delete(id);
+    const current = toastsRef.current;
+    if (current.length >= 4 && !current.some((item) => item.id === id)) {
+      // The list keeps the newest four; clear the evicted toast's timers so they cannot fire later.
+      const evicted = current[0]!;
+      clearAuto(evicted.id);
+      const evictedClose = closeTimers.current.get(evicted.id);
+      if (evictedClose !== undefined) {
+        window.clearTimeout(evictedClose);
+        closeTimers.current.delete(evicted.id);
+      }
+      closing.current.delete(evicted.id);
+    }
     setToasts((list) => {
       const exists = list.some((item) => item.id === id);
       if (exists) return list.map((item) => (item.id === id ? record : item));

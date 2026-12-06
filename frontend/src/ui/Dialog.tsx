@@ -53,6 +53,7 @@ export function Dialog({
       data-closing={dialog.closing || undefined}
       data-testid={testId}
       onCancel={dialog.onCancel}
+      onPointerDown={dialog.onBackdropDown}
       onClick={dialog.onBackdrop}
       onClose={dialog.onNativeClose}
     >

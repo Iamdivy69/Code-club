@@ -353,7 +353,7 @@
 .lb-solved { display: grid; gap: 5px; min-width: 88px; }
 .lb-solved strong { color: var(--text-primary); font: 600 .86rem/1 'JetBrains Mono', monospace; }
 .lb-solved small { color: var(--text-muted); font-size: .7rem; }
-.lb-diffbar { display: flex; width: 96px; max-width: 100%; height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--track); }
+.lb-diffbar { display: flex; width: 96px; max-width: 100%; height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--track, var(--surface-chip)); }
 .lb-diffbar i { display: block; height: 100%; }
 .lb-diffbar .is-easy { background: var(--success); }
 .lb-diffbar .is-medium { background: var(--warning); }
@@ -777,7 +777,7 @@
 .learner-distribution dt { color: var(--text-muted); font-size: .78rem; }
 .learner-distribution dd { margin: 2px 0 0; color: var(--text-secondary); font-size: .85rem; overflow-wrap: anywhere; }
 .learner-distribution .feature-row { gap: 4px 12px; padding: 0; border: 0; }
-.learn-page .learner-meter { height: 5px; margin-block: 5px 3px; overflow: hidden; border-radius: var(--radius-full); background: var(--track); }
+.learn-page .learner-meter { height: 5px; margin-block: 5px 3px; overflow: hidden; border-radius: var(--radius-full); background: var(--track, var(--surface-chip)); }
 .learner-meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .analytics-topic { display: grid; gap: 1px; padding: 9px 0; border-top: 1px solid var(--border-subtle); }
 .analytics-topic:first-child { border-top: 0; padding-top: 2px; }

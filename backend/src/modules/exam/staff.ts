@@ -27,7 +27,8 @@ const gradeInput = z.strictObject({
     .refine((rows) => new Set(rows.map(({ problemId }) => problemId)).size === rows.length).optional(),
   decision: z.enum(['PASS', 'FAIL']).nullable().optional(),
   comment: z.string().trim().max(2000).optional(),
-});
+}).refine((value) => value.marks !== undefined || value.decision !== undefined || value.comment !== undefined,
+  { message: 'Send marks, a decision or a comment.' });
 const attemptInput = examIdInput.extend({ attemptId: uuid });
 const mutationLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 

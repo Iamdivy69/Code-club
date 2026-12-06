@@ -63,7 +63,7 @@ export async function createLocalRuntime(directory: string) {
       if (errors.length) return { status: 6, stdout: '', stderr: '', compileOutput: errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n')).join('\n'), time: null, memory: null };
       script = result.outputText;
     }
-    const compile = 'compile() { "$@" >/tmp/compile-errors 2>&1; result=$?; if [ "$result" -ne 0 ]; then printf "' + compileMarker.replace('\n', '\\n') + '" >&2; cat /tmp/compile-errors >&2; exit 86; fi; cat /tmp/compile-errors >&2; }; ';
+    const compile = 'compile() { "$@" >/tmp/compile-errors 2>&1; result=$?; if [ "$result" -eq 124 ]; then exit 87; fi; if [ "$result" -ne 0 ]; then printf "' + compileMarker.replace('\n', '\\n') + '" >&2; cat /tmp/compile-errors >&2; exit 86; fi; cat /tmp/compile-errors >&2; }; ';
     const commands: Record<PracticeLanguage, string> = {
       javascript: 'cat >/tmp/main.js && timeout 8s node /tmp/main.js',
       typescript: 'cat >/tmp/main.js && timeout 8s node /tmp/main.js',
@@ -74,13 +74,16 @@ export async function createLocalRuntime(directory: string) {
     };
     const container = 'codeclub-fixture-' + randomUUID();
     running.add(container);
-    let result: SpawnSyncReturns<string>;
+    let result: SpawnSyncReturns<string> | undefined;
     try {
       result = docker(['run', '--rm', '-i', '--name', container, ...isolationLimits, '--entrypoint', 'sh',
         language === 'java' ? images.java : images.native, '-c', commands[language]], script);
+      if (!result) throw new AppError(503, 'JUDGE_UNAVAILABLE', 'Local fixture execution did not start.');
       if (result.error || result.signal) {
-        return { status: result.error && 'code' in result.error && result.error.code === 'ETIMEDOUT' ? 5 : 11,
-          stdout: text(result.stdout), stderr: text(result.stderr || result.error?.message || result.signal), compileOutput: '', time: null, memory: null };
+        // A spawn timeout (container start + compile + run overran) or maxBuffer overflow means the
+        // harness failed, not that the submitted program was slow or crashed.
+        throw new AppError(503, 'JUDGE_UNAVAILABLE',
+          'Local fixture execution did not complete: ' + text(result.stderr || result.error?.message || result.signal));
       }
       if (result.status === 125 || result.status === 126 || result.status === 127) {
         throw new AppError(503, 'JUDGE_UNAVAILABLE', 'Local container/toolchain failed: ' + text(result.stderr));
@@ -88,14 +91,14 @@ export async function createLocalRuntime(directory: string) {
       const stderr = text(result.stderr);
       const compilationFailed = result.status === 86 && stderr.startsWith(compileMarker);
       const verdict: Execution = {
-        status: compilationFailed ? 6 : result.status === 124 ? 5 : result.status === 0 ? 3 : 11,
+        status: compilationFailed ? 6 : result.status === 87 || result.status === 124 ? 5 : result.status === 0 ? 3 : 11,
         stdout: text(result.stdout), stderr: compilationFailed ? '' : stderr,
         compileOutput: compilationFailed ? stderr.slice(compileMarker.length) : '', time: null, memory: null,
       };
       return verdict;
     } finally {
-      // A killed Docker client can leave its container alive despite --rm.
-      docker(['rm', '-f', container], undefined, 10_000);
+      // --rm removes the container after a normal run; only clean up after a killed client.
+      if (result?.error || result?.signal) docker(['rm', '-f', container], undefined, 10_000);
       running.delete(container);
     }
   };

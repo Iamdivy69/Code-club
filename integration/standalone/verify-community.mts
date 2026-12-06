@@ -78,9 +78,11 @@ async function reviewRow(name: string) {
   await form.getByLabel('Problem statement', { exact: true }).fill('Count every reading supplied in the input array.');
   await form.getByLabel('Proposed grading cases (JSON)', { exact: true }).fill('[{"input":{"values":[900021]},"expectedOutput":1}]');
   {
-  const submitted = learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url()));
-  await form.getByRole('button', { name: 'Send for review', exact: true }).click();
-  const response = await submitted; assert.equal(response.status(), 201, await response.text());
+  const [response] = await Promise.all([
+    learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url())),
+    form.getByRole('button', { name: 'Send for review', exact: true }).click(),
+  ]);
+  assert.equal(response.status(), 201, await response.text());
   }
   await form.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
   const proposal = await db.practicePublication.findFirstOrThrow({ where: { authorId: people[0]!.id, title }, select: { id: true, payload: true, state: true } });
@@ -100,9 +102,11 @@ async function reviewRow(name: string) {
   await form.getByLabel('Title', { exact: true }).fill(featureTitle);
   await form.getByLabel('Details', { exact: true }).fill('An original feature used for the moderator browser scenario.');
   {
-  const submitted = learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url()));
-  await form.getByRole('button', { name: 'Send for review', exact: true }).click();
-  const response = await submitted; assert.equal(response.status(), 201, await response.text());
+  const [response] = await Promise.all([
+    learner.waitForResponse((response: any) => response.request().method() === 'POST' && /\/api\/practice\/community\/(board|contributions)$/.test(response.url())),
+    form.getByRole('button', { name: 'Send for review', exact: true }).click(),
+  ]);
+  assert.equal(response.status(), 201, await response.text());
   }
   await form.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
   row = await reviewRow(featureTitle);
@@ -120,7 +124,7 @@ async function reviewRow(name: string) {
   await row.getByRole('button', { name: 'Remove reported item', exact: true }).click();
   await row.waitFor({ state: 'detached' });
   const reloadedBoard = learner.waitForResponse((response: any) => response.url().endsWith('/api/practice/community/board') && response.status() === 200);
-  await learner.reload(); await reloadedBoard;
+  await Promise.all([learner.reload(), reloadedBoard]);
   await board.getByText('Loading requests…').waitFor({ state: 'detached' });
   assert.equal(await board.getByText(featureTitle, { exact: true }).count(), 0);
   const target = await db.practicePublication.findFirstOrThrow({ where: { authorId: people[0]!.id, title: featureTitle } });

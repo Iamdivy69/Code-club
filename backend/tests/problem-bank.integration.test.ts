@@ -335,6 +335,18 @@ describe.skipIf(!connection)('Problem Bank with PostgreSQL', () => {
     expect((await detail(student, slug, '?assessmentId=' + test.id)).statusCode).toBe(404);
   }, 30_000);
 
+  it('verifies a reference solution without compiling a placeholder starter', async () => {
+    const item = bundle('reference-only');
+    // The fake judge rejects any source carrying this marker. With a reference solution the
+    // worker must grade the reference, not the intentionally incomplete starter.
+    item.starter.javascript = 'function countVowels(word) { throw new Error("failing starter marker"); }';
+    await publish(platform, item, 'PLATFORM');
+    const row = await db.practiceProblemContract.findFirstOrThrow({ where: { problem: { slug: item.meta.slug } } });
+    expect(row.verification).toMatchObject({ languages: expect.arrayContaining([
+      expect.objectContaining({ language: 'javascript', status: 'passed', method: 'reference' }),
+    ]) });
+  }, 30_000);
+
   it('invalidates verification and re-verifies edited tests with optimistic version checks', async () => {
     const item = bundle('edit'), slug = item.meta.slug;
     await publish(teacher, item, 'UNIVERSITY');

@@ -197,7 +197,7 @@ function Credits() {
     } catch (cause) { setError(errorMessage(cause, 'The redemption could not be updated.')); }
   }
   const data = account.data;
-  if (account.error) return <ErrorState title="Credits could not load" message={account.error} onRetry={account.reload} />;
+  if (account.error && !data) return <ErrorState title="Credits could not load" message={account.error} onRetry={account.reload} />;
   if (!data) return <>
     <div className="learn-dash" aria-hidden="true">
       <div className="learn-card"><Skeleton width={90} height={52} /><Skeleton width="60%" height={12} /><Skeleton width="100%" height={44} /></div>
@@ -208,6 +208,7 @@ function Credits() {
   const referral = data.referral ? location.origin + '/signup?ref=' + encodeURIComponent(data.referral) : null;
   const reasonLabel = (reason: string) => reason.toLowerCase().replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
   return <div className="learn-stack" data-testid="community-credits">
+    {account.error && <p className="error" role="alert">{account.error}</p>}
     <div className="learn-dash">
       <section className="learn-card" aria-labelledby="credits-title">
         <div className="cm-credit-hero">
@@ -317,6 +318,7 @@ function Administration() {
       <label className="check-label"><input type="checkbox" name="published" />Publish</label>
     </ActionForm>
     <OpportunityImport onImported={opportunities.reload} />
+    {opportunities.error && <p className="error" role="alert">{opportunities.error}</p>}
     <section className="feature-card"><h2>Manage opportunities</h2>{opportunities.data?.opportunities.map((item) =>
       <div className="feature-row opportunity-admin-row" key={item.id}>
         <div><strong>{item.title}</strong><p className="muted">{item.clicks} apply clicks
@@ -341,6 +343,7 @@ function Administration() {
         <label>Credits<input type="number" name="cost" min={1} max={1000000} required /></label></div>
     </ActionForm>
     <section className="feature-card"><h2>Pending redemptions</h2>
+      {redemptions.error && <p className="error" role="alert">{redemptions.error}</p>}
       {redemptions.data?.redemptions.map((row) => <div className="feature-row" key={row.id}><div><strong>{row.reward.title}</strong><p>{row.user.name}</p></div>
         <button className="button" onClick={() => void update('/admin/redemptions/' + row.id + '/fulfill', redemptions.reload)}>Mark fulfilled</button></div>)}
     </section>

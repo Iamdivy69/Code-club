@@ -149,24 +149,27 @@ export function DataTable<T>({
                 ))}
               </tr>
             ))
-            : sortedRows.map((row, index) => (
-              <tr key={rowKey(row)} className="cc-table__row" {...rowProps?.(row, index)}>
-                {columns.map((column) => column.key === rowHeader
-                  ? <th
-                    key={column.key}
-                    scope="row"
-                    className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
-                  >
-                    {column.render(row, index)}
-                  </th>
-                  : <td
-                    key={column.key}
-                    className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
-                  >
+            : sortedRows.map((row, index) => {
+              const props = rowProps?.(row, index);
+              return (
+                <tr key={rowKey(row)} {...props} className={cx('cc-table__row', props?.className)}>
+                  {columns.map((column) => column.key === rowHeader
+                    ? <th
+                      key={column.key}
+                      scope="row"
+                      className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
+                    >
+                      {column.render(row, index)}
+                    </th>
+                    : <td
+                      key={column.key}
+                      className={cx(column.align && `cc-table__cell--${column.align}`, column.className)}
+                    >
                     {column.render(row, index)}
                   </td>)}
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
           {!loading && sortedRows.length === 0 && (
             <tr className="cc-table__row cc-table__row--empty">
               <td colSpan={columns.length}>{empty ?? <span className="muted">Nothing to show yet.</span>}</td>

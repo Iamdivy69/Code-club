@@ -146,15 +146,14 @@ export async function syncExamEnrollments(db: Prisma.TransactionClient, userId: 
       university: { isActive: true }, classIds: { hasSome: classIds } },
     select: { id: true, startsAt: true, lateJoinMinutes: true, classIds: true, universityId: true },
   });
-  for (const exam of exams) {
-    if (+now > +exam.startsAt + exam.lateJoinMinutes * minute) continue;
+  const data = exams.flatMap((exam) => {
+    if (+now > +exam.startsAt + exam.lateJoinMinutes * minute) return [];
     const names = memberships.filter(({ class: row }) => exam.classIds.includes(row.id) &&
       row.universityId === exam.universityId).map(({ class: row }) => row.name);
-    if (!names.length) continue;
-    await db.practiceExamCandidate.createMany({
-      data: [{ examId: exam.id, userId, classNames: [...new Set(names)].sort() }], skipDuplicates: true,
-    });
-  }
+    if (!names.length) return [];
+    return [{ examId: exam.id, userId, classNames: [...new Set(names)].sort() }];
+  });
+  if (data.length) await db.practiceExamCandidate.createMany({ data, skipDuplicates: true });
 }
 
 export async function candidateFor(db: Prisma.TransactionClient, examId: string, userId: string, lock = false) {

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { open, readFile, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { parse } from 'dotenv';
 import { createDatabase } from '../backend/src/database.js';
@@ -22,9 +23,17 @@ let backup: { path: string; sha256: string; verification: string } | undefined;
 if (apply) {
   const path = process.argv.find(arg => arg.startsWith('--backup='))?.slice('--backup='.length);
   if (!path) throw new Error('Pass --backup=<pg_dump custom archive> before publication.');
-  const bytes = await readFile(resolve(path));
-  assert.ok(bytes.length > 5 && bytes.subarray(0, 5).toString() === 'PGDMP', 'Backup must be a nonempty pg_dump custom archive.');
-  backup = { path: relative(root, resolve(path)), sha256: createHash('sha256').update(bytes).digest('hex'), verification: 'custom archive header and SHA256; operator must verify target and restore before publication' };
+  const file = resolve(path);
+  const handle = await open(file, 'r');
+  try {
+    const header = Buffer.alloc(5);
+    const { bytesRead } = await handle.read(header, 0, 5, 0);
+    assert.ok(bytesRead === 5 && header.toString() === 'PGDMP', 'Backup must be a nonempty pg_dump custom archive.');
+  } finally { await handle.close(); }
+  // Stream the hash: production-sized dumps must not be loaded into the operator heap.
+  const sha256 = createHash('sha256');
+  for await (const chunk of createReadStream(file)) sha256.update(chunk as Buffer);
+  backup = { path: relative(root, file), sha256: sha256.digest('hex'), verification: 'custom archive header and SHA256; operator must verify target and restore before publication' };
 }
 const db = createDatabase(url.href);
 const reviews = await readManifest(resolve(root, '.local/catalogue/candidate/reviewed.json'));
@@ -38,6 +47,7 @@ try {
   if (!apply) { console.log(JSON.stringify({ mode: 'preview', entries: preview.length, publication: 'read-edit-only', classifications: Object.fromEntries([...new Set(preview.map(row => row.status))].map(status => [status, preview.filter(row => row.status === status).length])) })); }
   else {
     const env = parse(await readFile(resolve(root, '.local/rehearsal/clean.env')));
+    assert.ok(env.PRACTICE_WEB_PORT, 'Set PRACTICE_WEB_PORT in the rehearsal env.');
     const origin = process.env.PRACTICE_ORIGIN ?? 'http://127.0.0.1:' + env.PRACTICE_WEB_PORT;
     const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@practice.test', password: env.PRACTICE_STAFF_PASSWORD }) });
     assert.equal(login.status, 200); const actor = z.object({ user: z.object({ id: z.uuid(), role: z.enum(['ADMIN', 'SUPER_ADMIN']) }) }).parse(await login.json()).user;

@@ -18,6 +18,7 @@ import {
 } from './controls';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
 function classStatus(row: AdminClassSummary) {
   if (row.archivedAt) return { label: 'Archived', tone: 'neutral' as const };
@@ -81,7 +82,7 @@ export function AdminClassesPage({ platform }: { platform: boolean }) {
       header: 'University',
       sortable: true,
       sortValue: (row) => row.university.name,
-      render: (row) => <span className="admin-activity"><strong>{row.university.name}</strong>{row.startDate && <small>Starts {date.format(new Date(row.startDate))}</small>}</span>,
+      render: (row) => <span className="admin-activity"><strong>{row.university.name}</strong>{row.startDate && <small>Starts {dateOnly.format(new Date(row.startDate))}</small>}</span>,
     },
     {
       key: 'teacher',
@@ -144,8 +145,8 @@ export function AdminClassesPage({ platform }: { platform: boolean }) {
     </form>
 
     {creating && <div id="class-create-panel">{(platform
-      ? <PlatformClassForm done={() => { classes.reload(); setCreating(false); }} />
-      : <ClassForm done={() => { classes.reload(); setCreating(false); }} />)}</div>}
+      ? <PlatformClassForm done={() => { classes.reload(); stats.reload(); setCreating(false); }} />
+      : <ClassForm done={() => { classes.reload(); stats.reload(); setCreating(false); }} />)}</div>}
 
     <LoadState error={classes.error} loading={!classes.data} retry={classes.reload} rows={5} />
     {classes.data && (rows.length > 0 ? <DataTable
@@ -282,8 +283,8 @@ export function ClassDetails() {
           {row.primaryTeacher && <div><dt>Teacher email</dt><dd>{row.primaryTeacher.email}</dd></div>}
           <div><dt>Semester</dt><dd>{row.semester || 'Not set'}</dd></div>
           <div><dt>Academic year</dt><dd>{row.academicYear || 'Not set'}</dd></div>
-          <div><dt>Starts</dt><dd>{row.startDate ? date.format(new Date(row.startDate)) : 'Not set'}</dd></div>
-          <div><dt>Ends</dt><dd>{row.endDate ? date.format(new Date(row.endDate)) : 'Not set'}</dd></div>
+          <div><dt>Starts</dt><dd>{row.startDate ? dateOnly.format(new Date(row.startDate)) : 'Not set'}</dd></div>
+          <div><dt>Ends</dt><dd>{row.endDate ? dateOnly.format(new Date(row.endDate)) : 'Not set'}</dd></div>
           <div><dt>Student limit</dt><dd>{row.maxStudents}</dd></div>
         </dl>
       </section>

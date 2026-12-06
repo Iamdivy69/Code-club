@@ -14,8 +14,9 @@ export function percent(value: number, max = 100): number {
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '?';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+  const first = Array.from(words[0]!);
+  if (words.length === 1) return first.slice(0, 2).join('').toUpperCase();
+  return (first[0]! + Array.from(words[words.length - 1]!)[0]!).toUpperCase();
 }
 
 export function domId(value: string): string {

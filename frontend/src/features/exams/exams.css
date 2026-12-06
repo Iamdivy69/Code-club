@@ -511,15 +511,15 @@
 .exam-results-table th,
 .exam-results-table td { padding-inline: 10px; }
 /* Wide results tables keep the candidate and the Review action in view. */
-.exam-results-table th:first-child,
-.exam-results-table td:first-child {
+.exam-results-table thead th:first-child,
+.exam-results-table tbody tr:not(.cc-table__row--empty) > :first-child {
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--surface-card);
 }
-.exam-results-table th:last-child,
-.exam-results-table td:last-child {
+.exam-results-table thead th:last-child,
+.exam-results-table tbody tr:not(.cc-table__row--empty) > :last-child {
   position: sticky;
   right: 0;
   z-index: 1;
@@ -531,7 +531,9 @@
 .exam-results-table thead th:last-child { background: var(--surface-panel-solid); z-index: 2; }
 @media (hover: hover) and (pointer: fine) {
   .exam-results-table tbody tr:hover > :first-child,
-  .exam-results-table tbody tr:hover > :last-child { background: var(--surface-hover); }
+  .exam-results-table tbody tr:hover > :last-child {
+    background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--surface-card);
+  }
 }
 .exam-grade-table input { width: 100%; min-width: 96px; min-height: 38px; padding: 6px 12px; font-size: .84rem; }
 .exam-grade-fields { display: grid; grid-template-columns: minmax(160px, .4fr) minmax(0, 1fr); gap: 12px; }

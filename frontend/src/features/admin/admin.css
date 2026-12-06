@@ -632,11 +632,13 @@
     background: var(--surface-card);
     box-shadow: -10px 0 16px -14px color-mix(in srgb, var(--text-primary) 42%, transparent);
     white-space: nowrap;
+    max-width: min(260px, 52vw);
   }
   .admin-table--wide thead th:last-child { background: var(--surface-panel-solid); z-index: 2; }
+  .admin-table--wide tbody tr[data-selected='true'] > :last-child { background: color-mix(in srgb, var(--accent) 6%, var(--surface-card)); }
 }
 @media (max-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .admin-table--wide tbody tr:hover > :last-child { background: var(--surface-hover); }
+  .admin-table--wide tbody tr:hover > :last-child { background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--surface-card); }
 }
 @media (max-width: 820px) {
   .admin-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }

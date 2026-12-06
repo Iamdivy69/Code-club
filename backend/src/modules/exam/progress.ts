@@ -69,8 +69,10 @@ export async function examAnalytics(db: Prisma.TransactionClient, universityId: 
       COUNT(c.user_id) FILTER (WHERE e.status <> 'DRAFT')::int AS participants,
       COUNT(c.user_id) FILTER (WHERE c.started_at IS NOT NULL)::int AS taken,
       COUNT(DISTINCT e.id) FILTER (WHERE e.status = 'RESULTS_RELEASED')::int AS released,
-      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results AND c.decision = 'PASS')::int AS passed,
-      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results AND c.decision = 'FAIL')::int AS failed
+      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results
+        AND c.submitted_at IS NOT NULL AND c.status <> 'DISQUALIFIED' AND c.decision = 'PASS')::int AS passed,
+      COUNT(c.user_id) FILTER (WHERE e.status = 'RESULTS_RELEASED' AND e.show_results
+        AND c.submitted_at IS NOT NULL AND c.status <> 'DISQUALIFIED' AND c.decision = 'FAIL')::int AS failed
     FROM practice_exams e
     JOIN universities u ON u.id = e.university_id AND u.is_active
     LEFT JOIN practice_exam_candidates c ON c.exam_id = e.id

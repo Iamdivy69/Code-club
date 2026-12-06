@@ -242,13 +242,18 @@ export async function seedLibrary(db: PrismaClient) {
     });
     validateDrivers(spec);
     const cases = testCases(spec);
-    const row = await db.problem.findUnique({ where: { slug: item.slug }, select: { id: true, practiceContract: { select: { functionName: true } }, createdByUserId: true } });
+    const row = await db.problem.findUnique({ where: { slug: item.slug }, select: { id: true, title: true, practiceContract: { select: { functionName: true } }, createdByUserId: true } });
     if (row) {
-      // Extend the original starter fixture when upgrading an existing standalone database.
-      if (item.slug === 'count-above' && !row.createdByUserId && row.practiceContract?.functionName === item.fn) {
-        await db.problem.update({ where: { id: row.id }, data: { starterCode, practiceContract: {
-          update: { nativeSignature: contract.nativeSignature, editorial: item.editorial },
-        } } });
+      // Keep library-owned rows in sync. Teacher/imported rows are never rewritten.
+      if (!row.createdByUserId && row.practiceContract?.functionName === item.fn) {
+        const data: Prisma.ProblemUpdateInput = {};
+        if (row.title !== item.title) data.title = item.title;
+        // Extend the original starter fixture when upgrading an existing standalone database.
+        if (item.slug === 'count-above') {
+          data.starterCode = starterCode;
+          data.practiceContract = { update: { nativeSignature: contract.nativeSignature, editorial: item.editorial } };
+        }
+        if (Object.keys(data).length) await db.problem.update({ where: { id: row.id }, data });
       }
       continue;
     }

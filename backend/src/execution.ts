@@ -15,11 +15,19 @@ export const judgeSettings = {
 };
 
 const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
+function privateHost(hostname: string) {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (privateIpv4.test(host)) return true;
+  // A bare service name (Docker/Kubernetes) has no dot; public DNS names always do.
+  if (!host.includes('.') && !host.includes(':') && host !== 'localhost') return true;
+  // Unique-local (fc00::/7) and link-local (fe80::/10) IPv6 ranges.
+  return /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+}
 export function validJudgeEndpoint(value: string, environment: string, allowPrivateHttp = false) {
   const url = new URL(value);
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
     (environment === 'development' && url.hostname === 'host.docker.internal');
-  const privateNetwork = allowPrivateHttp && privateIpv4.test(url.hostname);
+  const privateNetwork = allowPrivateHttp && privateHost(url.hostname);
   return (local || privateNetwork || url.protocol === 'https:') && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
 }
 

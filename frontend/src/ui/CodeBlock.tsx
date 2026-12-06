@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { cx } from './utils';
 
@@ -23,10 +23,13 @@ async function copyText(text: string): Promise<void> {
   area.style.position = 'fixed';
   area.style.opacity = '0';
   document.body.appendChild(area);
-  area.select();
-  const copied = document.execCommand('copy');
-  document.body.removeChild(area);
-  if (!copied) throw new Error('Copy is unavailable in this browser.');
+  try {
+    area.select();
+    const copied = document.execCommand('copy');
+    if (!copied) throw new Error('Copy is unavailable in this browser.');
+  } finally {
+    document.body.removeChild(area);
+  }
 }
 
 /** Theme-aware code surface with a copy affordance and a keyboard-scrollable pre. */
@@ -40,16 +43,23 @@ export function CodeBlock({
   'data-testid': testId,
 }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const timer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
 
   async function copy() {
     try {
       await copyText(code);
       setCopied(true);
+      setFailed(false);
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+      setFailed(true);
     }
   }
 
@@ -72,7 +82,7 @@ export function CodeBlock({
       <pre className="cc-codeblock__pre" style={{ maxHeight }} tabIndex={0} aria-label={language ? `${language} code` : 'Code'}>
         <code>{code}</code>
       </pre>
-      <span className="sr-only" role="status" aria-live="polite">{copied ? 'Code copied to the clipboard.' : ''}</span>
+      <span className="sr-only" role="status" aria-live="polite">{copied ? 'Code copied to the clipboard.' : failed ? 'Copy failed. Select the code and copy it manually.' : ''}</span>
     </figure>
   );
 }

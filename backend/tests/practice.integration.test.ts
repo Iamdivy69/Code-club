@@ -313,6 +313,18 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       headers: { authorization: 'Bearer ' + student } })).statusCode).toBe(200);
   });
 
+  it('renames library-owned problems on an existing database', async () => {
+    const original = await db.problem.findUniqueOrThrow({ where: { slug: 'longest-level-run' }, select: { title: true } });
+    await db.problem.update({ where: { slug: 'longest-level-run' }, data: { title: 'Longest Level Run' } });
+    try {
+      await seedLibrary(db);
+      expect((await db.problem.findUniqueOrThrow({ where: { slug: 'longest-level-run' }, select: { title: true } })).title)
+        .toBe('Longest Equal Run');
+    } finally {
+      await db.problem.update({ where: { slug: 'longest-level-run' }, data: { title: original.title } });
+    }
+  });
+
   it('preserves the existing demo student password when fixtures are reseeded', async () => {
     const studentHash = await db.user.findUniqueOrThrow({ where: { id: seed.user.id }, select: { passwordHash: true } });
     await seedPractice(db, 'different-fixture-seed-password');

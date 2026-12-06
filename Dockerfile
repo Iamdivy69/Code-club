@@ -12,8 +12,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY shared ./shared
 COPY backend ./backend
-COPY scripts/catalogue-publish.mts ./scripts/
 RUN npm run db:generate && npm run build -w @codeclub/backend
+# Tooling is copied after the build so editing it does not invalidate the compile layer.
+COPY scripts/catalogue-publish.mts ./scripts/
 WORKDIR /app/backend
 USER node
 EXPOSE 5010

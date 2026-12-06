@@ -92,6 +92,11 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       FRONTEND_URL: ${FRONTEND_URL:-}
+    volumes:
+      # The release allowlist is read inside the container. Mount the directory (Docker would
+      # create a directory at a missing single-file mount), so an operator-set
+      # PRACTICE_RELEASED_CATALOGUE_FILE=/run/codeclub/released-catalogue.json resolves.
+      - ./deploy:/run/codeclub:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

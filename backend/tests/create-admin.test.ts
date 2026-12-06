@@ -45,4 +45,14 @@ describe.skipIf(!connection)('create admin', () => {
     await expect(createAdmin(db, { email, name: 'Pilot Admin' })).rejects.toThrow();
     expect(await db.user.count({ where: { email } })).toBe(0);
   });
+
+  it('does not report a non-super-admin account as an existing admin', async () => {
+    const email = 'create-admin-student-' + randomUUID() + '@practice.test';
+    emails.push(email);
+    await db.user.create({ data: { email, name: 'Student Owner', passwordHash: 'not-for-login', role: 'STUDENT', emailVerified: true } });
+    await expect(createAdmin(db, { email, name: 'Pilot Admin', password }))
+      .rejects.toThrow(/non-super-admin/);
+    const row = await db.user.findUniqueOrThrow({ where: { email }, select: { role: true } });
+    expect(row.role).toBe('STUDENT');
+  });
 });

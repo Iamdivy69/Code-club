@@ -147,9 +147,9 @@ function StartInterview({ slug }: { slug: string }) {
           <div className="learn-inline">
             <Button variant="primary" size="lg" disabled={busy || !data?.eligible || !data?.enabled || !problem || Boolean(problem.contestOnly)}
               onClick={() => void start()}>Start 45-minute interview</Button>
-            <Link className="learn-link" to={slugUrl(slug)}>Back to problem</Link>
           </div>
         </>}
+      <div className="learn-inline"><Link className="learn-link" to={slugUrl(slug)}>Back to problem</Link></div>
       {(failure || error || exercise.error) && <p role="alert" className="error">{failure || error || exercise.error}</p>}
     </section>
   </main>;

@@ -68,6 +68,9 @@ export default function Compiler() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
+      // Monaco owns Ctrl/Cmd+Enter inside the editor and is bound through onMount below.
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.defaultPrevented || target?.closest('.monaco-editor')) return;
       event.preventDefault();
       void runRef.current();
     }
@@ -129,7 +132,11 @@ export default function Compiler() {
                     label="Reset program"
                     size="sm"
                     disabled={busy || !choice}
-                    onClick={() => setDrafts((items) => ({ ...items, [language]: templates[language] }))}
+                    onClick={() => {
+                      setDrafts((items) => ({ ...items, [language]: templates[language] }));
+                      setResult(null);
+                      setError('');
+                    }}
                   >
                     <RotateCcw size={16} />
                   </IconButton>
@@ -143,6 +150,10 @@ export default function Compiler() {
                   value={code}
                   theme={editorTheme(theme)}
                   onChange={(value) => setDrafts((items) => ({ ...items, [language]: value ?? '' }))}
+                  onMount={(editor, monaco) => {
+                    // Override Monaco's default insertLineAfter binding instead of racing it from window.
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => void runRef.current());
+                  }}
                   options={{
                     automaticLayout: true,
                     minimap: { enabled: false },

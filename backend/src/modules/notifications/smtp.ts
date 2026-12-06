@@ -6,7 +6,7 @@ const smtpSettings = z.object({
   SMTP_PORT: z.preprocess((value) => value || 587, z.coerce.number().int().min(1).max(65_535)),
   SMTP_USER: z.string().min(1),
   SMTP_PASS: z.string().min(1),
-  EMAIL_FROM: z.string().trim().min(1),
+  EMAIL_FROM: z.email().max(254),
   FRONTEND_URL: z.url(),
 });
 

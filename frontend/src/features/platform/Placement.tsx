@@ -31,8 +31,10 @@ type Cohort = { id: string; name: string; code: string; degree: string; batch: s
 type Assessment = { id: string; title: string; author: boolean; status: string; deadline: string | null; minutes: number; tasks: Task[]; solved: number; total: number };
 type Assignment = { id: string; title: string; cohort: string; dueAt: string; problems: Task[] };
 const moment = (date: string) => new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-const statusTone = (status: string) => status === 'In progress' ? 'accent' as const : status === 'Invited' ? 'info' as const
-  : status === 'Completed' || status === 'Finished' ? 'success' as const : status === 'Expired' ? 'warning' as const : 'neutral' as const;
+const statusTones: Record<string, 'accent' | 'info' | 'success' | 'warning' | 'neutral'> = {
+  'In progress': 'accent', Invited: 'info', Submitted: 'success', Expired: 'warning',
+};
+const statusTone = (status: string) => statusTones[status] ?? 'neutral';
 
 function ProblemPicker({ assignment = false }: { assignment?: boolean }) {
   const catalogue = useResource<{ problems: Task[] }>(base + '/problem-options' + (assignment ? '?purpose=assignment' : ''));
@@ -214,7 +216,7 @@ function College() {
       <div className="place-card__head">
         <div><h2 id="place-cohorts-title"><GraduationCap size={18} aria-hidden="true" /> Your cohorts</h2>
           <p>Classes your placement team manages.</p></div>
-        <Button size="sm" onClick={() => setCreating((value) => !value)}>{creating ? 'Close' : 'New cohort'}</Button>
+        <Button size="sm" onClick={() => { setStatus('active'); setCreating((value) => !value); }}>{creating ? 'Close' : 'New cohort'}</Button>
       </div>
       <nav className="place-segment" aria-label="Cohort status">
         <button type="button" aria-pressed={status === 'active'} onClick={() => { setStatus('active'); setSelection(''); }}>Active</button>
@@ -380,7 +382,7 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
 
       <section className="place-card">
         <div className="place-card__head"><div><h2><ClipboardCheck size={18} aria-hidden="true" /> Assignment completion</h2><p>Track who has finished each set.</p></div></div>
-        <nav className="place-segment" aria-label="Assignment status">
+        <nav className="place-segment print-hide" aria-label="Assignment status">
           <button type="button" aria-pressed={!assignmentHistory} onClick={() => { setAssignmentHistory(false); setAssignmentDetail(''); }}>Active</button>
           <button type="button" aria-pressed={assignmentHistory} onClick={() => { setAssignmentHistory(true); setAssignmentDetail(''); }}>Archived</button>
         </nav>
@@ -395,9 +397,9 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
             </div>
             <div className="place-assignment__bar"><span style={{ width: percent + '%' }} /></div>
             <div className="place-inline">
-              <Button size="sm" aria-expanded={assignmentDetail === item.id} aria-label={'View completion for ' + item.title}
+              <Button size="sm" className="print-hide" aria-expanded={assignmentDetail === item.id} aria-label={'View completion for ' + item.title}
                 onClick={() => setAssignmentDetail((active) => active === item.id ? '' : item.id)}>View completion</Button>
-              {!archived && !item.archived && Date.parse(item.dueAt) > Date.now() && <Button size="sm" variant="ghost" disabled={busy} aria-label={'Send reminder for ' + item.title} onClick={() => {
+              {!archived && !item.archived && Date.parse(item.dueAt) > Date.now() && <Button size="sm" variant="ghost" className="print-hide" disabled={busy} aria-label={'Send reminder for ' + item.title} onClick={() => {
                 if (!window.confirm('Remind students who have yet to finish this assignment?')) return;
                 setReminderStatus('');
                 void mutate(async () => {
@@ -406,7 +408,7 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
                     'Reminder sent to ' + data.remindedCount + (data.remindedCount === 1 ? ' student.' : ' students.'));
                 });
               }}>Send reminder</Button>}
-              {!archived && !item.archived && <Button size="sm" variant="ghost" disabled={busy} aria-label={'Archive ' + item.title} onClick={() => {
+              {!archived && !item.archived && <Button size="sm" variant="ghost" className="print-hide" disabled={busy} aria-label={'Archive ' + item.title} onClick={() => {
                 if (!window.confirm('Archive this assignment and close its scoring window?')) return;
                 setReminderStatus('');
                 void mutate(async () => {
@@ -420,7 +422,7 @@ function CohortDetail({ id, onChange }: { id: string; onChange(): void }) {
           </article>;
         })}
         {reminderStatus && <p role="status" className="place-status">{reminderStatus}</p>}
-        <Button size="sm" variant="ghost" onClick={() => window.print()}>Print cohort report</Button>
+        <Button size="sm" variant="ghost" className="print-hide" onClick={() => window.print()}>Print cohort report</Button>
       </section>
     </div>
 
@@ -496,7 +498,7 @@ function RecruiterSearch() {
         <h2><Mail size={18} aria-hidden="true" /> Contact {candidate}</h2>
         <label className="place-field">Message<textarea name="message" required maxLength={1500} /></label>
       </ActionForm>
-      <ActionForm submit="Invite to skills test" onDone={assessments.reload} action={async (form) => {
+      <ActionForm key={'test:' + candidate} submit="Invite to skills test" onDone={assessments.reload} action={async (form) => {
         const invite = { handle: candidate, title: form.get('title'), minutes: Number(form.get('minutes')), problemSlugs: form.getAll('problem') };
         const details = JSON.stringify(invite);
         if (pendingInvite.current?.details !== details) pendingInvite.current = { details, key: crypto.randomUUID() };

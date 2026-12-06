@@ -39,9 +39,12 @@ export function activeMembership(db: Prisma.TransactionClient, userId: string, n
 export async function editorialAccess(db: Prisma.TransactionClient, userId: string, problemId: string) {
   const actor = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (actor?.role === 'SUPER_ADMIN' || actor?.role === 'ADMIN') return true;
-  if (await activeMembership(db, userId)) return true;
-  if (await db.practiceSubmission.findFirst({ where: { userId, problemId, verdict: 'ACCEPTED', examId: null }, select: { id: true } })) return true;
-  return Boolean(await db.studentProgress.findFirst({ where: { studentId: userId, problemId, status: 'SOLVED' }, select: { problemId: true } }));
+  const [membership, accepted, solved] = await Promise.all([
+    activeMembership(db, userId),
+    db.practiceSubmission.findFirst({ where: { userId, problemId, verdict: 'ACCEPTED', examId: null }, select: { id: true } }),
+    db.studentProgress.findFirst({ where: { studentId: userId, problemId, status: 'SOLVED' }, select: { problemId: true } }),
+  ]);
+  return Boolean(membership || accepted || solved);
 }
 function billingMonth(now: Date) {
   return now.toISOString().slice(0, 7);
@@ -76,14 +79,15 @@ export async function downloadActivityReport(db: PrismaClient, userId: string, e
     if (await activeMembership(tx, userId, now)) return practiceProfileReport(tx, userId);
     const month = billingMonth(now);
     const prior = await tx.practiceProfileDownload.findUnique({ where: { userId } });
+    if (prior?.requestKey === requestKey) {
+      // Idempotent replay is keyed by the request, not by the calendar month.
+      const parsed = reportSnapshot.safeParse(prior.snapshot);
+      if (parsed.success) return parsed.data;
+      const snapshot = await practiceProfileReport(tx, userId);
+      await tx.practiceProfileDownload.update({ where: { userId }, data: { snapshot } });
+      return snapshot;
+    }
     if (prior?.month === month) {
-      if (prior.requestKey === requestKey) {
-        const parsed = reportSnapshot.safeParse(prior.snapshot);
-        if (parsed.success) return parsed.data;
-        const snapshot = await practiceProfileReport(tx, userId);
-        await tx.practiceProfileDownload.update({ where: { userId }, data: { snapshot } });
-        return snapshot;
-      }
       throw new AppError(402, 'ACTIVITY_DOWNLOAD_LIMIT', 'Your free activity report has already been downloaded this month.');
     }
     const snapshot = await practiceProfileReport(tx, userId);

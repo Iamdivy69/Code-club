@@ -461,9 +461,27 @@ static TreeNode *_practice_tree(const long long *values, size_t length) {
 }
 
 static TreeNode *_practice_tree_find(TreeNode *root, int value) {
-  if (!root || root->val == value) return root;
-  TreeNode *left = _practice_tree_find(root->left, value);
-  return left ? left : _practice_tree_find(root->right, value);
+  if (!root) return NULL;
+  size_t capacity = 64, used = 0;
+  TreeNode **pending = malloc(capacity * sizeof(*pending));
+  if (!pending) exit(1);
+  pending[used++] = root;
+  TreeNode *found = NULL;
+  while (used) {
+    TreeNode *node = pending[--used];
+    if (node->val == value) { found = node; break; }
+    if (!node->left && !node->right) continue;
+    if (used + 2 > capacity) {
+      capacity *= 2;
+      TreeNode **larger = realloc(pending, capacity * sizeof(*pending));
+      if (!larger) { free(pending); exit(1); }
+      pending = larger;
+    }
+    if (node->right) pending[used++] = node->right;
+    if (node->left) pending[used++] = node->left;
+  }
+  free(pending);
+  return found;
 }
 
 static void _practice_tree_value(const TreeNode *root) {

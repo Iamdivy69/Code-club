@@ -29,7 +29,7 @@ let total = 0;
 for (const slug of slugs) {
   const languages = readdirSync(join(storage, 'problems', slug, 'starter')).map((file) => languageOf[file.split('.')[0]!]).filter(Boolean) as string[];
   total += languages.length;
-  const have = manifest.entries[slug]?.languages ?? {};
+  const have: Record<string, { accepted: string; wrong: string }> = manifest.entries[slug]?.languages ?? {};
   const open = languages.filter((language) => {
     const files = have[language];
     return !files || !existsSync(join(storage, files.accepted)) || !existsSync(join(storage, files.wrong));
@@ -39,6 +39,10 @@ for (const slug of slugs) {
 
 const batch = Number(argument('--batch', '0'));
 const size = Number(argument('--size', '25'));
+if (!Number.isInteger(batch) || batch < 0 || !Number.isInteger(size) || size <= 0) {
+  console.error('--batch must be a non-negative integer and --size a positive integer.');
+  process.exit(1);
+}
 if (batch > 0) {
   const pending = [...missing.keys()];
   const chosen = pending.slice((batch - 1) * size, batch * size);

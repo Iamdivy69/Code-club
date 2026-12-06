@@ -66,7 +66,7 @@ export const designContract = z.object({
   }
 });
 const inputs = z.record(z.string(), z.json());
-const commands = z.object({ operations: z.array(identifier).min(1).max(1000), arguments: z.array(z.array(z.json()).max(16)) });
+const commands = z.object({ operations: z.array(identifier).min(1).max(1000), arguments: z.array(z.array(z.json()).max(16)).max(1000) });
 const asciiChar = z.string().regex(/^[\u0001-\u007f]$/);
 const validators = {
   int: intValue, uint32: z.number().int().min(0).max(0xffffffff), 'ListNode[]': z.array(nodeInput.ListNode), 'int[]': z.array(intValue), 'int[][]': z.array(z.array(intValue)),
@@ -464,11 +464,13 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
 /** Splits a Java parameter list at top-level commas (commas inside generics stay). */
 function javaParameters(list: string) {
   const parts: string[] = [];
-  let depth = 0, start = 0;
+  let depth = 0, parens = 0, start = 0;
   for (let i = 0; i < list.length; i++) {
     if (list[i] === '<') depth++;
     else if (list[i] === '>') depth--;
-    else if (list[i] === ',' && depth === 0) { parts.push(list.slice(start, i)); start = i + 1; }
+    else if (list[i] === '(') parens++;
+    else if (list[i] === ')') parens--;
+    else if (list[i] === ',' && depth === 0 && parens === 0) { parts.push(list.slice(start, i)); start = i + 1; }
   }
   if (list.trim()) parts.push(list.slice(start));
   return parts.map((part) => part.replace(/@\w+(\([^)]*\))?/g, '').replace(/\bfinal\b/g, '').trim());

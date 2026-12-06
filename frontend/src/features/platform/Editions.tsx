@@ -14,7 +14,8 @@ export default function Editions() {
       <button className="button" onClick={reload}>Refresh progress</button></header>
     <p className="muted">Missions use your existing Practice submissions. Complete each chapter to open the next one.</p>
     {error ? <ErrorState title="Editions are unavailable" message={error} onRetry={reload} />
-      : !data ? <div className="feature-card" role="status" aria-label="Loading Editions">
+      : !data ? <div className="feature-card" role="status">
+        <span className="sr-only">Loading Editions…</span>
         <Skeleton width="42%" height={20} />
         <Skeleton width="68%" height={13} />
         <Skeleton width="100%" height={48} />

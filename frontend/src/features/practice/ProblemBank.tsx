@@ -28,6 +28,7 @@ import { slugUrl, useResource } from '../platform/resource';
 import { SectionHeader } from '../admin/controls';
 import { canOpenProblemBank, readProblemBundle } from './problem-bank-input';
 import '../admin/admin.css';
+import { languageLabel } from './language-labels';
 
 const endpoint = '/practice/problem-bank';
 
@@ -41,8 +42,6 @@ const statusTones: Record<ProblemBankStatus, BadgeTone> = {
   NOT_RUN: 'neutral', PENDING: 'warning', VERIFIED: 'success', UNVERIFIED: 'warning', FAILED: 'danger',
 };
 type Action = 'verify' | 'publish' | 'unpublish';
-
-const languageLabel = (language: string) => language.charAt(0).toUpperCase() + language.slice(1);
 
 function BundleImport({ onImport }: { onImport(): void }) {
   const [problems, setProblems] = useState<unknown[]>([]);

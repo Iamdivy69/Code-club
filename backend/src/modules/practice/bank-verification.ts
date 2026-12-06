@@ -66,12 +66,16 @@ export function bankVerificationWorker(app: FastifyInstance, db: PrismaClient, e
             where, data: { verificationLeaseUntil: new Date(Date.now() + 300_000) },
           });
           if (!renewed.count) return;
-          const program = buildProgram(language, item, test.inputJson, starter, test.expectedOutputJson);
-          const compiled = executionVerdict(await lowPriority(program.source, language, program.stdin));
-          const verdict = compiled === 'ACCEPTED' && solution
-            ? (await evaluate(lowPriority, item, test, solution, language)).verdict : compiled;
+          const method = solution ? 'reference' : 'starter';
+          let verdict: ReturnType<typeof executionVerdict>;
+          if (solution) {
+            verdict = (await evaluate(lowPriority, item, test, solution, language)).verdict;
+          } else {
+            const program = buildProgram(language, item, test.inputJson, starter, test.expectedOutputJson);
+            verdict = executionVerdict(await lowPriority(program.source, language, program.stdin));
+          }
           if (verdict !== 'ACCEPTED') {
-            failure = (compiled !== 'ACCEPTED' ? 'Starter: ' : 'Reference: ') + verdictLabel[verdict];
+            failure = (method === 'starter' ? 'Starter: ' : 'Reference: ') + verdictLabel[verdict];
             break;
           }
         }
@@ -82,9 +86,12 @@ export function bankVerificationWorker(app: FastifyInstance, db: PrismaClient, e
       state = languages.some(({ status }) => status === 'failed') ? 'FAILED'
         : Object.keys(solutions).length ? 'VERIFIED' : 'UNVERIFIED';
     } catch (error) {
-      if (!(error instanceof AppError) || error.statusCode < 500) throw error;
+      // A client AppError is a programming error and should surface. Everything else (a ZodError
+      // from stored starters, a judge/network failure) marks this verification failed instead of
+      // leaving the lease to expire silently.
+      if (error instanceof AppError && error.statusCode < 500) throw error;
       // Capacity pressure should defer a job instead of invalidating an earlier verification.
-      if (error.code === 'JUDGE_BUSY' || error.code === 'JUDGE_UNAVAILABLE') {
+      if (error instanceof AppError && (error.code === 'JUDGE_BUSY' || error.code === 'JUDGE_UNAVAILABLE')) {
         await db.practiceProblemContract.updateMany({ where, data: {
           ...requestVerification(), verificationRequestedAt: new Date(Date.now() + 10_000),
         } });

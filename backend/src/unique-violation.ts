@@ -11,7 +11,13 @@ export function isUniqueViolation(error: unknown, ...columns: string[]): boolean
   const meta = error.meta as { target?: unknown; driverAdapterError?: { cause?: { constraint?: { index?: unknown; fields?: unknown } } } } | undefined;
   const constraint = meta?.driverAdapterError?.cause?.constraint;
   const named = [meta?.target, constraint?.fields].find(Array.isArray) as unknown[] | undefined;
-  if (named) return columns.every((column) => named.includes(column));
+  if (named?.length) return columns.every((column) => named.includes(column));
   const label = [meta?.target, constraint?.index].find((value) => typeof value === 'string') as string | undefined;
-  return label !== undefined && columns.every((column) => label.includes(column));
+  if (label === undefined) return false;
+  const escaped = columns.map((column) => column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const name = escaped.join('_');
+  // A constraint is named <table>_<column>_key (or _idx). Require the full column list, so
+  // `email` does not match `users_email_digest_key`.
+  return label === name || label === name + '_key' || label === name + '_idx'
+    || label.endsWith('_' + name) || label.endsWith('_' + name + '_key') || label.endsWith('_' + name + '_idx');
 }

@@ -89,7 +89,7 @@ export function OfficerVerification() {
     </ActionForm>}
     {pending && account?.institutionalEmail && latest.evidence.length < 10 &&
       <EvidenceForm key={latest.id + ':' + latest.version} application={latest} reload={result.reload} />}
-    {!!account?.history.length && <section className="feature-card">
+    {account && account.history.length > 0 && <section className="feature-card">
       <h2>Application history</h2>
       {account.history.map((application) => <article key={application.id} className="officer-application">
         <ApplicationTitle application={application} /><Evidence application={application} />

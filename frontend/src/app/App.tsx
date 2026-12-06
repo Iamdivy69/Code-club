@@ -14,6 +14,7 @@ import { guardTarget, labelForRole, roleHome } from './nav';
 import { WorkspaceRoutes } from '../features/practice/WorkspaceRoutes';
 import { AccountProfile } from '../features/account/AccountProfile';
 import { VerifyCertificate } from '../features/platform/Certifications';
+import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { Privacy } from '../features/legal/Privacy';
 import { Terms } from '../features/legal/Terms';
 import { useToast } from '../ui/Toast';
@@ -57,6 +58,7 @@ function HomeRedirect() {
 
 function AccountLayout({ children }: { children: ReactNode }) {
   return <div className="login-page">
+    <PublicAnnouncement />
     <header className="login-header"><Brand /><ThemeButton /></header>
     <main className="login-main"><div className="login-card">{children}</div></main>
     <LegalLinks />

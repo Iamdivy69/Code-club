@@ -14,7 +14,11 @@ import { dirname, join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const argument = (name: string, fallback = '') => {
   const index = process.argv.indexOf(name);
-  return index >= 0 && process.argv[index + 1] ? process.argv[index + 1]! : fallback;
+  if (index < 0) return fallback;
+  const value = process.argv[index + 1];
+  // An omitted value must never turn --slugs into "release the whole catalogue".
+  if (!value || value.startsWith('--')) throw new Error(name + ' requires a value.');
+  return value;
 };
 
 type Language = { language: string; status: string };

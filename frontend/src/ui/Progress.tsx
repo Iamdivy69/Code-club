@@ -25,6 +25,7 @@ export function ProgressBar({
   'data-testid': testId,
 }: ProgressBarProps) {
   const pct = percent(value, max);
+  const now = Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
   return (
     <div className={cx('cc-progress', `cc-progress--${tone}`, className)} data-testid={testId}>
       {(showLabel || showValue) && (
@@ -39,7 +40,7 @@ export function ProgressBar({
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={max}
-        aria-valuenow={Math.min(max, Math.max(0, value))}
+        aria-valuenow={now}
         aria-valuetext={`${Math.round(pct)}%`}
       >
         <span className="cc-progress__fill" style={{ width: `${pct}%` }} />
@@ -72,6 +73,7 @@ export function ProgressRing({
   'data-testid': testId,
 }: ProgressRingProps) {
   const pct = percent(value, max);
+  const now = Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - pct / 100);
@@ -82,7 +84,7 @@ export function ProgressRing({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={max}
-      aria-valuenow={Math.min(max, Math.max(0, value))}
+      aria-valuenow={now}
       aria-valuetext={`${Math.round(pct)}%`}
       data-testid={testId}
     >

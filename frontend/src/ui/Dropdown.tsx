@@ -172,7 +172,7 @@ export function DropdownMenu({
       style={style}
       onKeyDown={onMenuKeyDown}
     >
-      {header && <div className="cc-menu__header">{header}</div>}
+      {header && <div className="cc-menu__header" role="presentation">{header}</div>}
       {items.map((item, index) => {
         const itemClass = cx(
           'cc-menu__item',

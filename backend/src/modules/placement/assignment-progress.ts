@@ -43,7 +43,7 @@ export async function assignmentCompletion(db: Prisma.TransactionClient, id: str
       select: { student: { select: { user: { select: { id: true, name: true, email: true } } } } } }),
     db.problem.findMany({ where: { id: { in: assignment.problemIds }, OR: [
       publishedPracticeFor(cohort.universityId),
-      ...(!assignment.archived && !cohort.practiceCohortArchive && assignment.dueAt > new Date()
+      ...(!assignment.archived && !cohort.practiceCohortArchive && assignment.startsAt <= new Date() && assignment.dueAt > new Date()
         ? [{ practiceContract: { publicationScope: 'DRAFT' as const, ...bankInstitution(cohort.universityId) } }] : []),
     ] },
       select: { id: true, title: true, slug: true } }),

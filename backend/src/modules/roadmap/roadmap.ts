@@ -20,7 +20,7 @@ export const chapterFields = { id: true, title: true, order: true } as const;
 export const roadmapProblemFields = { id: true, slug: true, title: true, topic: true, difficulty: true } as const;
 
 export async function updateChapterTotal(tx: Prisma.TransactionClient, id: string) {
-  const totalProblems = await tx.roadmapProblem.count({ where: { chapterId: id } });
+  const totalProblems = await tx.roadmapProblem.count({ where: { chapterId: id, problemId: { not: null } } });
   await tx.roadmapChapter.update({ where: { id }, data: { totalProblems } });
 }
 

@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { readManifest, scanCatalogue } from '../backend/src/modules/practice/catalogue-source.js';
 import { loadCatalogueSolutions, verifyCatalogue } from '../backend/src/modules/practice/catalogue-verification.js';
 import { judge0 } from '../backend/src/modules/practice/judge.js';
@@ -11,6 +11,10 @@ const root = resolve(import.meta.dirname, '..');
 const storage = join(root, '.local/catalogue/candidate');
 const privateIpv4 = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/;
 const usage = 'usage: catalogue-release-batch.mts --judge <url> [--token-env RELEASE_JUDGE0_TOKEN] [--only slug,slug] [--out path]';
+process.on('unhandledRejection', (error) => {
+  console.error((error instanceof Error ? error.message : String(error)) + '\n' + usage);
+  process.exit(3);
+});
 
 function argument(name: string, fallback?: string) {
   const args = process.argv.slice(2);
@@ -31,7 +35,7 @@ function refused(url: URL) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     return 'The judge URL must be an http(s) URL without embedded credentials.';
   }
-  const allowedHosts = (process.env.RELEASE_JUDGE0_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean);
+  const allowedHosts = (process.env.RELEASE_JUDGE0_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
   if (url.hostname === 'ce.judge0.com') return 'ce.judge0.com is a public service and is never allowed.';
   if (url.hostname.includes('rapidapi')) return 'RapidAPI endpoints are a public service and are never allowed.';
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
@@ -156,6 +160,6 @@ const merged = {
 };
 await writeFile(summaryPath, JSON.stringify(merged, null, 2) + '\n');
 console.log(JSON.stringify({ passed: result.passed, checkedPairs, judgeHost: target.host,
-  report: out.replace(root + '/', ''), summary: 'integration/catalogue/release-runtime-summary.json',
+  report: out.replace(root + '/', ''), summary: relative(root, summaryPath),
   mergedEntries: entries.length }, null, 2));
 if (!result.passed) process.exitCode = 2;

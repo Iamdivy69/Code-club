@@ -10,6 +10,7 @@ import { DataTable } from '../../ui/DataTable';
 import type { DataColumn } from '../../ui/DataTable';
 import { Dialog } from '../../ui/Dialog';
 import { PageHeader } from '../../ui/PageHeader';
+import { languageLabel } from '../practice/language-labels';
 import { EmptyState } from '../../ui/States';
 import { SectionHeader } from '../admin/controls';
 import { slugUrl, useResource } from './resource';
@@ -28,7 +29,10 @@ type ImportedProblem = {
 };
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-const languageLabel = (language: string) => language.charAt(0).toUpperCase() + language.slice(1);
+const formatDate = (value: string) => {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? date.format(new Date(parsed)) : '—';
+};
 
 export function TeacherProblems() {
   const { user } = useSession();
@@ -143,7 +147,7 @@ function ProblemImports() {
       align: 'end',
       sortable: true,
       sortValue: (problem) => problem.createdAt,
-      render: (problem) => <span className="admin-number">{date.format(new Date(problem.createdAt))}</span>,
+      render: (problem) => <span className="admin-number">{formatDate(problem.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -200,7 +204,7 @@ function ProblemImports() {
               <Button variant="secondary" icon={<CheckCircle2 size={15} />} disabled={mutating || !source.trim()} onClick={() => void submit(true)}>Check</Button>
               <Button variant={!mutating && source.trim() && !report.some((item) => !item.ok) ? 'primary' : 'secondary'} disabled={mutating || !source.trim() || report.some((item) => !item.ok)} onClick={() => void submit(false)}>Import</Button>
             </div>
-            {pending && <p className="admin-working" role="status"><span className="cc-spinner cc-spin" aria-hidden="true"><FileJson size={15} /></span> Reading bundle…</p>}
+            {pending && <p className="admin-working" role="status"><span className="cc-spinner cc-spin" aria-hidden="true"><FileJson size={15} /></span> Processing…</p>}
             {error && <p className="error" role="alert">{error}</p>}
             {message && <p className="admin-note admin-note--success" role="status">{message}</p>}
           </aside>

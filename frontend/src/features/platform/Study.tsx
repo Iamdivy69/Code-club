@@ -263,7 +263,7 @@ function Playlists() {
     catch (reason) { setFailure(errorMessage(reason, 'Could not remove the playlist.')); }
   }
   function resetForm() {
-    setEdit(null); setName(''); setSlugs([]); setFilter('');
+    setEdit(null); setName(''); setSlugs([]); setFilter(''); setFailure('');
   }
 
   return <div className="learn-dash" data-testid="study-playlists">
@@ -306,7 +306,6 @@ function Playlists() {
           </div>
         </article>)}
       </div>}
-      {failure && <p className="error" role="alert">{failure}</p>}
     </section>
 
     <form className="learn-card pf-form" onSubmit={mutate} aria-labelledby="playlist-form-title">
@@ -537,7 +536,7 @@ export default function Study() {
 export function PublicProfile() {
   const { handle } = useParams();
   const profile = useResource<{ handle: string; bio: string; solved: number; xp: number; proofId: string | null;
-    certificates: CertificateSummary[]; leetcode: LeetCodeStats | null }>('/practice/study/public-profile/' + handle);
+    certificates: CertificateSummary[]; leetcode: LeetCodeStats | null }>('/practice/study/public-profile/' + encodeURIComponent(handle ?? ''));
   return <main className="learn-page public-content" data-testid="public-profile">
     <Link className="learn-link" to="/practice">Practice Problems<ArrowRight size={15} aria-hidden="true" /></Link>
     {profile.error

@@ -68,11 +68,11 @@ export default function AdminRoadmap() {
     setRemoveBusy(true);
     try {
       await change(() => api.delete(base + '/problems/' + removing.id), 'Problem removed from the roadmap.');
+      setRemoving(undefined);
     } catch {
-      // change() already surfaces the failure next to the editor.
+      // change() already surfaces the failure next to the editor; keep the dialog open to retry.
     } finally {
       setRemoveBusy(false);
-      setRemoving(undefined);
     }
   }
 

@@ -71,7 +71,10 @@ function checkerMatches(name: string, test: TestCase, output: string) {
   if (Buffer.byteLength(output) > checkerOutputLimitBytes) return false;
   let actual: unknown;
   try { actual = JSON.parse(output); } catch { return false; }
-  return checker(JSON.parse(test.inputJson), JSON.parse(test.expectedOutputJson), actual);
+  let input: unknown, expected: unknown;
+  try { input = JSON.parse(test.inputJson); expected = JSON.parse(test.expectedOutputJson); }
+  catch { throw new AppError(503, 'SUITE_INVALID', 'This problem has malformed test data.'); }
+  return checker(input as Record<string, unknown>, expected, actual);
 }
 
 export function evaluate(execute: Execute, suite: Suite, test: TestCase, code: string, language: PracticeLanguage, priority?: ExecutionPriority) {
