@@ -37,3 +37,6 @@ integration/**/failure.png
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local-only demo sign-in buttons (development server only; never committed)
+frontend/src/app/demo-accounts.local.json

@@ -18,6 +18,7 @@ import { PublicAnnouncement } from '../features/platform/OperationalSettings';
 import { Privacy } from '../features/legal/Privacy';
 import { Terms } from '../features/legal/Terms';
 import { useToast } from '../ui/Toast';
+import { DemoAccounts } from './demo-accounts';
 
 const AdminConsole = lazy(() => import('../features/admin/AdminConsole'));
 const Solver = lazy(() => import('../features/practice/Solver'));
@@ -77,6 +78,7 @@ function Login({ signup = false }: { signup?: boolean }) {
   const next = explicitNext || roleHome(user?.role);
   const googleNext = explicitNext || '/practice?home=1';
   const [busy, setBusy] = useState(false);
+  const loginFormRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
   const { options: authOptions, error: optionsError, retry: retryOptions } = useAuthOptions();
   const [verificationSent, setVerificationSent] = useState(false);
@@ -111,13 +113,14 @@ function Login({ signup = false }: { signup?: boolean }) {
       <a className="inline-link" href="/practice-reading/">Read public problems</a>
       <GoogleResult />
       {optionsError && <p className="error" role="alert">{optionsError} <button className="button" type="button" onClick={retryOptions}>Retry account options</button></p>}
-      {verificationSent ? <p role="status">Check your inbox for a verification link.</p> : <form className="login-form" onSubmit={onSubmit}>
+      {verificationSent ? <p role="status">Check your inbox for a verification link.</p> : <form ref={loginFormRef} className="login-form" onSubmit={onSubmit}>
         {signup && <label>Name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>}
         <label>Email<input name="email" type="email" required autoComplete="username" placeholder="student@practice.test" /></label>
         <label>Password<input name="password" type="password" required minLength={signup ? 12 : undefined} autoComplete={signup ? "new-password" : "current-password"} /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="button primary" disabled={busy || loading || (signup && authOptions?.signupEnabled !== true)} type="submit">{busy ? (signup ? 'Creating account…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'}<ArrowRight size={16} /></button>
       </form>}
+      {!signup && !verificationSent && <DemoAccounts formRef={loginFormRef} />}
       {authOptions?.googleEnabled && !verificationSent && <a className="button login-option"
         href={api.getUri({ url: '/auth/google/start', params: { next: googleNext, referral: params.get('ref') || undefined } })}>
         Continue with Google
