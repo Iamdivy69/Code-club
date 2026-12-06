@@ -100,3 +100,23 @@ it('uses the same spilled operation sequence in Python', () => {
   expect(source).toContain("__import__('sys').stdin.read()");
   expect(source).toContain('_practice_obj.set(_practice_values[_practice_i][0])');
 });
+
+// The judge compiles TypeScript without @types/node, so a spilled driver must declare its own ambient
+// globals (the reader falls back to process.getBuiltinModule). transpileModule alone does not type-check.
+function typeErrors(source: string) {
+  const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, strict: true, noEmit: true, types: [] };
+  const host = ts.createCompilerHost(options);
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, version) => name === 'main.ts' ? ts.createSourceFile(name, source, version) : read(name, version);
+  return ts.getPreEmitDiagnostics(ts.createProgram(['main.ts'], options, host)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+}
+
+it('type-checks spilled TypeScript function and design drivers without Node type definitions', () => {
+  const fn: Suite = { functionName: 'total', parameterOrder: ['nums'], comparisonMode: 'EXACT' };
+  const spilledFn = buildProgram('typescript', fn, JSON.stringify({ nums: values }), 'function total(nums: number[]): number { return nums.length; }');
+  expect(spilledFn.stdin).not.toBe('');
+  expect(typeErrors(spilledFn.source)).toEqual([]);
+  const spilledDesign = buildProgram('typescript', design, JSON.stringify({ operations, arguments: args }),
+    'class Echo { constructor(private s: string) {} set(s: string) { this.s = s; } get() { return this.s; } }');
+  expect(typeErrors(spilledDesign.source)).toEqual([]);
+});

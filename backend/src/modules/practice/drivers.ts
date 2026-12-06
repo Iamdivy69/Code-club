@@ -394,7 +394,7 @@ function nativeProgram(language: NativeLanguage, code: string, className: string
 // CommonJS drivers have require; ES-module drivers (TypeScript ending in `export {}`) use
 // process.getBuiltinModule (Node 20.16+). The guard uses no eval, so both runtimes work.
 const readDynamicArgs = 'JSON.parse((typeof require === "function" ? require("node:fs") : process.getBuiltinModule("node:fs")).readFileSync(0, "utf8"))';
-const requireAmbient = (language: DynamicLanguage) => language === 'typescript' ? 'declare const require: any;\n' : '';
+const requireAmbient = (language: DynamicLanguage) => language === 'typescript' ? 'declare const require: any;\ndeclare const process: any;\n' : '';
 const readPythonArgs = '__import__(\'sys\').stdin.read()';
 
 const dynamicHelper = (type: NodeType) => ({
