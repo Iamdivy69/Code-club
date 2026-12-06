@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CheckCircle2, ExternalLink, FlaskConical, History, Lightbulb, LockKeyhole, MessageSquareCode,
-  ShieldCheck, TerminalSquare, XCircle,
+  CheckCircle2, ExternalLink, FlaskConical, History, Lightbulb, LockKeyhole, MessageSquareCode, Plus,
+  ShieldCheck, TerminalSquare, X, XCircle,
 } from 'lucide-react';
 import type {
   PracticeCase, PracticeReflectionRating, ProblemDetail, ProblemEvent, RunResult,
@@ -14,10 +13,23 @@ import { EmptyState, ErrorState } from '../../ui/States';
 import { Spinner } from '../../ui/Spinner';
 import { cx } from '../../ui/utils';
 import { practiceLanguageLabels } from './Catalogue';
+import { expectedError, fieldError, formatExampleInput, formatExampleOutput, rawInputError } from './solver-format';
+import type { ParameterField } from './solver-format';
 import { SubmissionReflection } from './SubmissionReflection';
 import { SolverHints } from './SolverHints';
 
 type VerdictTone = 'success' | 'danger' | 'warning' | 'violet' | 'orange' | 'pink';
+
+export const MAX_TEST_CASES = 10;
+
+export type TestCaseDraft = {
+  id: string;
+  kind: 'sample' | 'custom';
+  sampleIndex?: number;
+  fields: ParameterField[];
+  rawInput: string;
+  expected: string;
+};
 
 export function verdictTone(verdict: PracticeVerdict): VerdictTone {
   if (verdict === 'Accepted') return 'success';
@@ -29,7 +41,7 @@ export function verdictTone(verdict: PracticeVerdict): VerdictTone {
 }
 
 export function expectedLabel(test: PracticeCase) {
-  return test.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : test.expected;
+  return test.comparison === 'weighted-indices' ? 'Draw frequencies proportional to the weights' : formatExampleOutput(test.expected);
 }
 
 function isRunnerUnavailable(message: string) {
@@ -81,8 +93,8 @@ export function StatementView({ problem, note, onNoteChange, noteBusy, noteMessa
           <section className="example-block" key={index}>
             <header className="example-block__head"><strong>Example {index + 1}</strong></header>
             <div className="example-block__rows">
-              <div className="example-block__row"><span className="example-block__label">Input</span><pre>{item.input}</pre></div>
-              <div className="example-block__row"><span className="example-block__label">Output</span><pre>{item.output}</pre></div>
+              <div className="example-block__row"><span className="example-block__label">Input</span><pre>{formatExampleInput(item.input)}</pre></div>
+              <div className="example-block__row"><span className="example-block__label">Output</span><pre>{formatExampleOutput(item.output)}</pre></div>
             </div>
             {item.explanation && <p className="example-block__note">{item.explanation}</p>}
           </section>
@@ -91,7 +103,7 @@ export function StatementView({ problem, note, onNoteChange, noteBusy, noteMessa
           <section className="example-block" key={item.index}>
             <header className="example-block__head"><strong>Case {item.index + 1}</strong></header>
             <div className="example-block__rows">
-              <div className="example-block__row"><span className="example-block__label">Input</span><pre>{item.input}</pre></div>
+              <div className="example-block__row"><span className="example-block__label">Input</span><pre>{formatExampleInput(item.input)}</pre></div>
               <div className="example-block__row"><span className="example-block__label">Output</span><pre>{expectedLabel(item)}</pre></div>
             </div>
           </section>
@@ -287,41 +299,116 @@ export function SubmissionsView({ history, loading, error, detail, onOpen, onSav
 /* Testcase console                                                            */
 /* -------------------------------------------------------------------------- */
 export interface TestcaseConsoleProps {
-  problem: ProblemDetail;
-  input: string;
-  expected: string;
+  cases: TestCaseDraft[];
+  activeId: string;
   error: string;
   busy: boolean;
   executionPending: boolean;
   hasCode: boolean;
-  onInput(value: string): void;
-  onExpected(value: string): void;
+  onSelect(id: string): void;
+  onFieldsChange(id: string, fields: ParameterField[]): void;
+  onRawInputChange(id: string, value: string): void;
+  onExpectedChange(id: string, value: string): void;
+  onAddCase(): void;
+  onRemoveCase(id: string): void;
   onRun(): void;
 }
 
-export function TestcaseConsole({ problem, input, expected, error, busy, executionPending, hasCode, onInput, onExpected, onRun }: TestcaseConsoleProps) {
-  const samples = useMemo(() => problem.cases.slice(0, 4), [problem.cases]);
-  const active = useMemo(
-    () => samples.findIndex((item) => item.input === input && item.expected === expected),
-    [samples, input, expected],
-  );
+export function TestcaseConsole({
+  cases, activeId, error, busy, executionPending, hasCode,
+  onSelect, onFieldsChange, onRawInputChange, onExpectedChange, onAddCase, onRemoveCase, onRun,
+}: TestcaseConsoleProps) {
+  const active = cases.find((item) => item.id === activeId) ?? cases[0];
+  const fields = active?.fields ?? [];
+  const errors = fields.map((field) => fieldError(field.value));
+  const expectedFieldError = expectedError(active?.expected ?? '');
+  const rawError = fields.length ? '' : rawInputError(active?.rawInput ?? '');
+  const invalid = fields.length ? errors.some(Boolean) : Boolean(rawError);
+  const customCases = cases.filter((item) => item.kind === 'custom');
+  const runTitle = executionPending ? 'The code runner is unavailable right now.'
+    : !hasCode ? 'Write some code first.'
+      : invalid ? 'Fix the highlighted parameter values first.'
+        : expectedFieldError ? 'Fix the expected output first.' : undefined;
   return (
     <form className="console-body testcase-form" onSubmit={(event) => { event.preventDefault(); onRun(); }}>
-      <div className="testcase-form__samples" role="group" aria-label="Example cases">
+      <div className="testcase-form__samples" role="group" aria-label="Test cases">
         <span>Examples</span>
-        {samples.length ? samples.map((item, index) => (
-          <button
-            type="button"
-            className="sample-chip"
-            key={item.index}
-            aria-pressed={active === index}
-            onClick={() => { onInput(item.input); onExpected(item.expected); }}
-          >
-            Case {index + 1}
-          </button>
-        )) : <span className="muted">No sample cases for this problem.</span>}
+        {cases.map((item) => {
+          if (item.kind === 'sample') {
+            return (
+              <button
+                type="button"
+                className="sample-chip"
+                key={item.id}
+                aria-pressed={active?.id === item.id}
+                onClick={() => onSelect(item.id)}
+              >
+                Case {(item.sampleIndex ?? 0) + 1}
+              </button>
+            );
+          }
+          const number = customCases.findIndex((entry) => entry.id === item.id) + 1;
+          return (
+            <span className="testcase-chip" key={item.id}>
+              <button
+                type="button"
+                className="sample-chip"
+                aria-pressed={active?.id === item.id}
+                onClick={() => onSelect(item.id)}
+              >
+                Custom {number}
+              </button>
+              <button
+                type="button"
+                className="testcase-chip__remove"
+                aria-label={'Remove custom case ' + number}
+                title="Remove custom case"
+                onClick={() => onRemoveCase(item.id)}
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </span>
+          );
+        })}
+        {!cases.length && <span className="muted">No sample cases for this problem.</span>}
+        <button
+          type="button"
+          className="sample-chip testcase-form__add"
+          aria-label="Add custom test case"
+          title={cases.length >= MAX_TEST_CASES ? 'Up to ' + MAX_TEST_CASES + ' test cases.' : 'Copy the current case'}
+          disabled={cases.length >= MAX_TEST_CASES || !active}
+          onClick={onAddCase}
+        >
+          <Plus size={13} aria-hidden="true" />
+        </button>
       </div>
-      <div className="testcase-form__fields">
+      {fields.length ? (
+        <div className="testcase-form__fields" role="group" aria-label="Test case parameters">
+          {fields.map((field, index) => {
+            const id = 'custom-test-' + field.name;
+            const message = errors[index];
+            return (
+              <div className="testcase-form__field" key={field.name}>
+                <label htmlFor={id}><code>{field.name}</code></label>
+                <textarea
+                  id={id}
+                  rows={2}
+                  maxLength={30_000}
+                  spellCheck={false}
+                  disabled={busy}
+                  value={field.value}
+                  aria-invalid={Boolean(message)}
+                  aria-describedby={message ? id + '-error' : undefined}
+                  onChange={(event) => onFieldsChange(active.id, fields.map((entry, position) =>
+                    position === index ? { ...entry, value: event.target.value } : entry))}
+                  placeholder="JSON value"
+                />
+                {message && <p className="testcase-form__error" id={id + '-error'}>{message}</p>}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
         <div className="testcase-form__field">
           <label htmlFor="custom-test-input">Input (JSON object)</label>
           <textarea
@@ -330,24 +417,30 @@ export function TestcaseConsole({ problem, input, expected, error, busy, executi
             maxLength={30_000}
             spellCheck={false}
             disabled={busy}
-            value={input}
-            onChange={(event) => onInput(event.target.value)}
+            value={active?.rawInput ?? ''}
+            aria-invalid={Boolean(rawError)}
+            aria-describedby={rawError ? 'custom-test-input-error' : undefined}
+            onChange={(event) => active && onRawInputChange(active.id, event.target.value)}
             placeholder={'{"values": [1, 2, 3], "threshold": 2}'}
           />
+          {rawError && <p className="testcase-form__error" id="custom-test-input-error">{rawError}</p>}
         </div>
-        <div className="testcase-form__field">
-          <label htmlFor="custom-test-expected">Expected output (JSON)</label>
-          <textarea
-            id="custom-test-expected"
-            rows={3}
-            maxLength={30_000}
-            spellCheck={false}
-            disabled={busy}
-            value={expected}
-            onChange={(event) => onExpected(event.target.value)}
-            placeholder="2"
-          />
-        </div>
+      )}
+      <div className="testcase-form__field testcase-form__field--wide">
+        <label htmlFor="custom-test-expected">Expected output (optional)</label>
+        <textarea
+          id="custom-test-expected"
+          rows={2}
+          maxLength={30_000}
+          spellCheck={false}
+          disabled={busy}
+          value={active?.expected ?? ''}
+          aria-invalid={Boolean(expectedFieldError)}
+          aria-describedby={expectedFieldError ? 'custom-test-expected-error' : undefined}
+          onChange={(event) => active && onExpectedChange(active.id, event.target.value)}
+          placeholder="2"
+        />
+        {expectedFieldError && <p className="testcase-form__error" id="custom-test-expected-error">{expectedFieldError}</p>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="testcase-form__actions">
@@ -355,8 +448,8 @@ export function TestcaseConsole({ problem, input, expected, error, busy, executi
           type="submit"
           size="sm"
           icon={<FlaskConical size={15} />}
-          disabled={busy || executionPending || !hasCode}
-          title={executionPending ? 'The code runner is unavailable right now.' : !hasCode ? 'Write some code first.' : undefined}
+          disabled={busy || executionPending || !hasCode || invalid || Boolean(expectedFieldError)}
+          title={runTitle}
         >
           Run custom test
         </Button>
@@ -485,9 +578,9 @@ export function ResultConsole({ run, runKind = 'run', submission, busy, error, e
                 </summary>
                 <div className="case-item__body">
                   <div className="case-diff">
-                    <div className="case-diff__cell"><span className="case-diff__label">Input</span><pre>{item.input}</pre></div>
+                    <div className="case-diff__cell"><span className="case-diff__label">Input</span><pre>{formatExampleInput(item.input)}</pre></div>
                     <div className="case-diff__cell"><span className="case-diff__label">Expected</span><pre>{expectedLabel(item)}</pre></div>
-                    <div className={cx('case-diff__cell', !item.passed && 'is-output')}><span className="case-diff__label">{item.passed ? 'Output' : 'Your output'}</span><pre>{item.actual || 'No output'}</pre></div>
+                    <div className={cx('case-diff__cell', !item.passed && 'is-output')}><span className="case-diff__label">{item.passed ? 'Output' : 'Your output'}</span><pre>{item.actual ? formatExampleOutput(item.actual) : 'No output'}</pre></div>
                   </div>
                   {item.error && <pre className="case-error">{item.error}</pre>}
                 </div>

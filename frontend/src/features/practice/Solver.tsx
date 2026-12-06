@@ -19,7 +19,9 @@ import { Button } from '../../ui/Button';
 import { IconButton } from '../../ui/IconButton';
 import { Tabs } from '../../ui/Tabs';
 import { EmptyState, ErrorState } from '../../ui/States';
-import { EditorStatus, EditorialView, ResultConsole, StatementView, SubmissionsView, TestcaseConsole } from './solver-views';
+import { EditorStatus, EditorialView, MAX_TEST_CASES, ResultConsole, StatementView, SubmissionsView, TestcaseConsole } from './solver-views';
+import type { TestCaseDraft } from './solver-views';
+import { buildInputObject, fieldsFromInput, inputParameterNames, parseExpectedOutput, rawInputError } from './solver-format';
 import { editorTheme } from './monaco';
 import './practice.css';
 
@@ -96,6 +98,27 @@ function difficultyLabel(difficulty: ProblemDetail['difficulty']) {
   return difficulty.charAt(0) + difficulty.slice(1).toLowerCase();
 }
 
+/** Seed the testcase console from the problem's public cases. */
+function initialTestCases(problem: ProblemDetail): TestCaseDraft[] {
+  const names = inputParameterNames(problem.cases);
+  const samples: TestCaseDraft[] = problem.cases.slice(0, 4).map((item) => ({
+    id: 'sample-' + item.index,
+    kind: 'sample',
+    sampleIndex: item.index,
+    fields: fieldsFromInput(item.input, names),
+    rawInput: '',
+    expected: item.expected,
+  }));
+  if (samples.length) return samples;
+  return [{
+    id: 'draft-0',
+    kind: 'custom',
+    fields: names.map((name) => ({ name, value: '' })),
+    rawInput: '{}',
+    expected: '',
+  }];
+}
+
 function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemEvent }) {
   const { user } = useSession();
   useEffect(() => {
@@ -122,8 +145,9 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const [studyBusy, setStudyBusy] = useState(false);
   const [tab, setTab] = useState<WorkspaceTab>('problem');
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('testcase');
-  const [testInput, setTestInput] = useState(initial.cases[0]?.input ?? '{}');
-  const [testExpected, setTestExpected] = useState(initial.cases[0]?.expected ?? 'null');
+  const [testCases, setTestCases] = useState<TestCaseDraft[]>(() => initialTestCases(initial));
+  const [activeCaseId, setActiveCaseId] = useState(() => initial.cases.length ? 'sample-' + initial.cases[0].index : 'draft-0');
+  const customCaseSeq = useRef(0);
   const [testError, setTestError] = useState('');
   const [run, setRun] = useState<RunResult | null>(null);
   const [runKind, setRunKind] = useState<'run' | 'custom'>('run');
@@ -249,22 +273,68 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
     return 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
   }
 
+  function updateTestCase(id: string, patch: Partial<TestCaseDraft>) {
+    setTestCases((rows) => rows.map((item) => item.id === id ? { ...item, ...patch } : item));
+  }
+
+  function addTestCase() {
+    if (testCases.length >= MAX_TEST_CASES) return;
+    const source = testCases.find((item) => item.id === activeCaseId) ?? testCases[0];
+    if (!source) return;
+    customCaseSeq.current += 1;
+    const next: TestCaseDraft = {
+      id: 'custom-' + customCaseSeq.current,
+      kind: 'custom',
+      fields: source.fields.map((field) => ({ ...field })),
+      rawInput: source.rawInput,
+      expected: source.expected,
+    };
+    setTestCases([...testCases, next]);
+    setActiveCaseId(next.id);
+    setTestError('');
+  }
+
+  function removeTestCase(id: string) {
+    const index = testCases.findIndex((item) => item.id === id);
+    if (index < 0 || testCases[index]?.kind !== 'custom') return;
+    const next = testCases.filter((item) => item.id !== id);
+    setTestCases(next);
+    if (activeCaseId === id) setActiveCaseId((next[Math.max(0, index - 1)] ?? next[0])?.id ?? '');
+    setTestError('');
+  }
+
   async function execute(action: 'run' | 'custom' | 'submit') {
     if (busy || !code.trim() || problem.executionPending) return;
     let testcases: Array<{ input: object; expectedOutput: unknown }> | undefined;
     if (action === 'custom') {
       setTestError('');
-      try {
-        const input: unknown = JSON.parse(testInput);
-        if (!input || typeof input !== 'object' || Array.isArray(input)) {
-          setTestError('Enter a JSON object with the problem’s parameter names.');
-          return;
-        }
-        testcases = [{ input, expectedOutput: JSON.parse(testExpected) }];
-      } catch {
-        setTestError('Enter valid JSON in both fields.');
+      const draft = testCases.find((item) => item.id === activeCaseId) ?? testCases[0];
+      if (!draft) {
+        setTestError('Add a test case first.');
         return;
       }
+      let input: Record<string, unknown>;
+      if (draft.fields.length) {
+        const built = buildInputObject(draft.fields);
+        if (!built.ok) {
+          setTestError('Fix the highlighted parameter values before running.');
+          return;
+        }
+        input = built.value;
+      } else {
+        const message = rawInputError(draft.rawInput);
+        if (message) {
+          setTestError(message);
+          return;
+        }
+        input = JSON.parse(draft.rawInput) as Record<string, unknown>;
+      }
+      const expected = parseExpectedOutput(draft.expected);
+      if (!expected.ok) {
+        setTestError(expected.error);
+        return;
+      }
+      testcases = [{ input, expectedOutput: expected.value }];
     }
     setRun(null);
     setRunKind(action === 'custom' ? 'custom' : 'run');
@@ -469,15 +539,18 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
             label: <><FileText size={14} aria-hidden="true" /> Testcase</>,
             content: (
               <TestcaseConsole
-                problem={problem}
-                input={testInput}
-                expected={testExpected}
+                cases={testCases}
+                activeId={activeCaseId}
                 error={testError}
                 busy={Boolean(busy)}
                 executionPending={Boolean(problem.executionPending)}
                 hasCode={Boolean(code.trim())}
-                onInput={setTestInput}
-                onExpected={setTestExpected}
+                onSelect={setActiveCaseId}
+                onFieldsChange={(id, fields) => updateTestCase(id, { fields })}
+                onRawInputChange={(id, rawInput) => updateTestCase(id, { rawInput })}
+                onExpectedChange={(id, expected) => updateTestCase(id, { expected })}
+                onAddCase={addTestCase}
+                onRemoveCase={removeTestCase}
                 onRun={() => void execute('custom')}
               />
             ),
