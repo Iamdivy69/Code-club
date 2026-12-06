@@ -94,9 +94,6 @@ function useDesktop() {
   return wide;
 }
 
-function difficultyLabel(difficulty: ProblemDetail['difficulty']) {
-  return difficulty.charAt(0) + difficulty.slice(1).toLowerCase();
-}
 
 /** Seed the testcase console from the problem's public cases. */
 function initialTestCases(problem: ProblemDetail): TestCaseDraft[] {
@@ -583,10 +580,6 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
       <header className="solver-workspace__header">
         <div className="solver-workspace__lead">
           <Link className="back-link" to={backTo} aria-label={backLabel}><ArrowLeft size={17} aria-hidden="true" /><span>{backLabel}</span></Link>
-          <div className="solver-workspace__title">
-            <strong>{problem.title}</strong>
-            <span>{problem.topic} · {difficultyLabel(problem.difficulty)}{problem.status === 'SOLVED' ? ' · Solved' : ''}</span>
-          </div>
         </div>
         <div className="solver-workspace__actions">
           <EditorStatus busy={busy} />

@@ -256,11 +256,11 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
 
 .statement-doc { padding: clamp(16px, 2.8vw, 34px); max-width: 78ch; }
 .statement-doc h1 {
-  margin: 10px 0 12px;
-  font-size: clamp(1.55rem, 2.6vw, 2.15rem);
-  font-weight: 750;
-  letter-spacing: -.03em;
-  line-height: 1.15;
+  margin: 0 0 10px;
+  font-size: clamp(1.2rem, 1.6vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
 }
 .statement-doc h2 {
   margin: 26px 0 10px;
@@ -269,7 +269,8 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
   letter-spacing: .01em;
   color: var(--text-secondary);
 }
-.statement-doc__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.statement-doc__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.statement-doc__offline { margin-left: auto; }
 .statement-doc__lede { color: var(--text-secondary); line-height: 1.7; }
 .statement-doc__lede + .statement-doc__lede { margin-top: 10px; }
 .statement-doc__offline { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--accent-text); font-size: .74rem; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }

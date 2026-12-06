@@ -73,6 +73,7 @@ export interface StatementViewProps {
 export function StatementView({ problem, note, onNoteChange, noteBusy, noteMessage, onSaveNote, showHints, showInterview }: StatementViewProps) {
   return (
     <article className="statement-doc" aria-label="Problem description">
+      <h1>{problem.title}</h1>
       <div className="statement-doc__meta">
         <span className="problems-topic">{problem.topic}</span>
         <DifficultyBadge difficulty={problem.difficulty} />
@@ -84,7 +85,6 @@ export function StatementView({ problem, note, onNoteChange, noteBusy, noteMessa
           </a>
         )}
       </div>
-      <h1>{problem.title}</h1>
       {paragraphs(problem.description).map((line, index) => <p className="statement-doc__lede" key={index}>{line}</p>)}
 
       <h2>Examples</h2>
