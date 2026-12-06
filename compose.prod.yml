@@ -30,13 +30,16 @@ services:
       PRACTICE_TRUST_PROXY_HOPS: '2'
       PRACTICE_RELEASED_CATALOGUE_FILE: /run/codeclub/released-catalogue.json
     volumes:
-      - ./deploy/released-catalogue.json:/run/codeclub/released-catalogue.json:ro
+      # Mount the directory rather than a single file: Docker would otherwise create a directory
+      # at the missing path. The release file is written into deploy/ by the documented process.
+      - ./deploy:/run/codeclub:ro
     logging: *logging
   reminders:
     environment: { DATABASE_URL: *db-url, NODE_ENV: production }
     logging: *logging
   weekly-review:
     environment: { DATABASE_URL: *db-url, NODE_ENV: production }
+    logging: *logging
   web:
     ports: !reset []
     build:

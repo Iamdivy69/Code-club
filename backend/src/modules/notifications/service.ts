@@ -41,7 +41,10 @@ export function notificationInbox(db: PrismaClient) {
       return { count: await db.practiceNotification.count({ where: { userId, readAt: null } }) };
     },
     async read(userId: string, id?: string) {
-      await db.practiceNotification.updateMany({ where: { id, userId, readAt: null }, data: { readAt: new Date() } });
+      // Build the filter explicitly: relying on Prisma to drop `id: undefined` means a caller
+      // that forgets validation silently marks the whole inbox as read.
+      const scope: Prisma.PracticeNotificationWhereInput = id ? { id } : {};
+      await db.practiceNotification.updateMany({ where: { ...scope, userId, readAt: null }, data: { readAt: new Date() } });
       return { ok: true };
     },
   };

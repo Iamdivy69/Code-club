@@ -192,9 +192,14 @@ export function AdminAnalytics() {
     {
       key: 'completion',
       header: 'Completion',
-      render: (chapter) => <span className="admin-mini-progress"><span className="admin-mini-progress__track"><span style={{ width: (chapter.items ? chapter.solved / chapter.items * 100 : 0) + '%' }} /></span><span>{chapter.items ? Math.round(chapter.solved / chapter.items * 100) : 0}%</span></span>,
+      // solved is one row per student per solved problem; items is the chapter's problem count.
+      render: (chapter) => {
+        const possible = chapter.items * (data?.roadmap.students ?? 0);
+        const percent = possible ? Math.min(100, chapter.solved / possible * 100) : 0;
+        return <span className="admin-mini-progress"><span className="admin-mini-progress__track"><span style={{ width: percent + '%' }} /></span><span>{Math.round(percent)}%</span></span>;
+      },
     },
-  ], []);
+  ], [data?.roadmap.students]);
 
   const examColumns = useMemo<DataColumn<PracticeAnalytics['exams']['results'][number]>[]>(() => [
     { key: 'title', header: 'Exam', render: (row) => <span className="admin-chapter-name">{row.title}</span> },

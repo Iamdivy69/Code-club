@@ -32,8 +32,9 @@ export async function recordRoadmapSubmission(tx: Prisma.TransactionClient, subm
   `;
 }
 
-// Call while holding the exclusive roadmap lock. Practice resets retain legacy/roadmap
-// progress, so all persisted judge verdicts contribute, including retained submissions.
+// Call while holding the exclusive roadmap lock. Exam submissions are intentionally excluded so
+// roadmap progress stays separate from exam progress; reset-retained practice submissions still
+// contribute.
 export function backfillRoadmapProgress(tx: Prisma.TransactionClient, itemIds?: string[]) {
   if (itemIds?.length === 0) return Promise.resolve(0);
   return tx.$executeRaw(Prisma.sql`

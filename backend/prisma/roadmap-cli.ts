@@ -14,10 +14,16 @@ try {
     const policy = executionPolicy(releaseFile ? loadReleasedCatalogue(releaseFile) : undefined);
     console.log(await db.$transaction(tx => seedRoadmap(tx, policy), { timeout: 120_000 }));
   } else {
-    const progressUpdated = await db.$transaction(async (tx) => {
-      await lockRoadmap(tx, true);
-      return backfillRoadmapProgress(tx);
-    }, { timeout: 120_000 });
+    // Chunk the history so the exclusive roadmap lock is held for a bounded slice at a time.
+    const items = await db.roadmapProblem.findMany({ select: { id: true }, orderBy: { id: 'asc' } });
+    let progressUpdated = 0;
+    for (let index = 0; index < items.length; index += 250) {
+      const ids = items.slice(index, index + 250).map(({ id }) => id);
+      progressUpdated += await db.$transaction(async (tx) => {
+        await lockRoadmap(tx, true);
+        return backfillRoadmapProgress(tx, ids);
+      }, { timeout: 120_000 });
+    }
     console.log({ progressUpdated });
   }
 } finally {

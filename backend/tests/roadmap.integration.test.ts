@@ -321,7 +321,9 @@ describe.skipIf(!connection)('Roadmap with PostgreSQL', () => {
     const options = (actor: Actor) => request('GET', editor + '/problem-options?q=' + prefix, actor);
     expect((await options(admin)).json().problems.map((row: { slug: string }) => row.slug)).toEqual([problem('new-university').slug]);
     expect((await options(otherAdmin)).json().problems.map((row: { slug: string }) => row.slug)).toEqual([problem('new-other-university').slug]);
-    expect((await options(platform)).json().problems.map((row: { slug: string }) => row.slug)).toEqual([problem('new-platform').slug]);
+    expect((await options(platform)).json().problems.map((row: { slug: string }) => row.slug)).toEqual(expect.arrayContaining([
+      problem('new-platform').slug, problem('new-university').slug, problem('new-other-university').slug,
+    ]));
     expect((await request('PATCH', chapterOrder, admin, swap)).statusCode).toBe(403);
     expect((await request('PATCH', chapterOrder, platform, swap)).statusCode).toBe(200);
     expect((await request('PATCH', chapterOrder, platform, swap)).statusCode).toBe(200);

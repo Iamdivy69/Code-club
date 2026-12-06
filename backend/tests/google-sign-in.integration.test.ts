@@ -124,7 +124,7 @@ describe.skipIf(!connection)('standalone Google sign-in with PostgreSQL', () => 
 
       const changedEmail = await callback(await start({ next: '/practice/../account' }),
         { sub, email: randomUUID() + '@gmail.com' });
-      expect(changedEmail.headers.location).toBe('/practice');
+      expect(changedEmail.headers.location).toBe('/account');
       const refresh = changedEmail.cookies.find((item) => item.name === 'refreshToken')?.value;
       expect(refresh).toBeTruthy();
       const session = await app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { refreshToken: refresh! } });

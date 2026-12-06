@@ -14,8 +14,8 @@ const configSchema = z.object({
   ...judgeSettings,
   ...billingSettings,
   PRACTICE_PROFILE_SIGN_SECRET: z.preprocess((value) => value || undefined, z.string().min(32).optional()),
-}).superRefine(({ JUDGE0_API_URL }, ctx) => {
-  if (JUDGE0_API_URL && !validJudgeEndpoint(JUDGE0_API_URL, env.NODE_ENV)) {
+}).superRefine(({ JUDGE0_API_URL, JUDGE0_ALLOW_PRIVATE_HTTP }, ctx) => {
+  if (JUDGE0_API_URL && !validJudgeEndpoint(JUDGE0_API_URL, env.NODE_ENV, JUDGE0_ALLOW_PRIVATE_HTTP === 'true')) {
     ctx.addIssue({ code: 'custom', path: ['JUDGE0_API_URL'], message: 'Use HTTPS or a local HTTP Judge0 endpoint.' });
   }
 });

@@ -128,7 +128,7 @@ function ExamActions({ data, base, refresh }: { data: ExamDashboard; base: strin
           <Button variant="primary" disabled={pending} onClick={() => void act('schedule', {}, 'Exam scheduled.')}>Schedule exam</Button>
         </>}
         {data.exam.status !== 'DRAFT' && <Link className="cc-btn cc-btn--secondary" to={base + '/results'}>Results</Link>}
-        {live && <Button variant="danger" disabled={pending} onClick={() => confirmation.current?.showModal()}>End exam early</Button>}
+        {live && data.canManage && <Button variant="danger" disabled={pending} onClick={() => confirmation.current?.showModal()}>End exam early</Button>}
       </div>
       {live && <details className="exam-actionbar__extend">
         <summary><Timer size={15} aria-hidden="true" /> Extend time</summary>
@@ -254,7 +254,7 @@ export function StaffExamResults() {
   const { data, error, refresh } = useExamResource<ExamStaffResults>(base + '/results', 5_000);
   const [pending, setPending] = useState(false);
   const [actionError, setError] = useState('');
-  const unreviewed = data?.candidates.filter((row) => !row.reviewed && row.status !== 'NOT_STARTED') ?? [];
+  const unreviewed = data?.candidates.filter((row) => !row.reviewed && (row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED')) ?? [];
   const columns = useMemo<DataColumn<ExamStaffCandidate>[]>(() => data ? [
     { key: 'candidate', header: 'Candidate', render: (row) => <CandidateName row={row} base={base} /> },
     { key: 'class', header: 'Class', render: (row) => <span className="exam-classes">{row.classNames.join(', ') || '—'}</span> },
@@ -310,7 +310,7 @@ export function StaffExamResults() {
       meta={data && <ExamStatus status={data.exam.status} />}
       actions={<>
         <Button variant="secondary" icon={<Download size={16} />} disabled={pending || !data} onClick={() => void run('export')}>Download CSV</Button>
-        {data && ['ENDED', 'RESULTS_RELEASED'].includes(data.exam.status) && <Button variant="primary" disabled={pending || Boolean(data.counts.pendingGrading)} loading={pending} onClick={() => void run('release')}>
+        {data && data.canManage && ['ENDED', 'RESULTS_RELEASED'].includes(data.exam.status) && <Button variant="primary" disabled={pending || Boolean(data.counts.pendingGrading)} loading={pending} onClick={() => void run('release')}>
           {released ? 'Unrelease results' : 'Release results'}
         </Button>}
       </>}
@@ -399,7 +399,7 @@ function GradeForm({ data, target, refresh }: { data: ExamStaffDetail; target: s
             <td>{mark?.verdict ?? <span className="muted">No submission</span>}</td>
             <td>{mark?.hiddenTotal ? `${mark.hiddenPassed ?? 0} / ${mark.hiddenTotal}` : '—'}</td>
             <td className="exam-mono">{markLabel(mark?.suggested ?? 0)}</td>
-            <td><input aria-label={'Final marks for ' + problem.title} type="number" min={0} max={problem.marks} step="0.5"
+            <td><input aria-label={'Final marks for ' + problem.title} type="number" min={0} max={problem.marks} step="0.01"
               value={values[problem.id] ?? ''} placeholder="Suggested" onChange={(event) => setValues((rows) => ({ ...rows, [problem.id]: event.target.value }))} /></td>
           </tr>;
         })}</tbody>
@@ -424,7 +424,7 @@ export function StaffCandidate() {
   const base = staffRoot + '/' + examId;
   const target = candidateUrl(base, candidateId!);
   const [page, setPage] = useState(0);
-  const { data, error, refresh } = useExamResource<ExamStaffDetail>(target + '?offset=' + page * 50);
+  const { data, error, refresh } = useExamResource<ExamStaffDetail>(target + '?offset=' + page * 50, 0, true);
   const [reason, setReason] = useState('');
   const [actionError, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -459,7 +459,7 @@ export function StaffCandidate() {
           </Button>
         </form>
       </section>
-      <GradeForm key={data.candidate.reviewedAt ?? 'unreviewed'} data={data} target={target} refresh={refresh} />
+      <GradeForm key={data.candidate.id} data={data} target={target} refresh={refresh} />
       <section className="exam-panel">
         <div className="exam-panel__head"><div><h2>Submissions</h2><p className="muted">Latest graded submissions, with hidden test counts.</p></div>
           <Badge tone="neutral">{data.submissions.length} shown</Badge></div>
@@ -468,7 +468,9 @@ export function StaffCandidate() {
           <summary>
             <span className="exam-submission__title"><ChevronRight className="exam-submission__chevron" size={14} aria-hidden="true" />
               <span><strong>{data.problems.find((row) => row.id === submission.problemId)?.title}</strong>
-                <small>{submission.language} · hidden tests {submission.hiddenPassed} / {submission.hiddenTotal}</small></span></span>
+                <small>{submission.language} · {submission.hiddenTotal === null
+                  ? 'hidden tests not recorded'
+                  : `hidden tests ${submission.hiddenPassed ?? 0} / ${submission.hiddenTotal}`}</small></span></span>
             <span className="exam-submission__side"><Badge tone={/^accepted$/i.test(submission.verdict) ? 'success' : 'neutral'}>{submission.verdict}</Badge>
               <time>{dateLabel(submission.createdAt)}</time></span>
           </summary>

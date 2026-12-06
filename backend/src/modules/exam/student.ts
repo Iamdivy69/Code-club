@@ -120,7 +120,7 @@ export const examStudentRoutes: FastifyPluginAsync<PracticeOptions & { wake: () 
       examLanguage(policy, exam, item, source.language);
       return item;
     }, examTransaction);
-    return runSamples(execute, problem.contract, source);
+    return runSamples(execute, problem.contract, source, 'exam');
   });
 
   app.post('/:examId/problems/:problemId/submit', submitLimit, async (request, reply) => {

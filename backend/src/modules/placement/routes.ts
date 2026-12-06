@@ -209,7 +209,8 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
     return changeCohort(id, cohortId, async (tx, cohort) => {
       const result = await addRosterRows(tx, cohort, id, set.map((email, index) => ({ row: index + 1, email })));
       if (result.summary.capacity) throw new AppError(409, 'COHORT_CAPACITY', 'This upload would exceed the cohort capacity.');
-      return { added: result.summary.enrolled, unknown: result.rows.filter(row => !['enrolled', 'already-member'].includes(row.status)).map(row => row.email) };
+      return { added: result.summary.enrolled, unknown: result.rows.filter(row =>
+        !['enrolled', 'already-member', 'invited', 'already-invited'].includes(row.status)).map(row => row.email) };
     });
   });
   app.post('/cohorts/:id/import', { bodyLimit: rosterByteLimit }, async (request) => {
@@ -443,18 +444,19 @@ export const placementRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       select: { id: true, recruiterId: true, candidateId: true, title: true, startedAt: true, finishedAt: true, durationMinutes: true,
         problems: { where: { problem: { practiceContract: bankInstitution(universityId) } }, orderBy: { position: 'asc' }, select: {
           version: true, problem: { select: { ...problemView, practiceContract: { select: { publicationScope: true, contentVersion: true } } } },
-        } }, _count: { select: { solves: true } },
+        } }, solves: { select: { problemId: true } },
       },
     });
     return { tests: rows.map((row) => {
       const deadline = assessmentDeadline(row);
       const author = row.recruiterId === id;
       const status = row.finishedAt ? 'Submitted' : !deadline ? 'Invited' : +deadline <= Date.now() ? 'Expired' : 'In progress';
+      const problemIds = new Set(row.problems.map(({ problem }) => problem.id));
       return { id: row.id, title: row.title, author, status, deadline, minutes: row.durationMinutes,
         tasks: author || row.startedAt ? row.problems.flatMap(({ problem: { practiceContract, ...problem }, version }) =>
           practiceContract?.publicationScope !== 'DRAFT' ||
             (version === practiceContract.contentVersion && (status === 'In progress' || (author && status === 'Invited'))) ? [problem] : []) : [],
-        solved: row._count.solves, total: row.problems.length,
+        solved: row.solves.filter(({ problemId }) => problemIds.has(problemId)).length, total: row.problems.length,
       };
     }) };
   });

@@ -104,7 +104,7 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
             student: { universityId: scope.exam.universityId, user: eligibleStudent } },
           select: { classId: true, studentId: true, class: { select: { name: true } },
             student: { select: { registerNumber: true, user: { select: { name: true } } } } },
-          orderBy: [{ student: { user: { name: 'asc' } } }, { studentId: 'asc' }], take: 500,
+          orderBy: [{ student: { user: { name: 'asc' } } }, { studentId: 'asc' }], take: 501,
         }),
         tx.practiceExamCandidate.findMany({ where: { examId, ...(scope.ownedClassIds && {
           user: { student: { enrollments: { some: { classId: { in: scope.ownedClassIds } } } } } }) }, select: { userId: true } }),
@@ -118,9 +118,9 @@ export const examStaffRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
         item.classNames.push(row.class.name);
         byStudent.set(row.studentId, item);
       }
-      return { students: [...byStudent.values()].map((row) => ({
+      return { students: [...byStudent.values()].slice(0, 500).map((row) => ({
         ...row, classNames: [...new Set(row.classNames)].sort(), enrolled: enrolled.has(row.id),
-      })) };
+      })), capped: rows.length > 500 };
     }, { isolationLevel: 'RepeatableRead' });
   });
 

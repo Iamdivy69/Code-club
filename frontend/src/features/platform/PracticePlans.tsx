@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, FileText, MessagesSquare, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { api } from '../../app/api';
+import { api, errorMessage } from '../../app/api';
 import { useSession } from '../../app/session';
 import type { PracticeMembership, PracticePlanCatalogue, PracticeGrantPlanId } from '../../../../shared/src/types/practice';
 import { Badge } from '../../ui/Badge';
@@ -59,7 +59,7 @@ function MembershipAdmin({ plans }: { plans: Plan[] }) {
       const { data } = await api.post<Account>(billing + '/admin/lookup', { email, before: account.next });
       if (version === lookupVersion.current) setAccount(current => current?.userId === data.userId
         ? { ...data, grants: [...current.grants, ...data.grants.filter(grant => !current.grants.some(old => old.id === grant.id))] } : current);
-    } catch { if (version === lookupVersion.current) setPageError('Could not load older grants. Try again.'); }
+    } catch (reason) { if (version === lookupVersion.current) setPageError(errorMessage(reason, 'Could not load older grants. Try again.')); }
     finally { setLoadingMore(false); }
   }
   return <section className="feature-grid" aria-label="Membership administration">

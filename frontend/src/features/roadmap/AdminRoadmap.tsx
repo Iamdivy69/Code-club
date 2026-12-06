@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Map as MapIcon, Search, Trash2 } from 'lucide-react';
 import type { RoadmapAdminView, RoadmapProblemOption } from '../../../../shared/src/types/practice';
 import { api, errorMessage } from '../../app/api';
@@ -34,7 +34,12 @@ function OrderButtons({ title, previous, next, busy, onMove }: {
 export default function AdminRoadmap() {
   const view = useResource<RoadmapAdminView>(base);
   const [query, setQuery] = useState('');
-  const options = useResource<{ problems: RoadmapProblemOption[] }>(base + '/problem-options?q=' + encodeURIComponent(query));
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const options = useResource<{ problems: RoadmapProblemOption[] }>(base + '/problem-options?q=' + encodeURIComponent(debounced));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [notice, setNotice] = useState('');
@@ -153,7 +158,7 @@ export default function AdminRoadmap() {
             </label>
             {options.error && <p className="error" role="alert">{options.error} <button type="button" className="cc-btn cc-btn--secondary cc-btn--sm" onClick={options.reload}>Retry</button></p>}
             <label>Problem
-              <select name="problem" required key={query} disabled={!options.data?.problems.length} defaultValue="">
+              <select name="problem" required key={debounced} disabled={!options.data?.problems.length} defaultValue="">
                 <option value="">{options.data ? 'Choose a problem' : 'Loading problems…'}</option>
                 {options.data?.problems.map((problem) => <option key={problem.id} value={problem.slug}>{problem.title} ({problem.topic})</option>)}
               </select>

@@ -132,7 +132,7 @@ describe('judge behavior', () => {
     const suite = { functionName: 'countAbove', parameterOrder: ['values', 'threshold'], comparisonMode: 'EXACT' as const };
     const test = { position: 0, hidden: false, inputJson: '{"threshold":4,"values":[5,6]}', expectedOutputJson: '2' };
     const execute = vi.fn().mockResolvedValue({ status: 5, stdout: '2\n', stderr: '', compileOutput: '', time: null, memory: null });
-    expect((await evaluate(execute, suite, test, 'function countAbove(){}')).verdict).toBe('TIME_LIMIT_EXCEEDED');
+    expect((await evaluate(execute, suite, test, 'function countAbove(){}', 'javascript')).verdict).toBe('TIME_LIMIT_EXCEEDED');
     expect(execute.mock.calls[0]?.[0]).toContain('countAbove([5,6], 4)');
   });
 });

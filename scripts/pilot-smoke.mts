@@ -2,6 +2,7 @@
  * Live loopback smoke. Set PILOT_SMOKE_ADMIN_PASSWORD, then run
  * `npx tsx scripts/pilot-smoke.mts` from the repository root.
  */
+import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -10,11 +11,11 @@ import type {
   CompilerResult, NotificationPage, PracticeAccountPage, ProblemDetail, ProblemSummary, RunResult,
 } from '../backend/src/modules/practice/contracts.js';
 
-const api = 'http://127.0.0.1:3010/api';
+const api = (process.env.PILOT_SMOKE_API_URL ?? 'http://127.0.0.1:3010/api').replace(/\/+$/, '');
 const practice = '/practice';
 const adminAccounts = `${practice}/admin/accounts`;
 const slug = `pilot-smoke-${randomUUID()}`;
-const adminEmail = (process.env.PILOT_SMOKE_ADMIN_EMAIL ?? 'admin@local.test').trim().toLowerCase();
+const adminEmail = (process.env.PILOT_SMOKE_ADMIN_EMAIL ?? 'admin@practice.test').trim().toLowerCase();
 const adminPassword = process.env.PILOT_SMOKE_ADMIN_PASSWORD;
 const originals = [
   'clip-tree-leaves', 'count-above', 'drop-matching-links', 'first-decrease', 'first-failing-reading',

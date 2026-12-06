@@ -1,5 +1,6 @@
 import { Prisma, type UserRole } from '@prisma/client';
 import { enabledAccount } from '../../auth/account-state.js';
+import { notExamPinned } from '../exam/pin-window.js';
 import type { ExecutionPolicy } from './execution-policy.js';
 
 export const legacyVisibleProblem = {
@@ -31,6 +32,25 @@ export function publishedPracticeForUser(userId: string): Prisma.ProblemWhereInp
   return { OR: [publishedPractice, { isPublished: true, practiceContract: {
     ...publicContract, publicationScope: 'UNIVERSITY', bankUniversity: universityMembership(userId),
   } }] };
+}
+
+// Public reading is deliberately stricter than publishedPractice: mapped legacy drafts are not
+// reading material, and exam-pinned problems stay hidden until their results are released.
+export const publicReadingPractice = {
+  isPublished: true,
+  practiceContract: { enabled: true, contestOnly: false, OR: [{ publicationScope: null }, { publicationScope: 'PLATFORM' }] },
+  ...notExamPinned,
+} satisfies Prisma.ProblemWhereInput;
+
+// Historical learner views keep their own unscoped legacy solves while using the current
+// published catalogue for everything else. One definition so analytics, profile report and the
+// study routes cannot drift apart.
+export function learnerPracticeFor(universityId: string | null): Prisma.ProblemWhereInput {
+  return { OR: [{ practiceContract: { publicationScope: null } }, publishedPracticeFor(universityId)] };
+}
+
+export function learnerPracticeForUser(userId: string): Prisma.ProblemWhereInput {
+  return { OR: [{ practiceContract: { publicationScope: null } }, publishedPracticeForUser(userId)] };
 }
 
 export function bankDraftOwner(userId: string): Prisma.ProblemWhereInput {

@@ -68,16 +68,17 @@ export function DropdownMenu({
       if (!triggerEl) return;
       const rect = triggerEl.getBoundingClientRect();
       const estimatedHeight = Math.min(380, 16 + items.length * 48);
+      const menuWidth = menuRef.current?.getBoundingClientRect().width ?? 256;
       const openUp = rect.bottom + estimatedHeight + 12 > window.innerHeight && rect.top > estimatedHeight;
       const next: CSSProperties = {
         top: openUp ? undefined : rect.bottom + 6,
         bottom: openUp ? window.innerHeight - rect.top + 6 : undefined,
-        maxHeight: Math.max(180, window.innerHeight - 24),
+        maxHeight: Math.max(120, openUp ? rect.top - 12 : window.innerHeight - rect.bottom - 18),
       };
       if (align === 'end') {
-        next.right = Math.min(Math.max(8, window.innerWidth - rect.right), Math.max(8, window.innerWidth - 256));
+        next.right = Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - menuWidth - 8));
       } else {
-        next.left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - 256));
+        next.left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
       }
       setStyle(next);
     }
@@ -204,6 +205,7 @@ export function DropdownMenu({
                     event.preventDefault();
                     return;
                   }
+                  item.onSelect?.();
                   close(false);
                 }}
                 onMouseEnter={() => setActive(index)}
@@ -224,6 +226,7 @@ export function DropdownMenu({
                     event.preventDefault();
                     return;
                   }
+                  item.onSelect?.();
                   close(false);
                 }}
                 onMouseEnter={() => setActive(index)}

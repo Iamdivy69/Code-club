@@ -19,7 +19,7 @@ const instructions = [
 ].join(' ');
 const cooldownMs = 120_000;
 const failureRetryMs = 10_000;
-const leaseMs = 60_000;
+const leaseMs = 90_000;
 
 const publicAttempts = (userId: string, now: Date) => ({ userId, examId: null, createdAt: { lte: now }, problem: publishedPractice });
 const publicSolves = (userId: string, now: Date) => ({ userId, firstSolvedAt: { not: null, lte: now }, problem: publishedPractice });
@@ -131,9 +131,10 @@ export const coachingRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'>
       throw new AppError(502, 'COACHING_FAILED', 'Could not generate coaching. Try again shortly.');
     }
     const generatedAt = new Date();
-    await db.practiceCoachingInsight.updateMany({
+    const persisted = await db.practiceCoachingInsight.updateMany({
       where: owner, data: { ...release, insights, generatedAt, retryAt: new Date(+generatedAt + cooldownMs) },
     });
+    if (!persisted.count) throw new AppError(409, 'COACHING_RETRY', 'Coaching was refreshed elsewhere. Reload to see it.');
     return status(db, id, true);
   });
 };

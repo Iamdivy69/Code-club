@@ -25,7 +25,7 @@ function publicAccounts(universityId?: string) {
     LEFT JOIN students student ON student.user_id = account.id AND account.email_verified
     LEFT JOIN universities college ON college.id = student.university_id AND college.is_active
     WHERE profile.is_public AND account.is_active AND account.deleted_at IS NULL
-      AND account.approval_status = 'APPROVED'
+      AND account.role = 'STUDENT' AND account.approval_status = 'APPROVED'
       AND NOT EXISTS (SELECT 1 FROM practice_account_restrictions restriction WHERE restriction.user_id = account.id) ${scope}
   `;
 }

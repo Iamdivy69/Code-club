@@ -7,7 +7,7 @@ import { AppError } from '../../errors.js';
 import type { OfficerEvidence, OfficerEvidenceInput } from '../practice/contracts.js';
 import { studentAccess } from './cohort-roster.js';
 import { notify } from '../notifications/service.js';
-import { institutionDomain, lockInstitutionDomain, recognizedInstitution, standaloneLearner } from './institution-identity.js';
+import { institutionDomain, institutionalEmailMatches, lockInstitutionDomain, recognizedInstitution, standaloneLearner } from './institution-identity.js';
 
 const proofLimit = 10;
 const applicationFields = {
@@ -22,8 +22,7 @@ function requestMissing(): never {
 }
 
 function emailAllowed(email: string, domains: string[]) {
-  const domain = email.split('@').at(-1)?.toLowerCase();
-  return domains.some((entry) => entry.trim().toLowerCase() === domain);
+  return institutionalEmailMatches(email, domains);
 }
 
 async function eligibleApplicant(db: Prisma.TransactionClient, id: string) {
@@ -171,7 +170,8 @@ export function officerApplications(db: PrismaClient) {
           });
         }
         await tx.practiceOfficerApplication.update({
-          where: { id }, data: { status: input.status, reason: input.reason || null, reviewedAt: new Date(), reviewedBy: actor },
+          where: { id }, data: { status: input.status, reason: input.reason || null, reviewedAt: new Date(), reviewedBy: actor,
+            version: { increment: 1 } },
         });
         await recordPracticeAudit(tx, actor, input.status === 'APPROVED' ? 'practice_officer_application_approved' : 'practice_officer_application_rejected',
           { id: row.universityId, type: 'university', label: row.submittedEmail, state: input.status, reason: input.reason });

@@ -55,10 +55,10 @@ function ProblemImports() {
   async function loadFile(file: File) {
     setPending(true);
     setFileName(file.name);
-    updateSource('');
     try {
-      if (file.size > maxBytes) { setError('Choose a JSON file under 2 MB.'); setFileName(''); }
-      else updateSource(await file.text());
+      if (file.size > maxBytes) { setFileName(''); setError('Choose a JSON file under 2 MB.'); return; }
+      // Read and validate the file before replacing the editor's current source.
+      updateSource(await file.text());
     } catch { setError('Could not read that file.'); setFileName(''); }
     finally { setPending(false); }
   }

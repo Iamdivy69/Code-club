@@ -29,7 +29,7 @@ describe('execution policy', () => {
     expect(policy.pending(imported)).toBe(false);
     expect(policy.languages(imported)).toEqual(['python', 'java']);
     expect(() => policy.require(imported, 'python')).not.toThrow();
-    expect(() => policy.require(imported, 'cpp')).toThrow(expect.objectContaining({ code: 'CATALOGUE_EXECUTION_PENDING' }));
+    expect(() => policy.require(imported, 'cpp')).toThrow(expect.objectContaining({ code: 'LANGUAGE_UNAVAILABLE', statusCode: 400 }));
   });
 
   it('blocks a slug whose content changed after verification', () => {

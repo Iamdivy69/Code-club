@@ -96,7 +96,9 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   const mailEnabled = config.PRACTICE_ACCOUNT_EMAIL_ENABLED === 'true';
   if (mailEnabled && (config.EMAIL_ENABLED ?? process.env.EMAIL_ENABLED) !== 'true' && !overrideMail) throw new Error('Enable SMTP email for standalone account links.');
   const mail = overrideMail ?? (mailEnabled ? smtpDelivery(process.env, config.NODE_ENV === 'production') : undefined);
-  const allowSignup = config.NODE_ENV !== 'production' || config.PRACTICE_PUBLIC_SIGNUP_ENABLED === 'true';
+  // An explicit flag always wins; only an absent flag falls back to "open outside production".
+  const allowSignup = config.PRACTICE_PUBLIC_SIGNUP_ENABLED === 'true'
+    || (config.NODE_ENV !== 'production' && config.PRACTICE_PUBLIC_SIGNUP_ENABLED === undefined);
   const signupEnabled = allowSignup && (config.NODE_ENV !== 'production' || Boolean(mail));
   const google = overrideGoogle ?? googleProvider(config);
   const auth = makeSessions(db, config, Boolean(mail));
@@ -129,10 +131,10 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
   app.register(cookie);
   app.register(helmet);
   const limiterRedis = config.REDIS_URL
-    ? new Redis(config.REDIS_URL, { connectTimeout: 2_000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
+    ? new Redis(config.REDIS_URL, { connectTimeout: 2_000, commandTimeout: 2_000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
     : undefined;
   if (limiterRedis) {
-    limiterRedis.on('error', () => undefined);
+    limiterRedis.on('error', (error) => { app.log.warn({ err: error }, 'Rate-limit Redis error'); });
     app.addHook('onClose', async () => { limiterRedis.disconnect(); });
   }
   app.register(rateLimit, {
@@ -143,6 +145,8 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     nameSpace: 'codeclub:rl:',
     keyGenerator: (request) => {
       const userId = auth.accessUserId(request);
+      // An invalid or expired token is keyed by address: keying it by its own digest would give every
+      // forged token a fresh bucket and bypass the limiter entirely.
       return userId ? 'user:' + userId : 'ip:' + request.ip;
     },
     // The integration suite issues far more requests per minute than a person can.
@@ -159,8 +163,10 @@ export function createApp(db: PrismaClient, config: Config, overrideExecute?: Ex
     const status = typeof (error as { statusCode?: unknown }).statusCode === 'number'
       ? (error as { statusCode: number }).statusCode : 500;
     if (status === 429) return reply.code(429).send({ error: 'RATE_LIMITED', message: 'Too many requests. Try again shortly.' });
-    if (status === 400 || status === 413 || status === 415) return reply.code(status).send({ error: 'BAD_REQUEST', message: 'The request could not be read.' });
-    request.log.error({ kind: error instanceof Error ? error.name : 'UnknownError' }, 'Request failed');
+    // Any other 4xx (framework/plugin errors) is a client problem, not a server fault.
+    if (status >= 400 && status < 500) return reply.code(status).send({ error: 'BAD_REQUEST', message: 'The request could not be read.' });
+    // Log the whole error so pino records message, stack and cause for production incidents.
+    request.log.error({ err: error }, 'Request failed');
     return reply.code(500).send({ error: 'INTERNAL_ERROR', message: 'The request failed. Please try again.' });
   });
 

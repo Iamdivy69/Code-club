@@ -15,10 +15,13 @@ const reportFile = new URL('docker-lifecycle.json', directory);
 await writeFile(reportFile, JSON.stringify({ verdict: 'RUNNING', startedAt, candidate: version }) + '\n');
 const original = parse(await readFile(new URL('.env', root)));
 const candidate = parse(await readFile(new URL('.local/rehearsal/clean.env', root)));
-const old = createDatabase('postgresql://practice:local_practice@127.0.0.1:15432/practice?schema=public');
-const restored = createDatabase('postgresql://practice:local_practice@127.0.0.1:35432/practice_upgrade?schema=public');
-const fresh = createDatabase('postgresql://practice:local_practice@127.0.0.1:35433/practice?schema=public');
-const released = createDatabase('postgresql://practice:local_practice@127.0.0.1:35432/practice?schema=public');
+const dbPassword = encodeURIComponent(process.env.LIFECYCLE_DB_PASSWORD ?? 'local_practice');
+const databaseUrl = (port: number, name = 'practice') => `postgresql://practice:${dbPassword}@127.0.0.1:${port}/${name}?schema=public`;
+const origin = (port: number) => process.env.LIFECYCLE_ORIGIN_BASE ? process.env.LIFECYCLE_ORIGIN_BASE + ':' + port : 'http://127.0.0.1:' + port;
+const old = createDatabase(databaseUrl(15432));
+const restored = createDatabase(databaseUrl(35432, 'practice_upgrade'));
+const fresh = createDatabase(databaseUrl(35433));
+const released = createDatabase(databaseUrl(35432));
 async function snapshot(db: ReturnType<typeof createDatabase>) {
   return { problems: await db.problem.count(), users: await db.user.count(), submissions: await db.practiceSubmission.count(), progress: await db.practiceProgress.count(), certificates: await db.practiceCertificate.count() };
 }
@@ -35,22 +38,22 @@ try {
   const originalEnvMatches = await bcrypt.compare(original.PRACTICE_SEED_PASSWORD ?? '', beforeUser.passwordHash);
   // Verify auth only on the disposable restored copy when its historical password is unavailable.
   if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: await bcrypt.hash(candidate.PRACTICE_SEED_PASSWORD!, 12) } });
-  try { await login('http://127.0.0.1:35011', 'student@practice.test', originalEnvMatches ? original.PRACTICE_SEED_PASSWORD! : candidate.PRACTICE_SEED_PASSWORD!); }
+  try { await login(origin(35011), 'student@practice.test', originalEnvMatches ? original.PRACTICE_SEED_PASSWORD! : candidate.PRACTICE_SEED_PASSWORD!); }
   finally { if (!originalEnvMatches) await restored.user.update({ where: { id: beforeUser.id }, data: { passwordHash: beforeUser.passwordHash } }); }
   const migrations = await restored.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL`;
   assert.equal(Number(migrations[0]!.count), expectedMigrations);
   const freshMigrations = await fresh.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL`;
   assert.equal(Number(freshMigrations[0]!.count), expectedMigrations);
-  await login('http://127.0.0.1:34122', 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
-  assert.equal((await fetch('http://127.0.0.1:34122/api/practice/health')).status, 200);
-  const auth = await login('http://127.0.0.1:34121', 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
+  await login(origin(34122), 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
+  assert.equal((await fetch(origin(34122) + '/api/practice/health')).status, 200);
+  const auth = await login(origin(34121), 'student@practice.test', candidate.PRACTICE_SEED_PASSWORD!);
   const headers = { Authorization: 'Bearer ' + auth.accessToken, 'Content-Type': 'application/json' };
   const importedCount = await released.practiceCatalogueEntry.count();
   assert.equal(await released.problem.count({ where: { AND: [executablePractice, { practiceContract: { catalogue: { isNot: null } } }] } }), 0, 'Imported catalogue must be excluded from public Judge0 grading');
   const program = { problemSlug: 'count-above', language: 'javascript', code: 'function countAbove(values, threshold) { return values.filter(value => value > threshold).length; }' };
-  const run = await fetch('http://127.0.0.1:34121/api/practice/judge/run', { method: 'POST', headers, body: JSON.stringify(program) });
+  const run = await fetch(origin(34121) + '/api/practice/judge/run', { method: 'POST', headers, body: JSON.stringify(program) });
   assert.equal(run.status, 200); const sample = await run.json(); assert.equal(sample.compileFailed, false); assert.ok(sample.results.length > 0 && sample.results.every((r: { passed: boolean }) => r.passed));
-  const submit = await fetch('http://127.0.0.1:34121/api/practice/judge/submit', { method: 'POST', headers, body: JSON.stringify({ ...program, requestKey: randomUUID() }) });
+  const submit = await fetch(origin(34121) + '/api/practice/judge/submit', { method: 'POST', headers, body: JSON.stringify({ ...program, requestKey: randomUUID() }) });
   assert.equal(submit.status, 200); const graded = await submit.json(); assert.equal(graded.submission.verdict, 'Accepted'); assert.equal(graded.solved, true);
   const rows = await released.problem.findMany({ where: executablePractice, orderBy: { slug: 'asc' }, select: { id: true, slug: true, title: true, starterCode: true, description: true, practiceContract: { include: { cases: { orderBy: [{ hidden: 'asc' }, { position: 'asc' }] } } } } });
   const problems = rows.map(({ practiceContract: contract, starterCode, description, ...problem }) => ({ ...problem, contentVersion: contract!.contentVersion, languages: Object.keys(starterCode as object).sort(), gradingDigest: createHash('sha256').update(JSON.stringify({ description, starterCode, functionName: contract!.functionName, parameterOrder: contract!.parameterOrder, nativeSignature: contract!.nativeSignature, designContract: contract!.designContract, comparisonMode: contract!.comparisonMode, cases: contract!.cases.map(({ position, hidden, inputJson, expectedOutputJson }) => ({ position, hidden, inputJson, expectedOutputJson })) })).digest('hex') }));

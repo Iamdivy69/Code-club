@@ -28,6 +28,9 @@ function argument(name: string, fallback?: string) {
 }
 
 function refused(url: URL) {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    return 'The judge URL must be an http(s) URL without embedded credentials.';
+  }
   const allowedHosts = (process.env.RELEASE_JUDGE0_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean);
   if (url.hostname === 'ce.judge0.com') return 'ce.judge0.com is a public service and is never allowed.';
   if (url.hostname.includes('rapidapi')) return 'RapidAPI endpoints are a public service and are never allowed.';
@@ -103,7 +106,9 @@ if (!selected.size) {
   process.exit(3);
 }
 
-const execute = judge0(judgeUrl, process.env[tokenEnv], { schedule: boundedExecutionQueue(undefined, 4), timeoutMs: 60_000 });
+const token = process.env[tokenEnv];
+if (!token) console.warn('Warning: ' + tokenEnv + ' is not set; requests will be sent without X-Auth-Token.');
+const execute = judge0(judgeUrl, token, { schedule: boundedExecutionQueue(undefined, 4), timeoutMs: 60_000 });
 const result = await verifyCatalogue(scan, releaseReview, fixtures.manifest, fixtures.readSolution, execute);
 const checkedPairs = result.reports.reduce((sum, row) => sum + (row.languages ? row.languages.length : 0), 0);
 if (!checkedPairs) {

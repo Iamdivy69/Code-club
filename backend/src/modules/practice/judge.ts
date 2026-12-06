@@ -36,11 +36,13 @@ function unavailable() {
 function decoded(data: z.infer<typeof responseSchema>): Execution {
   const time = data.time == null ? NaN : Number(data.time);
   const text = (value?: string | null) => Buffer.from(value ?? '', 'base64').toString('utf8');
+  const rawMessage = data.message ?? '';
+  const message = text(rawMessage);
   const explicitMemoryLimit = /^(?:memory limit exceeded|out of memory)(?:\b.*)?$/i;
   return {
     status: data.status.id,
     ...(data.exit_signal != null && { exitSignal: data.exit_signal }),
-    ...([data.status.description, data.message].some((value) => value && explicitMemoryLimit.test(value.trim())) && { memoryLimitExceeded: true }),
+    ...([data.status.description, rawMessage, message].some((value) => value && explicitMemoryLimit.test(value.trim())) && { memoryLimitExceeded: true }),
     stdout: text(data.stdout),
     stderr: text(data.stderr),
     compileOutput: text(data.compile_output),
@@ -85,7 +87,10 @@ export function judge0(endpoint?: string, key?: string, options: { schedule?: Sc
         if (response.status === 429) {
           await response.body?.cancel();
           const seconds = Number(response.headers.get('retry-after'));
-          await delay(Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 10) * 1000 : 1000, undefined, { signal });
+          // A zero/negative or tiny Retry-After must not become a tight loop, and jitter keeps
+          // many waiters from retrying in lockstep.
+          const wait = Math.min(Math.max(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000, 500), 10_000);
+          await delay(wait + Math.floor(Math.random() * 250), undefined, { signal });
           continue;
         }
         const data: unknown = await response.json().catch(() => null);

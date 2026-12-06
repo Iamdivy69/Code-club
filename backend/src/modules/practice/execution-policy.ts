@@ -70,8 +70,10 @@ export function executionPolicy(released: ReleasedCatalogue = new Map()) {
     require(catalogue: CatalogueRef, language: string) {
       if (!catalogue) return;
       const item = entry(catalogue);
-      if (!item || !item.languages.has(language)) throw new AppError(409, 'CATALOGUE_EXECUTION_PENDING',
-        'This problem is available for reading and editing. Code execution is not available yet.');
+      if (!item) throw new AppError(409, 'CATALOGUE_EXECUTION_PENDING',
+        'This imported problem is not released for code execution yet.');
+      if (!item.languages.has(language)) throw new AppError(400, 'LANGUAGE_UNAVAILABLE',
+        'This language is not released for this imported problem yet.');
     },
   };
 }

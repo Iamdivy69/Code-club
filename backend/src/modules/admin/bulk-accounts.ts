@@ -128,9 +128,9 @@ async function validate<T extends Row>(db: Prisma.TransactionClient, kind: Kind,
 
 async function prepare(rows: Row[]) {
   const prepared: Prepared[] = [];
-  // Temporary credentials must be replaced at sign-in. Keep bcrypt work bounded.
-  for (let offset = 0; offset < rows.length; offset += 2) {
-    const batch = await Promise.all(rows.slice(offset, offset + 2).map(async (row) => {
+  // Temporary credentials must be replaced at sign-in. Keep bcrypt work bounded but parallel.
+  for (let offset = 0; offset < rows.length; offset += 8) {
+    const batch = await Promise.all(rows.slice(offset, offset + 8).map(async (row) => {
       const temporaryPassword = row.data.password ? undefined : randomBytes(24).toString('hex');
       const passwordHash = await bcrypt.hash(temporaryPassword ?? row.data.password, 10);
       return { ...row, passwordHash, temporaryPassword };
@@ -181,6 +181,8 @@ export const adminBulkRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       const first = await validate(db, kind, universityId, batch.rows, batch.invalid);
       const prepared = await prepare(first.valid);
       const result = await db.$transaction(async (tx) => {
+        // Cross-replica guard: the process-local `importing` flag only protects one instance.
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'practice-bulk-import:' + universityId}, 0))`;
         await lockUniversity(tx, universityId);
         if (selectedUniversity(await lockAdminScope(tx, actor), requested) !== universityId) missing('University');
         const { valid, invalid: failed } = await validate(tx, kind, universityId, prepared, first.invalid);

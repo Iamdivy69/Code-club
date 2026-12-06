@@ -54,7 +54,7 @@ export function ExamErrorState({ message, retry }: { message: string; retry?(): 
   return message ? <ErrorState title="This page could not load" message={message} onRetry={retry} /> : null;
 }
 
-export function useExamResource<T>(path: string, interval = 0) {
+export function useExamResource<T>(path: string, interval = 0, keepPrevious = false) {
   const [state, setState] = useState<{ path: string; data?: T; error: string }>({ path, error: '' });
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -66,17 +66,20 @@ export function useExamResource<T>(path: string, interval = 0) {
         const { data } = await api.get<T>(path, { signal: controller.signal });
         if (!controller.signal.aborted) setState({ path, data, error: '' });
       } catch (error) {
-        if (!controller.signal.aborted) setState((previous) => ({
-          path, data: previous.path === path ? previous.data : undefined, error: errorMessage(error, 'Could not load the exam.'),
-        }));
+        if (!controller.signal.aborted) setState((previous) => {
+          const sameResource = previous.path.split('?', 1)[0] === path.split('?', 1)[0];
+          return { path, data: (keepPrevious && sameResource) || previous.path === path ? previous.data : undefined,
+            error: errorMessage(error, 'Could not load the exam.') };
+        });
       } finally {
         if (interval && !controller.signal.aborted) timer = window.setTimeout(() => void read(), interval);
       }
     }
     void read();
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [path, revision, interval]);
-  return { data: state.path === path ? state.data : undefined, error: state.path === path ? state.error : '',
+  }, [path, revision, interval, keepPrevious]);
+  const sameResource = state.path.split('?', 1)[0] === path.split('?', 1)[0];
+  return { data: state.path === path || (keepPrevious && sameResource) ? state.data : undefined, error: state.path === path ? state.error : '',
     refresh: () => setRevision((value) => value + 1) };
 }
 
@@ -88,7 +91,7 @@ export function useServerClock(serverNow?: string) {
     setSync({ server: Date.parse(serverNow), local: performance.now() });
   }, [serverNow]);
   useEffect(() => {
-    const interval = window.setInterval(() => setTick(performance.now()), 250);
+    const interval = window.setInterval(() => setTick(performance.now()), 1000);
     return () => window.clearInterval(interval);
   }, []);
   return sync.server + Math.max(0, tick - sync.local);

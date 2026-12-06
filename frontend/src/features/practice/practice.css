@@ -167,7 +167,7 @@
    Solver workspace
    -------------------------------------------------------------------------- */
 .solver-workspace {
-  height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px));
+  height: calc(100dvh - var(--shell-topbar-h, 56px) - env(safe-area-inset-top, 0px));
   min-height: 520px;
   display: flex;
   flex-direction: column;
@@ -719,7 +719,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
    Compiler
    -------------------------------------------------------------------------- */
 .compiler-workspace {
-  height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px));
+  height: calc(100dvh - var(--shell-topbar-h, 56px) - env(safe-area-inset-top, 0px));
   min-height: 520px;
   display: flex;
   flex-direction: column;
@@ -800,6 +800,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
   .problems-toolbar .cc-btn { min-height: 44px; }
   .stepper button { width: 44px; height: 44px; }
   .editor-settings select { min-height: 44px; }
+  .editor-language { min-height: 44px; }
 }
 @media (max-width: 720px) {
   .problems-page { padding-inline: 14px; }
@@ -817,7 +818,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
   .problems-title__difficulty { display: inline-flex; }
   .problems-title__link { font-size: .85rem; }
   .problems-footer { flex-direction: column; align-items: stretch; }
-  .solver-workspace { height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px)); min-height: 0; }
+  .solver-workspace { height: calc(100dvh - var(--shell-topbar-h, 56px) - env(safe-area-inset-top, 0px)); min-height: 0; }
   .solver-workspace__header { padding-inline: 10px; gap: 8px; }
   .solver-left .cc-tabs__list { padding-inline: 8px; gap: 0; }
   .solver-left .cc-tab { padding-inline: 7px; gap: 4px; font-size: .82rem; }
@@ -832,7 +833,7 @@ body:has(.compiler-workspace) .cc-footer { display: none; }
   .verdict { padding: 14px 14px 14px 16px; }
   .verdict__stamp { display: none; }
   .case-diff { grid-template-columns: 1fr; }
-  .compiler-workspace { height: calc(100dvh - var(--shell-topbar-h) - env(safe-area-inset-top, 0px)); min-height: 0; }
+  .compiler-workspace { height: calc(100dvh - var(--shell-topbar-h, 56px) - env(safe-area-inset-top, 0px)); min-height: 0; }
   .compiler-workspace__header { padding: 10px 12px; }
   .solver-console-pane .cc-tabs__list { gap: 10px; }
 }

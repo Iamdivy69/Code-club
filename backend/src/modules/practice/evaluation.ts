@@ -1,6 +1,7 @@
 import type { PracticeVerdict } from '@prisma/client';
 import { AppError } from '../../errors.js';
 import { judgeMemoryLimitKb, type Execute, type Execution } from './judge.js';
+import type { ExecutionPriority } from './execution-queue.js';
 import { findChecker } from './checkers.js';
 import type { PracticeLanguage } from './contracts.js';
 import { buildProgram, type Suite } from './drivers.js';
@@ -43,8 +44,8 @@ export function executionVerdict(execution: Execution): PracticeVerdict {
   return status === 5 ? 'TIME_LIMIT_EXCEEDED' : 'RUNTIME_ERROR';
 }
 
-export async function evaluateSource(execute: Execute, suite: Suite, test: TestCase, source: string, language: PracticeLanguage, stdin = ''): Promise<CaseEvaluation> {
-  const execution = await execute(source, language, stdin);
+export async function evaluateSource(execute: Execute, suite: Suite, test: TestCase, source: string, language: PracticeLanguage, stdin = '', priority?: ExecutionPriority): Promise<CaseEvaluation> {
+  const execution = await execute(source, language, stdin, priority);
   let verdict = executionVerdict(execution);
   if (verdict === 'ACCEPTED') {
     const sample = weightedPlan(suite.designContract, test.inputJson, test.expectedOutputJson);
@@ -73,9 +74,9 @@ function checkerMatches(name: string, test: TestCase, output: string) {
   return checker(JSON.parse(test.inputJson), JSON.parse(test.expectedOutputJson), actual);
 }
 
-export function evaluate(execute: Execute, suite: Suite, test: TestCase, code: string, language: PracticeLanguage = 'javascript') {
+export function evaluate(execute: Execute, suite: Suite, test: TestCase, code: string, language: PracticeLanguage, priority?: ExecutionPriority) {
   const { source, stdin } = buildProgram(language, suite, test.inputJson, code, test.expectedOutputJson);
-  return evaluateSource(execute, suite, test, source, language, stdin);
+  return evaluateSource(execute, suite, test, source, language, stdin, priority);
 }
 
 export const verdictLabel = {

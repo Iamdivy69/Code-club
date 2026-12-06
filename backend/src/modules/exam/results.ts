@@ -38,6 +38,12 @@ function candidateScope(ownedClassIds: string[] | null) {
   } satisfies Prisma.PracticeExamCandidateWhereInput;
 }
 
+function attemptScope(ownedClassIds: string[] | null) {
+  return ownedClassIds === null ? {} : {
+    candidate: { user: { student: { enrollments: { some: { classId: { in: ownedClassIds } } } } } },
+  } satisfies Prisma.PracticeExamAttemptWhereInput;
+}
+
 async function scoring(db: Prisma.TransactionClient, examId: string) {
   const [best, finalMarks] = await Promise.all([
     bestExamAttempts(db, examId),
@@ -58,16 +64,18 @@ function finalTotal(problems: Array<{ id: string }>, userId: string, suggested: 
 }
 
 export async function dashboard(db: Prisma.TransactionClient, exam: PracticeExam, ownedClassIds: string[] | null,
-  canManage: boolean): Promise<ExamDashboard> {
+  canManage: boolean, scores?: Awaited<ReturnType<typeof scoring>>): Promise<ExamDashboard> {
   const examId = exam.id;
-  const [problems, rows, pendingRows, failedRows] = await Promise.all([
+  const [problems, rows, pendingGrading, failedRows, failedGrading, marks] = await Promise.all([
     problemsFor(db, examId),
     db.practiceExamCandidate.findMany({ where: { examId, ...candidateScope(ownedClassIds) }, select: candidateSelect,
       orderBy: [{ score: 'desc' }, { bestScoreAt: { sort: 'asc', nulls: 'last' } }, { userId: 'asc' }] }),
-    db.practiceExamAttempt.findMany({ where: { examId, completedAt: null, failed: false }, select: { userId: true }, take: 500 }),
-    db.practiceExamAttempt.findMany({ where: { examId, failed: true }, select: { id: true, userId: true, problemId: true }, take: 500 }),
+    db.practiceExamAttempt.count({ where: { examId, completedAt: null, failed: false, ...attemptScope(ownedClassIds) } }),
+    db.practiceExamAttempt.findMany({ where: { examId, failed: true, ...attemptScope(ownedClassIds) },
+      select: { id: true, userId: true, problemId: true }, orderBy: [{ userId: 'asc' }, { id: 'asc' }], take: 500 }),
+    db.practiceExamAttempt.count({ where: { examId, failed: true, ...attemptScope(ownedClassIds) } }),
+    scores ?? scoring(db, examId),
   ]);
-  const allowed = new Set(rows.map(({ userId }) => userId));
   const now = new Date();
   const started = rows.filter((row) => row.startedAt !== null).length;
   const submitted = rows.filter((row) => row.submittedAt !== null).length;
@@ -75,12 +83,12 @@ export async function dashboard(db: Prisma.TransactionClient, exam: PracticeExam
     exam: summary(exam, now), serverNow: now.toISOString(), classIds: exam.classIds, universityId: exam.universityId, canManage, problems,
     counts: {
       enrolled: rows.length, joined: rows.filter((row) => row.joinedAt !== null).length, started, submitted,
-      pendingGrading: pendingRows.filter(({ userId }) => allowed.has(userId)).length,
-      failedGrading: failedRows.filter(({ userId }) => allowed.has(userId)).length,
-      unreviewed: rows.filter((row) => row.reviewedAt === null && (row.startedAt !== null || row.status !== 'NOT_STARTED')).length,
+      pendingGrading, failedGrading,
+      unreviewed: rows.filter((row) => row.reviewedAt === null && (row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED')).length,
     },
-    failedAttempts: failedRows.filter(({ userId }) => allowed.has(userId)),
-    candidates: rows.map((row) => candidateRow(row, exam, row.score.toNumber())),
+    failedAttempts: failedRows,
+    // The live header shows the final total (manual marks over suggested), not the auto score.
+    candidates: rows.map((row) => candidateRow(row, exam, finalTotal(problems, row.userId, marks.suggested, marks.manual))),
   };
 }
 
@@ -94,8 +102,9 @@ function problemResult(problemId: string, best?: Best, finalMarks?: number): Exa
 
 export async function staffResults(db: Prisma.TransactionClient, exam: PracticeExam, ownedClassIds: string[] | null,
   canManage: boolean): Promise<ExamStaffResults> {
-  const live = await dashboard(db, exam, ownedClassIds, canManage);
-  const { best, suggested, manual } = await scoring(db, exam.id);
+  const scores = await scoring(db, exam.id);
+  const live = await dashboard(db, exam, ownedClassIds, canManage, scores);
+  const { best, suggested, manual } = scores;
   const marksByUser = new Map<string, Map<string, Best>>();
   for (const row of best) {
     const item = marksByUser.get(row.userId) ?? new Map();

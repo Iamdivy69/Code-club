@@ -12,6 +12,7 @@ import { evaluate, evaluateSource, publicDiagnostic, type CaseEvaluation, type T
 import { buildProgram } from './drivers.js';
 import { isWeightedTest } from './weighted-sampling.js';
 import type { Execute } from './judge.js';
+import type { ExecutionPriority } from './execution-queue.js';
 import { languageKey, languages, startersSchema } from './languages.js';
 import { requireAssessmentProblem } from '../placement/assessment.js';
 import { requireCompetitionAttempt } from '../competition/access.js';
@@ -92,7 +93,7 @@ export async function practiceProblemDetail(db: Prisma.TransactionClient, userId
 }
 
 export async function runSamples(execute: Execute, contract: Parameters<typeof evaluate>[1] & { cases: TestCase[] },
-  input: Pick<z.infer<typeof runInput>, 'language' | 'code' | 'testcases'>): Promise<RunResult> {
+  input: Pick<z.infer<typeof runInput>, 'language' | 'code' | 'testcases'>, priority?: ExecutionPriority): Promise<RunResult> {
   const cases = input.testcases?.map(({ input: args, expectedOutput }, position) => ({
     position, hidden: false, inputJson: JSON.stringify(args), expectedOutputJson: JSON.stringify(expectedOutput),
   })) ?? contract.cases;
@@ -111,7 +112,7 @@ export async function runSamples(execute: Execute, contract: Parameters<typeof e
   });
   const results: RunResult['results'] = [];
   for (const { test, program } of prepared) {
-    const item = await evaluateSource(execute, contract, test, program.source, input.language, program.stdin);
+    const item = await evaluateSource(execute, contract, test, program.source, input.language, program.stdin, priority);
     if (item.verdict === 'COMPILATION_ERROR') return { results, compileFailed: true, error: publicDiagnostic(item) };
     results.push({
       ...publicCase(test, contract.designContract), actual: (item.publicOutput ?? item.execution.stdout).trim().slice(0, 2000), passed: item.verdict === 'ACCEPTED',

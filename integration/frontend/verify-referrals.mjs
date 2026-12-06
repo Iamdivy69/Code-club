@@ -19,6 +19,8 @@ function authRequest(site, method, path, data, token) {
       ...(token && { Authorization: 'Bearer ' + token }),
     },
     body: JSON.stringify(data),
+    redirect: 'error',
+    signal: AbortSignal.timeout(60_000),
   });
 }
 
@@ -86,8 +88,13 @@ export async function verifyEnabledReferral({ site, page, browser, db, referrerI
   const credits = await db.practiceCredit.findMany({
     where: { eventKey: { in: ['referrer:' + referredId, 'referred:' + referredId] } }, orderBy: { amount: 'asc' },
   });
+  const reward = (policy: string, fallback: number) => {
+    const configured = Number(process.env['REWARD_AMOUNT_' + policy]);
+    return Number.isSafeInteger(configured) && configured > 0 ? configured : fallback;
+  };
   assert.deepEqual(credits.map(({ userId, amount }) => ({ userId, amount })), [
-    { userId: referredId, amount: 20 }, { userId: referrerId, amount: 40 },
+    { userId: referredId, amount: reward('REFERRAL_QUALIFIED_REFERRED', 20) },
+    { userId: referrerId, amount: reward('REFERRAL_QUALIFIED_REFERRER', 40) },
   ]);
 
   const invalidInput = signupFixture(universityId, password, { unexpected: true });

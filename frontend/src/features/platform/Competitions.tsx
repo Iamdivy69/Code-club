@@ -387,7 +387,10 @@ export function CompetitionDetail() {
   const battle = item?.kind === 'BATTLE';
   const managedBattle = item?.battleDurationMinutes !== null && item?.battleDurationMinutes !== undefined;
   const canJoin = item && !item.joined && (managedBattle ? item.status === 'Lobby' && item.host : item.status !== 'Ended');
-  const canPlay = item?.joined && item.status === 'Active' && (!battle || item.myTeam !== null);
+  // The status flips to Ended exactly at endsAt, but a contest allows a short submit grace.
+  const graceOpen = Boolean(item && item.kind === 'CONTEST' && item.endsAt && item.submitGraceSeconds > 0 &&
+    Date.now() <= Date.parse(item.endsAt) + item.submitGraceSeconds * 1000);
+  const canPlay = item?.joined && (item.status === 'Active' || graceOpen) && (!battle || item.myTeam !== null);
   const [alpha, beta] = item?.teams ?? [];
   const result = battle && item?.status === 'Ended' && alpha && beta
     ? alpha.points === beta.points ? 'Tie game' : (alpha.points > beta.points ? alpha.name : beta.name) + ' wins'
@@ -417,7 +420,9 @@ export function CompetitionDetail() {
           <span className="contest-summary__label">{item.kind === 'BATTLE' ? 'Battle' : 'Contest window'}</span>
           {item.startsAt && item.endsAt
             ? <><p className="contest-summary__dates">{dateLabel(item.startsAt)} <span aria-hidden="true">→</span> {dateLabel(item.endsAt)}</p>
-              <p className="muted">{item.kind === 'CONTEST' ? 'Submissions accepted for ' + item.submitGraceSeconds + 's after the end time' : ''}</p></>
+              <p className="muted">{item.kind === 'CONTEST' ? (item.submitGraceSeconds > 0
+                ? 'Submissions accepted for ' + item.submitGraceSeconds + 's after the end time'
+                : 'Submissions close at the end time') : ''}</p></>
             : <p className="contest-summary__dates">{item.battleDurationMinutes} minute match · teams of {item.battleMaxTeamSize}</p>}
         </div>
         {battle && item.status === 'Active' && item.endsAt && <BattleClock endsAt={item.endsAt} onEnd={reload} />}

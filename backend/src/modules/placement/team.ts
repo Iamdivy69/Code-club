@@ -175,8 +175,9 @@ export function placementTeam(db: PrismaClient) {
             break;
           }
         }
+        const targetUser = await tx.user.findUnique({ where: { id: userId }, select: { name: true } });
         await recordPracticeAudit(tx, actor, `practice_placement_team_${action.type}`,
-          { id: universityId, type: 'university', label: userId, state: action.type });
+          { id: universityId, type: 'university', label: targetUser?.name ?? userId, state: action.type });
         await notify(tx, [userId], { ...teamNotices[action.type], link: '/practice/placement?view=team' });
         return { userId };
       });

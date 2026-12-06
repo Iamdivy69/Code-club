@@ -84,7 +84,7 @@ export function bankVerificationWorker(app: FastifyInstance, db: PrismaClient, e
     } catch (error) {
       if (!(error instanceof AppError) || error.statusCode < 500) throw error;
       // Capacity pressure should defer a job instead of invalidating an earlier verification.
-      if (error.code === 'JUDGE_BUSY') {
+      if (error.code === 'JUDGE_BUSY' || error.code === 'JUDGE_UNAVAILABLE') {
         await db.practiceProblemContract.updateMany({ where, data: {
           ...requestVerification(), verificationRequestedAt: new Date(Date.now() + 10_000),
         } });

@@ -74,7 +74,10 @@ const runner = createServer(async (req, res) => {
     assert.equal(payload.language_id, 63);
     const source = Buffer.from(payload.source_code, 'base64').toString('utf8');
     assert.match(source, /return values\.filter/);
-    const output = source.includes('countAbove([-11') ? '4' : source.includes('countAbove([1,6,3,8]') ? '2' : '0';
+    let output;
+    if (source.includes('countAbove([-11')) output = '4';
+    else if (source.includes('countAbove([1,6,3,8]')) output = '2';
+    else throw new Error('Rehearsal provider received an unexpected source program.');
     calls++;
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ status: { id: 3 }, stdout: Buffer.from(output).toString('base64'), time: '0.012', memory: 1024 }));
@@ -611,9 +614,9 @@ try {
   console.log('Verified DSA sign-in, refresh, aliases, legacy solver, theme, mobile layout, 3D canvas, Practice Run, Submit, AI hints, mock interviews, and persisted difficulty ratings, both new six-language design exercises, certification tracks, archived cohort and assignment history, placement team leadership, officer verification, readiness reporting, notifications, learner analytics and coaching, Practice audit log and admin analytics, ambassador application and activation, reviewed opportunity imports, recruiter filters, outreach and sent history, signed profile, activity PDFs and monthly allowance, global and college rankings, referral signup and credits, and rollback with restored history.');
   console.log('VERDICT: PASS');
 } finally {
-  await browser?.close();
-  await db?.$disconnect();
-  await Promise.all([...pids].map(stop));
+  const cleanup = await Promise.allSettled([browser?.close(), db?.$disconnect(), ...[...pids].map(stop)]);
   runner.closeAllConnections();
   await new Promise((done) => runner.close(done));
+  const failure = cleanup.find((result) => result.status === 'rejected');
+  if (failure?.status === 'rejected') throw failure.reason;
 }

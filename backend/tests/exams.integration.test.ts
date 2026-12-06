@@ -321,6 +321,10 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     expect((await request('POST', studentPath(id, 'start'), second)).statusCode).toBe(200);
     const receipt = await send(id, first);
     await waitForGrade(id, receipt.json().id);
+    // A second candidate submits but is not reviewed; that is what should be counted.
+    const secondReceipt = await send(id, second);
+    await waitForGrade(id, secondReceipt.json().id, second);
+    expect((await request('POST', studentPath(id, 'finish'), second)).statusCode).toBe(200);
     const graded = await request('PUT', manage(id, 'candidates/' + first.id + '/grades'), teacher, {
       marks: [{ problemId: problem.id, marks: 25 }, { problemId: extra.id, marks: null }], decision: 'PASS', comment: 'Solid answer',
     });
@@ -338,6 +342,9 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     });
     const detail = (await request('GET', manage(id, 'candidates/' + first.id), teacher)).json();
     expect(detail.candidate.finalScore).toBe(25);
+    // The live dashboard must show the final total, not the suggested auto score.
+    const live = (await request('GET', manage(id, 'live'), teacher)).json();
+    expect(live.candidates.find((row: { id: string }) => row.id === first.id)).toMatchObject({ score: 30, finalScore: 25 });
     expect(results.counts.unreviewed).toBe(1);
     expect(await db.auditLog.count({ where: { eventType: 'practice_exam_graded', resourceId: id } })).toBe(1);
     const failed = await db.practiceExamAttempt.create({ data: {
@@ -352,7 +359,7 @@ describe.skipIf(!connection)('Live exams with PostgreSQL', () => {
     const visible = (await request('GET', studentPath(id, 'results'), first)).json();
     expect(visible).toMatchObject({ score: 25, suggestedScore: 30, decision: 'PASS', comment: 'Solid answer' });
     expect(visible.problems[0]).toMatchObject({ marks: 30, awarded: 25, finalMarks: 25 });
-    expect((await request('GET', studentPath(id, 'results'), second)).json()).toMatchObject({ score: 0, suggestedScore: 0 });
+    expect((await request('GET', studentPath(id, 'results'), second)).json()).toMatchObject({ score: 30, suggestedScore: 30 });
     const csv = await request('GET', manage(id, 'results.csv'), teacher);
     expect(csv.body).toContain('published suggested,published final');
     expect(csv.body).toContain('Suggested total,Final total,Decision');

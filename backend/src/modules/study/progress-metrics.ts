@@ -2,6 +2,8 @@ export const dayMs = 86_400_000;
 const dayOffsetMs = 330 * 60_000;
 export const localDay = (date: Date) => new Date(+date + dayOffsetMs).toISOString().slice(0, 10);
 export const dayKey = (offset = 0) => localDay(new Date(Date.now() + offset * dayMs));
+// Start of an IST day key, so the fixed offset is not repeated as a string in each feature.
+export const dayStart = (day: string) => new Date(Date.parse(day + 'T00:00:00Z') - dayOffsetMs);
 export const points = { EASY: 10, MEDIUM: 25, HARD: 50 } as const;
 
 const xpForLevel = (level: number) => Math.round(12.44 * (level - 1) ** 1.6);

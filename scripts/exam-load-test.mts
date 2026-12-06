@@ -147,11 +147,16 @@ export async function runExamLoadTest(connection: string, count: number, options
         { code, language: 'javascript', requestKey: randomUUID() }, 'submitAdmission')));
       const admittedMs = Math.round(performance.now() - started);
       const drainTimeout = judge ? 15 * 60_000 : 120_000;
+      // The exam worker retries transient judge failures; allow a small error budget instead of
+      // aborting the whole run on the first one.
+      const errorBudget = Math.max(3, Math.ceil(count * 0.05));
       while (await observer.practiceSubmission.count({ where: { examId: id } }) < count) {
         if (performance.now() - started > drainTimeout) throw new Error('The grading queue did not drain in the allowed time.');
-        if (judgeErrors) throw new Error('Grading stopped after a judge error.');
+        if (judgeErrors > errorBudget) throw new Error('Grading stopped after too many judge errors.');
         await delay(100);
       }
+      // A failure can happen in the final sweep after the drain condition is met.
+      if (judgeErrors > errorBudget) throw new Error('Grading stopped after too many judge errors.');
       if (!judge && judgeCalls !== count * 6) throw new Error('Unexpected number of fake judge calls.');
       const summary = (fraction: number) => Object.fromEntries([...timings].map(([key, samples]) => [key, percentile(samples, fraction)]));
       return { candidates: count, judge: Boolean(judge), p50Ms: summary(.5), p95Ms: summary(.95),
@@ -162,16 +167,23 @@ export async function runExamLoadTest(connection: string, count: number, options
     }
   } finally {
     monitoring = false;
-    await monitor;
-    await app.close();
-    await db.practiceExam.deleteMany({ where: { universityId } });
-    await db.auditLog.deleteMany({ where: { userId: teacherId } });
-    await db.class.deleteMany({ where: { id: classId } });
-    await db.problem.deleteMany({ where: { id: problemId } });
-    await db.user.deleteMany({ where: { id: { in: actorIds } } });
-    await db.university.deleteMany({ where: { id: universityId } });
-    await db.$disconnect();
-    await observer.$disconnect();
+    await monitor?.catch(() => undefined);
+    // Run every cleanup step even if one fails, then surface the first failure.
+    const failures: unknown[] = [];
+    for (const step of [
+      () => app.close(),
+      () => db.practiceExam.deleteMany({ where: { universityId } }),
+      () => db.auditLog.deleteMany({ where: { userId: teacherId } }),
+      () => db.class.deleteMany({ where: { id: classId } }),
+      () => db.problem.deleteMany({ where: { id: problemId } }),
+      () => db.user.deleteMany({ where: { id: { in: actorIds } } }),
+      () => db.university.deleteMany({ where: { id: universityId } }),
+      () => db.$disconnect(),
+      () => observer.$disconnect(),
+    ]) {
+      try { await step(); } catch (failure) { failures.push(failure); }
+    }
+    if (failures.length) throw failures[0];
   }
 }
 

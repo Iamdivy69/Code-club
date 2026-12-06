@@ -163,13 +163,16 @@ function Workspace({ lobby, refresh, identity }: { lobby: ExamLobby; refresh: ()
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState('');
   const confirmation = useRef<HTMLDialogElement>(null);
+  const receiptsRef = useRef(receipts);
+  receiptsRef.current = receipts;
+  const queuedKey = Object.values(receipts).filter((item) => item.status === 'QUEUED').map((item) => item.id).sort().join(',');
   useEffect(() => {
-    const queued = Object.values(receipts).filter((item) => item.status === 'QUEUED');
-    if (queued.length === 0) return;
+    if (!queuedKey) return;
     const controller = new AbortController();
     let timer: number | undefined;
     let stopped = false;
     async function poll() {
+      const queued = Object.values(receiptsRef.current).filter((item) => item.status === 'QUEUED');
       for (const item of queued) {
         try {
           const { data } = await api.get<ExamReceipt>(base + '/receipts/' + item.id, { signal: controller.signal });
@@ -180,11 +183,13 @@ function Workspace({ lobby, refresh, identity }: { lobby: ExamLobby; refresh: ()
           if (!stopped) setReceiptError(errorMessage(reason, 'Could not check the submission status.'));
         }
       }
-      if (!stopped) timer = window.setTimeout(() => void poll(), 1_500);
+      if (!stopped && Object.values(receiptsRef.current).some((item) => item.status === 'QUEUED')) {
+        timer = window.setTimeout(() => void poll(), 1_500);
+      }
     }
     void poll();
     return () => { stopped = true; controller.abort(); window.clearTimeout(timer); };
-  }, [base, receipts]);
+  }, [base, queuedKey]);
   const activeAttempt = selected ? receipts[selected.id] : undefined;
   const expired = !lobby.deadline || Date.parse(lobby.deadline) <= now;
   const fullscreenNeeded = lobby.exam.requireFullscreen && !integrity.fullscreen;
@@ -555,9 +560,16 @@ export function StudentExam() {
   const { examId } = useParams();
   const { user } = useSession();
   const { data, error, refresh } = useExamResource<ExamLobby>(examRoot + '/' + examId + '/lobby', 5_000);
-  if (!data || error) return <main className="exam-page"><ExamBack /><ExamError message={error} />{!error && <p role="status">Loading exam...</p>}</main>;
-  return data.canWork ? <Workspace lobby={data} refresh={refresh} identity={user?.id + '/' + examId} />
-    : <Lobby data={data} refresh={refresh} />;
+  // A transient poll error must not unmount the workspace and lose the editor state.
+  const [lastGood, setLastGood] = useState<ExamLobby>();
+  useEffect(() => { if (data) setLastGood(data); }, [data]);
+  const lobby = data ?? lastGood;
+  if (!lobby) return <main className="exam-page"><ExamBack /><ExamError message={error} />{!error && <p role="status">Loading exam...</p>}</main>;
+  return <>
+    {error && <div className="exam-page"><ExamError message={error} /></div>}
+    {lobby.canWork ? <Workspace lobby={lobby} refresh={refresh} identity={user?.id + '/' + examId} />
+      : <Lobby data={lobby} refresh={refresh} />}
+  </>;
 }
 
 export function StudentExamResults() {

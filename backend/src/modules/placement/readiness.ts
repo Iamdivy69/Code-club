@@ -60,9 +60,13 @@ export async function institutionReadiness(db: PrismaClient, actor: string, inpu
         SELECT q.user_id, problem.difficulty, problem.topic,
           (q.first_solved_at AT TIME ZONE 'Asia/Kolkata')::date AS day
         FROM practice_progress q JOIN visible v ON v.id = q.user_id
-        JOIN practice_problem_contracts contract ON contract.problem_id = q.problem_id AND NOT contract.contest_only
+        JOIN practice_problem_contracts contract ON contract.problem_id = q.problem_id AND contract.enabled
+          AND NOT contract.contest_only AND NOT contract.teacher_private
         JOIN problems problem ON problem.id = q.problem_id WHERE q.status = 'SOLVED'
-          AND (contract.publication_scope IS NULL OR (contract.publication_scope = 'PLATFORM' AND problem.is_published))
+          AND (contract.publication_scope IS NULL
+            OR (contract.publication_scope = 'PLATFORM' AND (problem.is_published
+              OR EXISTS (SELECT 1 FROM practice_catalogue_entries catalogue WHERE catalogue.problem_id = problem.id AND catalogue.mapped_legacy)))
+            OR (contract.publication_scope = 'UNIVERSITY' AND problem.is_published AND contract.bank_university_id = ${university.id}::uuid))
       ),
       student_stats AS (
         SELECT v.id, v.name,

@@ -66,7 +66,7 @@ async function trend(db: PrismaClient, bucket: Bucket, now: Date, universityId: 
     ? Prisma.sql`AND ${userInUniversityRaw(universityId)}`
     : Prisma.empty;
   const submissionScope = universityId
-    ? Prisma.sql`JOIN students scoped_student ON scoped_student.user_id = s.user_id AND scoped_student.university_id = ${universityId}::uuid`
+    ? Prisma.sql`AND ${userInUniversityColumn(universityId, Prisma.sql`s.user_id`)}`
     : Prisma.empty;
   const [accounts, practice] = await db.$transaction([
     db.$queryRaw<Array<{ day: string; registrations: number }>>(Prisma.sql`
@@ -77,8 +77,8 @@ async function trend(db: PrismaClient, bucket: Bucket, now: Date, universityId: 
     db.$queryRaw<Array<{ day: string; submissions: number; accepted: number }>>(Prisma.sql`
       SELECT ${bucketKey(bucket, first, Prisma.sql`s.created_at`)} AS day, COUNT(*)::int AS submissions,
         COUNT(*) FILTER (WHERE s.verdict = 'ACCEPTED')::int AS accepted
-      FROM practice_submissions s ${submissionScope}
-      WHERE s.exam_id IS NULL AND s.created_at >= ${first}::timestamptz AND s.created_at < ${cutoff}::timestamptz
+      FROM practice_submissions s
+      WHERE s.exam_id IS NULL AND s.created_at >= ${first}::timestamptz AND s.created_at < ${cutoff}::timestamptz ${submissionScope}
       GROUP BY 1`),
   ], { isolationLevel: 'RepeatableRead' });
   const byAccount = new Map(accounts.map((row) => [row.day, row.registrations]));
@@ -91,11 +91,17 @@ async function trend(db: PrismaClient, bucket: Bucket, now: Date, universityId: 
   }) };
 }
 
-function userInUniversityRaw(universityId: string) {
+function userInUniversityColumn(universityId: string, column: Prisma.Sql) {
   return Prisma.sql`(
-    EXISTS (SELECT 1 FROM students scoped_student WHERE scoped_student.user_id = u.id AND scoped_student.university_id = ${universityId}::uuid)
-    OR EXISTS (SELECT 1 FROM teachers scoped_teacher WHERE scoped_teacher.user_id = u.id AND scoped_teacher.university_id = ${universityId}::uuid)
+    EXISTS (SELECT 1 FROM students scoped_student WHERE scoped_student.user_id = ${column} AND scoped_student.university_id = ${universityId}::uuid)
+    OR EXISTS (SELECT 1 FROM teachers scoped_teacher WHERE scoped_teacher.user_id = ${column} AND scoped_teacher.university_id = ${universityId}::uuid)
   )`;
+}
+
+function userInUniversityRaw(universityId: string) {
+  // Account registrations cover both student and teacher accounts; practice activity uses the
+  // same membership so the scoped dashboard numbers reconcile.
+  return userInUniversityColumn(universityId, Prisma.sql`u.id`);
 }
 
 async function roadmapAnalytics(db: PrismaClient, universityId: string | null): Promise<RoadmapAnalytics> {
@@ -169,8 +175,8 @@ async function overview(db: PrismaClient, now: Date, scope: AnalyticsScope): Pro
         SELECT s.user_id, bool_or(s.created_at >= ${seven}::timestamptz) AS current_week,
           bool_or(s.created_at >= ${fourteen}::timestamptz AND s.created_at < ${seven}::timestamptz) AS previous_week
         FROM practice_submissions s
-        ${universityId ? Prisma.sql`JOIN students scoped_student ON scoped_student.user_id = s.user_id AND scoped_student.university_id = ${universityId}::uuid` : Prisma.empty}
         WHERE s.exam_id IS NULL AND s.created_at >= ${thirty}::timestamptz AND s.created_at < ${cutoff}::timestamptz
+          ${universityId ? Prisma.sql`AND ${userInUniversityColumn(universityId, Prisma.sql`s.user_id`)}` : Prisma.empty}
         GROUP BY s.user_id
       )
       SELECT COUNT(*)::int AS "active30Days", COUNT(*) FILTER (WHERE current_week)::int AS "active7Days",
@@ -179,8 +185,8 @@ async function overview(db: PrismaClient, now: Date, scope: AnalyticsScope): Pro
     db.$queryRaw<Array<{ language: string; submissions: number; accepted: number }>>(Prisma.sql`
       SELECT s.language, COUNT(*)::int AS submissions, COUNT(*) FILTER (WHERE s.verdict = 'ACCEPTED')::int AS accepted
       FROM practice_submissions s
-      ${universityId ? Prisma.sql`JOIN students scoped_student ON scoped_student.user_id = s.user_id AND scoped_student.university_id = ${universityId}::uuid` : Prisma.empty}
       WHERE s.exam_id IS NULL AND s.created_at < ${cutoff}::timestamptz
+        ${universityId ? Prisma.sql`AND ${userInUniversityColumn(universityId, Prisma.sql`s.user_id`)}` : Prisma.empty}
       GROUP BY s.language ORDER BY submissions DESC, s.language ASC`),
     db.$queryRaw<Array<{ neverSolved: number; mostSolved: ProblemRank[]; leastSolved: ProblemRank[] }>>(Prisma.sql`
       WITH counts AS (
@@ -190,13 +196,12 @@ async function overview(db: PrismaClient, now: Date, scope: AnalyticsScope): Pro
         LEFT JOIN practice_catalogue_entries ce ON ce.problem_id = p.id
         LEFT JOIN practice_submissions s ON s.problem_id = p.id AND s.exam_id IS NULL AND s.verdict = 'ACCEPTED'
           AND s.created_at < ${cutoff}::timestamptz
-          ${universityId ? Prisma.sql`AND EXISTS (SELECT 1 FROM students scoped_student
-            WHERE scoped_student.user_id = s.user_id AND scoped_student.university_id = ${universityId}::uuid)` : Prisma.empty}
-        WHERE c.enabled AND NOT c.contest_only
-          ${universityId
-            ? Prisma.sql`AND (p.is_published AND (c.publication_scope IS NULL OR c.publication_scope = 'PLATFORM'
-                OR (c.publication_scope = 'UNIVERSITY' AND c.bank_university_id = ${universityId}::uuid)) OR ce.mapped_legacy)`
-            : Prisma.sql`AND (p.is_published OR ce.mapped_legacy)`}
+          ${universityId ? Prisma.sql`AND ${userInUniversityColumn(universityId, Prisma.sql`s.user_id`)}` : Prisma.empty}
+        WHERE c.enabled AND NOT c.contest_only AND NOT c.teacher_private
+          AND ((c.publication_scope IS NULL OR c.publication_scope = 'PLATFORM')
+            AND (p.is_published OR ce.mapped_legacy)
+            ${universityId ? Prisma.sql`OR (c.publication_scope = 'UNIVERSITY'
+              AND c.bank_university_id = ${universityId}::uuid AND p.is_published)` : Prisma.empty})
         GROUP BY p.id
       )
       SELECT COUNT(*) FILTER (WHERE "acceptedCount" = 0)::int AS "neverSolved",

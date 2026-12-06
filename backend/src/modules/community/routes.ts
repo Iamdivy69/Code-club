@@ -203,7 +203,8 @@ export const communityRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
   app.get('/admin/redemptions', async (request) => {
     const { id } = await authenticate(request); await admin(id);
     return { redemptions: await db.practiceRedemption.findMany({ where: { state: 'PENDING' },
-      select: { id: true, cost: true, reward: { select: { title: true } }, user: { select: { name: true, email: true } } }, take: 100 }) };
+      select: { id: true, cost: true, reward: { select: { title: true } }, user: { select: { name: true, email: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 100 }) };
   });
   app.post('/admin/redemptions/:id/fulfill', async (request) => {
     const { id } = await authenticate(request); await admin(id);

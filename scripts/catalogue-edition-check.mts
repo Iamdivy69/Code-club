@@ -14,7 +14,10 @@ const url = new URL(rawDatabaseUrl);
 if(url.hostname!=='127.0.0.1'||url.pathname!=='/practice_catalogue')throw new Error('Use disposable practice_catalogue only.');
 const root=resolve(import.meta.dirname,'..');
 const db=createDatabase(url.href);
-const runtime=await createLocalRuntime(join(root,'.local/catalogue/edition-runtime'));
+const runtime=await createLocalRuntime(join(root,'.local/catalogue/edition-runtime')).catch(async (error: unknown) => {
+  await db.$disconnect();
+  throw error;
+});
 const sha=(value:unknown)=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 try{
  const slugs=editionChapters.flatMap(c=>c.missions.map(m=>m.slug));
@@ -51,4 +54,4 @@ try{
  await writeFile(join(root,'integration/catalogue/edition-language-report.json'),JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify({passed,checkedPairs:report.checkedPairs,releaseGrade:false,report:'integration/catalogue/edition-language-report.json'},null,2));
  if(!passed)process.exitCode=2;
-}finally{await runtime.close();await db.$disconnect();}
+}finally{await Promise.allSettled([runtime.close(), db.$disconnect()]);}

@@ -4,6 +4,10 @@ import { weightedExpectation } from './contracts.js';
 
 export const weightedExpectationJson = JSON.stringify(weightedExpectation);
 export const weightedSampleCount = 8192;
+// A weight list larger than this cannot be validated meaningfully by the draw sample: the
+// per-index margin would exceed the expected count, so a biased sampler would pass.
+const maxWeightOutcomes = 2048;
+const falsePositiveRate = 1e-9;
 
 export const weightedSampling = z.object({
   method: z.string().regex(/^[A-Za-z_$][\w$]*$/).max(100),
@@ -32,12 +36,12 @@ export function weightedPlan(design: unknown, inputJson: string, expectedOutputJ
     const { method, weightArgument } = sampling.data;
     const { operations, arguments: args } = input.data;
     const weights = positiveWeights.safeParse(args[0]?.[weightArgument]);
-    if (weights.success && operations.length === args.length && operations.slice(1).every((name) => name === method) &&
-        args.slice(1).every((parameters) => parameters.length === 0)) {
+    if (weights.success && weights.data.length <= maxWeightOutcomes && operations.length === args.length &&
+        operations.slice(1).every((name) => name === method) && args.slice(1).every((parameters) => parameters.length === 0)) {
       return { method, weights: weights.data };
     }
   }
-  throw new AppError(503, 'SUITE_INVALID', 'The weighted test requires positive weights and calls to its draw method.');
+  throw new AppError(503, 'SUITE_INVALID', 'The weighted test requires positive weights (at most ' + maxWeightOutcomes + ') and calls to its draw method.');
 }
 
 export function checkWeightedOutput(actual: string, { weights }: WeightedPlan): { passed: boolean; output: string } {
@@ -55,14 +59,14 @@ export function checkWeightedOutput(actual: string, { weights }: WeightedPlan): 
   }
   const weightTotal = weights.reduce((total, weight) => total + weight, 0);
   // Two-sided Bernstein bound per index, adjusted across all indices.
-  const log = Math.log(2 * weights.length / 1e-9);
+  const log = Math.log(2 * weights.length / falsePositiveRate);
   const individual = counts.every((count, i) => {
     const probability = weights[i]! / weightTotal;
     const margin = Math.sqrt(2 * weightedSampleCount * probability * (1 - probability) * log) + 2 * log / 3;
     return Math.abs(count - weightedSampleCount * probability) <= margin;
   });
   // DKW bounds the complete empirical CDF, independent of the number of indices.
-  const cdfMargin = Math.sqrt(Math.log(2 / 1e-9) / (2 * weightedSampleCount));
+  const cdfMargin = Math.sqrt(Math.log(2 / falsePositiveRate) / (2 * weightedSampleCount));
   let observed = 0;
   let expected = 0;
   const cumulative = counts.every((count, index) => {
@@ -75,7 +79,7 @@ export function checkWeightedOutput(actual: string, { weights }: WeightedPlan): 
   const expectedDistinct = weights.reduce((total, weight) =>
     total - Math.expm1(weightedSampleCount * Math.log1p(-weight / weightTotal)), 0);
   const observedDistinct = counts.filter((count) => count > 0).length;
-  const distinctMargin = Math.sqrt(weightedSampleCount * Math.log(1 / 1e-9) / 2);
+  const distinctMargin = Math.sqrt(weightedSampleCount * Math.log(1 / falsePositiveRate) / 2);
   const diverse = observedDistinct >= expectedDistinct - distinctMargin;
   return { passed: individual && cumulative && diverse, output: JSON.stringify({ draws: weightedSampleCount, counts }) };
 }

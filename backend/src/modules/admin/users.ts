@@ -158,6 +158,12 @@ export const adminUserRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execute'
       if (destination && destination.university.id !== universityId) {
         throw new AppError(409, 'UNIVERSITY_MISMATCH', 'The prior role profile belongs to another university.');
       }
+      if (role === 'STUDENT' && user.role === 'TEACHER') {
+        // A demoted teacher can no longer manage their cohorts, so leaving owned classes behind
+        // makes them unmanageable. Require reassignment first.
+        const owned = await tx.class.count({ where: { primaryTeacherId: id, deletedAt: null } });
+        if (owned) throw new AppError(409, 'TEACHER_CLASSES', 'Reassign or delete this teacher’s classes before changing the role.');
+      }
       const school = await tx.university.findUnique({ where: { id: universityId, isActive: true }, select: { maxStudents: true, maxTeachers: true } });
       if (!school) missing('University');
       const limit = role === 'TEACHER' ? school.maxTeachers : school.maxStudents;

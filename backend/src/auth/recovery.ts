@@ -77,11 +77,21 @@ export function accountRecovery(db: PrismaClient, delivery?: MailDelivery) {
     const record = await tokens(db, kind).findUnique({ where: { token: digest }, select: { userId: true, expiresAt: true } });
     if (!record || record.expiresAt <= new Date()) throw invalid();
     const passwordHash = password === undefined ? undefined : await bcrypt.hash(password, 12);
+    // Do the expensive compare before taking the account row lock in the transaction.
+    const before = password === undefined ? null : await db.user.findFirst({
+      where: { id: record.userId, ...enabledAccount },
+      select: { id: true, mustResetPassword: true, passwordHash: true },
+    });
+    if (password !== undefined && !before) throw invalid();
+    if (before?.mustResetPassword && password !== undefined && await bcrypt.compare(password, before.passwordHash)) {
+      throw passwordUnchanged();
+    }
     await db.$transaction(async (tx) => {
       await lockAccount(tx, record.userId);
       const user = await tx.user.findFirst({ where: { id: record.userId, ...enabledAccount }, select: { id: true, mustResetPassword: true, passwordHash: true } });
       if (!user) throw invalid();
-      if (password !== undefined && user.mustResetPassword && await bcrypt.compare(password, user.passwordHash)) {
+      if (password !== undefined && user.mustResetPassword && before && user.passwordHash !== before.passwordHash &&
+          await bcrypt.compare(password, user.passwordHash)) {
         throw passwordUnchanged();
       }
       const table = tokens(tx, kind);

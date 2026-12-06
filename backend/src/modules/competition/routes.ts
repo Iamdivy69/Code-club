@@ -81,7 +81,7 @@ export const competitionRoutes: FastifyPluginAsync<Omit<PracticeOptions, 'execut
       throw new AppError(400, 'BATTLE_LIMIT', 'Student battle rooms allow up to eight problems and a match length of 30 minutes to four hours.');
     }
     const settings = 'durationMinutes' in data
-      ? { isPrivate: true, startsAt: null, endsAt: null, submitGraceSeconds: 5,
+      ? { isPrivate: true, startsAt: null, endsAt: null, submitGraceSeconds: 0,
         battleDurationMinutes: data.durationMinutes, battleMaxTeamSize: data.maxTeamSize }
       : { isPrivate: data.isPrivate, startsAt: new Date(data.startsAt), endsAt: new Date(data.endsAt),
         submitGraceSeconds: data.submitGraceSeconds, battleDurationMinutes: null, battleMaxTeamSize: null };

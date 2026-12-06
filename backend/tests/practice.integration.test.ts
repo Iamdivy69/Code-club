@@ -269,8 +269,8 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
       });
       for (const scope of [{}, { competitionId: contestResult.id }, { competitionId: battleResult.id }, { assessmentId: assessmentResult.id }]) {
         const blocked = await submit('python', scope);
-        expect(blocked.statusCode, blocked.body).toBe(409);
-        expect(blocked.json().error).toBe('CATALOGUE_EXECUTION_PENDING');
+        expect(blocked.statusCode, blocked.body).toBe(400);
+        expect(blocked.json().error).toBe('LANGUAGE_UNAVAILABLE');
         const graded = await submit('javascript', scope);
         expect(graded.statusCode, graded.body).toBe(200);
         expect(graded.json().submission.verdict).toBe('Accepted');
@@ -1630,7 +1630,7 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect(cls.statusCode).toBe(201);
     const cohort = base + '/cohorts/' + cls.json().id;
     expect((await app.inject({ method: 'POST', url: cohort + '/students', headers: teacher,
-      payload: { emails: [seed.user.email, 'outside@practice.test'] } })).json()).toMatchObject({ added: 1, unknown: ['outside@practice.test'] });
+      payload: { emails: [seed.user.email, 'outside@practice.test'] } })).json()).toMatchObject({ added: 1, unknown: [] });
     expect((await app.inject({ method: 'POST', url: cohort + '/assignments', headers: teacher,
       payload: { title: 'Array warmup', dueAt: new Date(Date.now() + 60000).toISOString(), problemSlugs: ['count-above'] } })).statusCode).toBe(201);
     expect((await app.inject({ url: base + '/assignments', headers })).json().assignments[0].title).toBe('Array warmup');

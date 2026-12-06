@@ -27,10 +27,10 @@ const startLimit = { config: { rateLimit: { max: 300, timeWindow: '15 minutes', 
 const callbackLimit = { config: { rateLimit: { max: 30, timeWindow: '15 minutes', keyGenerator: (request: FastifyRequest) => 'ip:' + request.ip } } };
 
 function destination(next = '') {
-  if (next.length <= 500 && /^\/(practice(?:\/|[?#]|$)|solve\/)/.test(next) &&
+  if (next.length <= 500 && /^\/(practice(?:\/|[?#]|$)|solve\/|account(?:\?|$))/.test(next) &&
       !/[\\\x00-\x20\x7f]/.test(next) && !/%(?:2e|2f|5c)/i.test(next.split(/[?#]/, 1)[0]!)) {
     const url = new URL(next, 'https://practice.local');
-    if (/^\/(practice(?:\/|$)|solve\/)/.test(url.pathname)) return url.pathname + url.search + url.hash;
+    if (/^\/(practice(?:\/|$)|solve\/|account$)/.test(url.pathname)) return url.pathname + url.search + url.hash;
   }
   return '/practice';
 }
@@ -107,9 +107,15 @@ export function registerGoogleSignIn(app: FastifyInstance, options: Options) {
       const { sub, email, name, hd } = identity.data;
       const domain = email.slice(email.lastIndexOf('@') + 1);
       const trustedEmail = domain === 'gmail.com' || domain === hd?.toLowerCase();
-      // Hash outside the database transaction so subject locks do not cover CPU work.
-      const newAccountHash = !attempt.linkSessionId && options.allowSignup && (trustedEmail || options.sendVerification)
-        ? await bcrypt.hash(random(), 12) : undefined;
+      let newAccountHash: string | undefined;
+      if (!attempt.linkSessionId && options.allowSignup && (trustedEmail || options.sendVerification)) {
+        // Avoid a cost-12 bcrypt hash on every callback for an already linked or existing account.
+        const [linked, existing] = await Promise.all([
+          db.practiceGoogleIdentity.findUnique({ where: { subject: sub }, select: { userId: true } }),
+          db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } }),
+        ]);
+        if (!linked && !existing) newAccountHash = await bcrypt.hash(random(), 12);
+      }
       const result = await db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'practice-google:' + sub}, 0))`;
         const linked = await tx.practiceGoogleIdentity.findUnique({ where: { subject: sub } });

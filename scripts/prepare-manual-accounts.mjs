@@ -4,7 +4,8 @@ import { parse } from 'dotenv';
 const root = new URL('../', import.meta.url);
 const settings = parse(await readFile(new URL('.local/rehearsal/clean.env', root)));
 assert.equal(settings.PRACTICE_WEB_PORT, '34121', 'Prepare only the disposable manual candidate');
-const origin = 'http://127.0.0.1:34121';
+assert.ok(settings.PRACTICE_SEED_PASSWORD && settings.PRACTICE_STAFF_PASSWORD, 'Set the learner and staff passwords in clean.env');
+const origin = 'http://127.0.0.1:' + settings.PRACTICE_WEB_PORT;
 async function login(email) { const response = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: settings.PRACTICE_STAFF_PASSWORD }) }); assert.equal(response.status, 200); return response.json(); }
 const admin = await login('admin@practice.test'), recruiter = await login('recruiter@practice.test');
 const recruiterHeaders = { Authorization: 'Bearer ' + recruiter.accessToken, 'Content-Type': 'application/json' };

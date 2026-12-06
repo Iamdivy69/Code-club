@@ -50,9 +50,14 @@ const solvedQuery = Prisma.sql`
   SELECT progress.user_id, progress.problem_id, progress.first_solved_at, problem.topic, problem.difficulty
   FROM eligible account
   JOIN practice_progress progress ON progress.user_id = account.id AND progress.status = 'SOLVED'
-  JOIN practice_problem_contracts contract ON contract.problem_id = progress.problem_id AND NOT contract.contest_only
+  JOIN practice_problem_contracts contract ON contract.problem_id = progress.problem_id
+    AND contract.enabled AND NOT contract.contest_only AND NOT contract.teacher_private
   JOIN problems problem ON problem.id = contract.problem_id
-  WHERE contract.publication_scope IS NULL OR (contract.publication_scope = 'PLATFORM' AND problem.is_published)
+  WHERE (contract.publication_scope IS NULL
+    OR (contract.publication_scope = 'PLATFORM' AND (problem.is_published
+      OR EXISTS (SELECT 1 FROM practice_catalogue_entries catalogue WHERE catalogue.problem_id = problem.id AND catalogue.mapped_legacy))))
+    AND (problem.is_published
+      OR EXISTS (SELECT 1 FROM practice_catalogue_entries catalogue WHERE catalogue.problem_id = problem.id AND catalogue.mapped_legacy))
 `;
 
 export async function candidateDirectory(db: PrismaClient, actor: string, query: z.output<typeof directoryQuery>): Promise<CandidateDirectoryPage> {

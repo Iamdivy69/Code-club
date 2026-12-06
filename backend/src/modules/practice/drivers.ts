@@ -479,12 +479,20 @@ function javaParameters(list: string) {
  * where the judge holds arrays. Returns, per parameter, whether the learner's declaration of `fn`
  * takes a collection, so the harness converts the array before the call.
  */
+function stripJavaComments(code: string) {
+  // Line comments are only removed when they start a line; this keeps URL literals such as
+  // "http://..." intact. Block comments can be removed anywhere.
+  return code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, ' ');
+}
+
 function javaCollectionParameters(code: string, fn: string, count: number): boolean[] {
-  const declaration = new RegExp('[\\w>\\]]\\s+' + fn.replaceAll('$', '\\$') + '\\s*\\(([^)]*)\\)\\s*(?:throws[^{;]*)?\\{').exec(code);
+  const source = stripJavaComments(code);
+  const declaration = new RegExp('[\\w>\\]]\\s+' + fn.replaceAll('$', '\\$') + '\\s*\\(([^)]*)\\)\\s*(?:throws[^{;]*)?\\{').exec(source);
   if (!declaration) return Array(count).fill(false);
   const params = javaParameters(declaration[1]!);
   if (params.length !== count) return Array(count).fill(false);
-  return params.map((param) => /^(?:java\.util\.)?(?:List|ArrayList|Collection|Iterable)\s*</.test(param));
+  // PracticeLists.of returns List<...>; an ArrayList declaration is not assignment-compatible.
+  return params.map((param) => /^(?:java\.util\.)?(?:List|Collection|Iterable)\s*</.test(param));
 }
 
 const javaLists = `

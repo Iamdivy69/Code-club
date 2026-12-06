@@ -40,7 +40,11 @@ try {
     }));
     created++;
   }
-  console.log(JSON.stringify({ requested: total, created, skipped: total - created }));
+  // Re-running with a rotated LOAD_PASSWORD must update the existing load accounts too.
+  const updated = existing.size ? await db.user.updateMany({
+    where: { email: { in: [...existing] } }, data: { passwordHash },
+  }) : { count: 0 };
+  console.log(JSON.stringify({ requested: total, created, updated: updated.count, skipped: total - created }));
 } finally {
   await db.$disconnect();
 }

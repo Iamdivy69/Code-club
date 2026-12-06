@@ -140,6 +140,22 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   const settingsRef = useRef<HTMLDivElement>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
+  // Debounce persistence so a keystroke does not synchronously hit localStorage.
+  useEffect(() => {
+    const timer = window.setTimeout(() => toStorage(key, code), 250);
+    return () => window.clearTimeout(timer);
+  }, [code, key]);
+  const draftRef = useRef({ key, code });
+  draftRef.current = { key, code };
+  useEffect(() => () => { toStorage(draftRef.current.key, draftRef.current.code); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => toStorage(layoutStoreKey, JSON.stringify(layouts)), 150);
+    return () => window.clearTimeout(timer);
+  }, [layouts, layoutStoreKey]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => toStorage(editorPrefsKey, JSON.stringify(prefs)), 150);
+    return () => window.clearTimeout(timer);
+  }, [prefs]);
 
   useEffect(() => {
     if (desktop || tab !== 'code') return;
@@ -180,10 +196,11 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
 
   function changeDraft(value: string) {
     setCode(value);
-    toStorage(key, value);
   }
 
   function selectLanguage(value: PracticeLanguage) {
+    // Flush the current draft before switching keys; the debounce timer is cancelled by the key change.
+    toStorage(key, code);
     setLanguage(value);
     setCode(fromStorage(draftRoot + value, initial.starterCode[value] ?? ''));
     setRun(null);
@@ -193,19 +210,11 @@ function Workspace({ initial, event }: { initial: ProblemDetail; event: ProblemE
   }
 
   function updateLayout(side: keyof PaneLayouts, layout: Layout) {
-    setLayouts((current) => {
-      const next = { ...current, [side]: layout };
-      toStorage(layoutStoreKey, JSON.stringify(next));
-      return next;
-    });
+    setLayouts((current) => ({ ...current, [side]: layout }));
   }
 
   function updatePrefs(patch: Partial<EditorPrefs>) {
-    setPrefs((current) => {
-      const next = { ...current, ...patch };
-      toStorage(editorPrefsKey, JSON.stringify(next));
-      return next;
-    });
+    setPrefs((current) => ({ ...current, ...patch }));
   }
 
   async function saveStudy(changes: { note?: string; saved?: boolean }) {

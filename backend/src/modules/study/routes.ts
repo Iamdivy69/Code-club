@@ -5,14 +5,14 @@ import { AppError } from '../../errors.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { recruiterRoles } from '../practice/contracts.js';
 import { getProblem, listProblems } from '../practice/repository.js';
-import { publishedPractice, executablePractice, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
+import { publishedPractice, executablePractice, learnerPracticeFor, practiceUniversity, publishedPracticeFor } from '../practice/visibility.js';
 import { leaderboardRoutes, rankedPage } from './leaderboard.js';
 import { coachingRoutes } from './coaching.js';
 import { examProgress } from '../exam/progress.js';
 import { learnerAnalyticsRoutes } from './learner-analytics.js';
 import { weeklyReviewRoutes } from './weekly-review.js';
 import { certificateRoutes, certificateTitle } from './certificates.js';
-import { dayKey, dayMs, localDay, points, streak } from './progress-metrics.js';
+import { dayKey, dayMs, dayStart, localDay, points, streak } from './progress-metrics.js';
 import { dailyQuiz, completeQuiz } from './quiz.js';
 import { editionRoutes } from './editions.js';
 
@@ -42,9 +42,9 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
   await app.register(externalStatsRoutes, { prefix: '/external-stats', db, authenticate, proofSecret });
   app.get('/overview', async (request) => {
     const { id } = await authenticate(request);
-    const visible = await allowed(db, id);
+    const visible = learnerPracticeFor(await practiceUniversity(db, id));
     const [progress, candidates, profile, quizzes, exams] = await Promise.all([
-      db.practiceProgress.findMany({ where: { userId: id, problem: { OR: [{ practiceContract: { publicationScope: null } }, visible] } }, select: {
+      db.practiceProgress.findMany({ where: { userId: id, problem: visible }, select: {
         problemId: true, attemptCount: true, acceptedCount: true, firstSolvedAt: true,
         problem: { select: { difficulty: true, topic: true } },
       } }),
@@ -147,7 +147,7 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
     }) : null);
     const challenge = assignment && items.some((item) => item.id === assignment.problem.id) ? assignment.problem : null;
     const grade = challenge ? await db.practiceSubmission.findFirst({
-      where: { userId: id, problemId: challenge.id, verdict: 'ACCEPTED', progressEligible: true, progressEpoch: reset?.resetId ?? null, createdAt: { gte: new Date(day + 'T00:00:00+05:30') } },
+      where: { userId: id, problemId: challenge.id, verdict: 'ACCEPTED', progressEligible: true, progressEpoch: reset?.resetId ?? null, createdAt: { gte: dayStart(day) } },
       select: { id: true },
     }) : null;
     const quiz = await dailyQuiz(db, id, day).catch((error: unknown) => {
@@ -158,13 +158,17 @@ export const studyRoutes: FastifyPluginAsync<Options> = async (app, { db, authen
     const weekStart = new Date((index - (new Date(day).getUTCDay() + 6) % 7) * dayMs).toISOString().slice(0, 10);
     const weekIndex = Math.floor(Date.parse(weekStart) / (dayMs * 7));
     const weeklyCandidate = items[(weekIndex + 1) % items.length];
-    const weekAssignment = weeklyCandidate ? await db.practiceDailyChallenge.upsert({
-      where: { day: 'W' + weekStart.slice(2) }, create: { day: 'W' + weekStart.slice(2), problemId: weeklyCandidate.id }, update: {},
+    const weekKey = 'W' + weekStart.slice(2);
+    const savedWeek = weeklyCandidate ? await db.practiceDailyChallenge.findUnique({
+      where: { day: weekKey }, select: { problem: { select: { id: true, title: true, slug: true } } },
+    }) : null;
+    const weekAssignment = weeklyCandidate ? savedWeek ?? await db.practiceDailyChallenge.upsert({
+      where: { day: weekKey }, create: { day: weekKey, problemId: weeklyCandidate.id }, update: {},
       select: { problem: { select: { id: true, title: true, slug: true } } },
     }) : null;
     const weekly = weekAssignment && items.some((item) => item.id === weekAssignment.problem.id) ? weekAssignment.problem : null;
     const weekGrade = weekly ? await db.practiceSubmission.findFirst({
-      where: { userId: id, problemId: weekly.id, verdict: 'ACCEPTED', progressEligible: true, progressEpoch: reset?.resetId ?? null, createdAt: { gte: new Date(weekStart + 'T00:00:00+05:30') } },
+      where: { userId: id, problemId: weekly.id, verdict: 'ACCEPTED', progressEligible: true, progressEpoch: reset?.resetId ?? null, createdAt: { gte: dayStart(weekStart) } },
       select: { id: true },
     }) : null;
     return { day, challenge: challenge ? { title: challenge.title, slug: challenge.slug, done: Boolean(grade) } : null,

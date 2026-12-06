@@ -27,6 +27,23 @@ function formatTime(milliseconds: number) {
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 }
 
+function InterviewFacts({ items }: { items: Array<{ title: string; detail: string }> }) {
+  return <div className="mi-facts" role="group" aria-label="Interview format">
+    {items.map((item) => <div className="mi-fact" key={item.title}><strong>{item.title}</strong><span>{item.detail}</span></div>)}
+  </div>;
+}
+
+const historyFacts = [
+  { title: '45 minutes', detail: 'Timer starts when you open the room.' },
+  { title: 'Follow-ups', detail: 'The interviewer asks about your approach.' },
+  { title: 'Saved', detail: 'Transcripts stay on your account.' },
+];
+const startFacts = [
+  { title: '45:00', detail: 'Timer starts in the room' },
+  { title: 'Follow-ups', detail: 'The interviewer asks why' },
+  { title: 'Transcript', detail: 'Saved for later review' },
+];
+
 function InterviewHistory() {
   const { data, error, reload } = useResource<MockInterviewList>(base);
   const active = data?.sessions.filter((item) => item.status === 'ACTIVE').length ?? 0;
@@ -46,11 +63,7 @@ function InterviewHistory() {
             <Info size={16} aria-hidden="true" />
             <p>Mock interviews are unavailable until a coaching provider is configured. Your interview history and transcripts stay available.</p>
           </div>}
-          <div className="mi-facts" role="group" aria-label="Interview format">
-            <div className="mi-fact"><strong>45 minutes</strong><span>Timer starts when you open the room.</span></div>
-            <div className="mi-fact"><strong>Follow-ups</strong><span>The interviewer asks about your approach.</span></div>
-            <div className="mi-fact"><strong>Saved</strong><span>Transcripts stay on your account.</span></div>
-          </div>
+          <InterviewFacts items={historyFacts} />
           <section className="learn-card" aria-labelledby="interview-list-title">
             <div className="learn-section-head">
               <div>
@@ -123,11 +136,7 @@ function StartInterview({ slug }: { slug: string }) {
         </div>
         {problem && <Badge tone="accent">45 minutes</Badge>}
       </div>
-      <div className="mi-facts">
-        <div className="mi-fact"><strong>45:00</strong><span>Timer starts in the room</span></div>
-        <div className="mi-fact"><strong>Follow-ups</strong><span>The interviewer asks why</span></div>
-        <div className="mi-fact"><strong>Transcript</strong><span>Saved for later review</span></div>
-      </div>
+      <InterviewFacts items={startFacts} />
       <p className="learn-muted">Explain your approach, write a solution, and answer follow-up questions. You can end the session at any time and review the transcript afterwards.</p>
       {active
         ? <div className="learn-inline"><Link className="cc-btn cc-btn--primary" to={base + '/' + active.id}>Resume active interview<ArrowRight size={15} aria-hidden="true" /></Link></div>
@@ -332,7 +341,7 @@ function InterviewRoom({ session, reload }: { session: MockInterview; reload(): 
 function SavedInterview({ id }: { id: string }) {
   const { data, error, reload } = useResource<MockInterview>(base + '/' + encodeURIComponent(id));
   if (!data) return <main className="learn-page">
-    {error ? <ErrorState title="Interview could not load" message={error} /> : <>
+    {error ? <ErrorState title="Interview could not load" message={error} onRetry={reload} /> : <>
       <section className="learn-card" aria-hidden="true"><Skeleton width="42%" height={22} /><Skeleton width="100%" height={120} /></section>
       <p className="sr-only" role="status">Loading interview…</p>
     </>}

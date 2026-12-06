@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors.js';
 import { coachingConnection, parseCompletionJson, structuredCompletion } from '../ai/structured-completion.js';
 import { activeMembership, lockMembership } from '../billing/policy.js';
-import { dayMs, localDay } from '../study/progress-metrics.js';
+import { dayMs, dayStart, localDay } from '../study/progress-metrics.js';
 import type { SolverHint, SolverHintStatus } from './contracts.js';
 import { getProblem } from './repository.js';
 import type { PracticeOptions } from './routes.js';
@@ -26,7 +26,7 @@ const ttl = 30 * dayMs;
 
 function dayWindow(now: Date) {
   const day = localDay(now);
-  const resetAt = new Date(Date.parse(day + 'T00:00:00+05:30') + dayMs).toISOString();
+  const resetAt = new Date(+dayStart(day) + dayMs).toISOString();
   return { day, resetAt };
 }
 

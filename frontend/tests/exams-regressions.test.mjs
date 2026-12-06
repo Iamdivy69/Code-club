@@ -58,6 +58,16 @@ test('staff grade final marks with decisions and can re-grade permanent failures
   assert.match(staff, /base \+ '\/candidates', \{ studentId, extensionMinutes/);
 });
 
+test('exam UI keeps the page on paging, uses decimal marks and gates exam-wide actions', () => {
+  assert.match(workspace, /const \[lastGood, setLastGood\] = useState<ExamLobby>/);
+  assert.match(workspace, /const queuedKey = Object\.values\(receipts\)/);
+  assert.match(staff, /useExamResource<ExamStaffDetail>\([^)]*, 0, true\)/);
+  assert.match(staff, /step="0\.01"/);
+  assert.match(staff, /live && data\.canManage/);
+  assert.match(staff, /data && data\.canManage && \['ENDED', 'RESULTS_RELEASED'\]/);
+  assert.match(read('features/exams/common.tsx'), /setInterval\(\(\) => setTick\(performance\.now\(\)\), 1000\)/);
+});
+
 test('exam progress is a separate section on every progress view', () => {
   const progress = read('features/exams/ExamProgress.tsx');
   assert.match(progress, /Exam scores are kept separate from practice and roadmap progress/);

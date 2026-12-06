@@ -44,7 +44,7 @@ const starterFiles = {
   java: 'java.java', cpp: 'cpp.cpp', c: 'c.c',
 } as const;
 
-const overrides = problemSpec.pick({ parameterOrder: true, nativeSignature: true, designContract: true }).partial();
+const overrides = problemSpec.pick({ parameterOrder: true, nativeSignature: true, designContract: true }).partial().strict();
 const reviewSchema = z.strictObject({
   approved: z.boolean(), reviewer: text.max(200), rights: text.max(1_000), sourceDigest: digest,
   expectedContentVersion: z.number().int().positive().optional(),

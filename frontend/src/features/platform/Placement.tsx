@@ -37,19 +37,37 @@ const statusTone = (status: string) => status === 'In progress' ? 'accent' as co
 function ProblemPicker({ assignment = false }: { assignment?: boolean }) {
   const catalogue = useResource<{ problems: Task[] }>(base + '/problem-options' + (assignment ? '?purpose=assignment' : ''));
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const form = fieldsetRef.current?.closest('form');
+    if (!form) return;
+    const reset = () => setSelected(new Set());
+    form.addEventListener('reset', reset);
+    return () => form.removeEventListener('reset', reset);
+  }, []);
   const query = search.trim().toLowerCase();
   const matches = (item: Task) => item.title.toLowerCase().includes(query) || item.slug.includes(query);
-  const hasMatch = catalogue.data?.problems.some(matches) ?? false;
+  const shown = catalogue.data?.problems.filter((item) => matches(item) || selected.has(item.slug)) ?? [];
+  const hasMatch = shown.some(matches);
+  function toggle(slug: string, checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(slug); else next.delete(slug);
+      return next;
+    });
+  }
   return <>
     <label className="place-field">Search problems
       <input type="search" placeholder="Search by title or slug" value={search} onChange={(event) => setSearch(event.target.value)} />
     </label>
-    <fieldset className="place-problem-picker">
+    <fieldset className="place-problem-picker" ref={fieldsetRef}>
       <legend>Problems</legend>
       {catalogue.error && <p role="alert" className="error">{catalogue.error}</p>}
       {catalogue.data && !hasMatch && <p className="muted">No matching problems.</p>}
-      {catalogue.data?.problems.map((item) => <div hidden={!matches(item)} key={item.slug}>
-        <label className="check-label"><input type="checkbox" name="problem" value={item.slug} />{item.title}</label>
+      {shown.map((item) => <div key={item.slug}>
+        <label className="check-label"><input type="checkbox" name="problem" value={item.slug}
+          checked={selected.has(item.slug)} onChange={(event) => toggle(item.slug, event.target.checked)} />{item.title}</label>
       </div>)}
     </fieldset>
   </>;

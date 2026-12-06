@@ -31,7 +31,8 @@ export async function createAmbassadorApplication(db: Prisma.TransactionClient, 
 }) {
   await lockMembership(db, userId);
   const existing = await db.practicePublication.findFirst({
-    where: { authorId: userId, kind: 'AMBASSADOR', state: { in: ['PENDING', 'APPROVED', 'REJECTED'] } },
+    // A rejected application can be resubmitted; only a pending or approved one blocks a new one.
+    where: { authorId: userId, kind: 'AMBASSADOR', state: { in: ['PENDING', 'APPROVED'] } },
     select: { id: true },
   });
   if (existing) throw new AppError(409, 'AMBASSADOR_ALREADY_APPLIED', 'You already have an ambassador application.');

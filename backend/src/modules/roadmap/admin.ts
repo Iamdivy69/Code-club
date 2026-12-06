@@ -8,9 +8,9 @@ import { idParam, lockAdminScope, missing } from '../admin/scope.js';
 import { executionPolicy, type ExecutionPolicy } from '../practice/execution-policy.js';
 import type { PracticeOptions } from '../practice/routes.js';
 import { slugInput } from '../practice/service.js';
-import { lockProblemPins } from '../practice/visibility.js';
+import { lockProblemPins, publishedPractice } from '../practice/visibility.js';
 import { backfillRoadmapProgress, lockRoadmap } from './progress.js';
-import { chapterFields, roadmapProblemFields, roadmapProblemForUniversity, updateChapterTotal } from './roadmap.js';
+import { chapterFields, judged, roadmapProblemFields, roadmapProblemForUniversity, updateChapterTotal } from './roadmap.js';
 
 const uuid = z.uuid().transform(id => id.toLowerCase());
 const orderParams = z.object({ id: uuid });
@@ -19,7 +19,12 @@ const itemFields = { id: true, order: true, chapterId: true, problem: { select: 
 
 function manageableProblem(scope: AdminScope, policy: ExecutionPolicy): Prisma.ProblemWhereInput {
   const { universityId } = scope;
-  if (universityId === '*') return roadmapProblemForUniversity(null, policy);
+  // A platform administrator curates platform and university bank problems, but never drafts or
+  // unpublished material; learners still only see what is published for their own university.
+  if (universityId === '*') return { AND: [judged(policy), { OR: [
+    publishedPractice,
+    { isPublished: true, practiceContract: { enabled: true, contestOnly: false, teacherPrivate: false, publicationScope: 'UNIVERSITY' } },
+  ] }] };
   return { AND: [roadmapProblemForUniversity(universityId, policy), {
     practiceContract: { publicationScope: 'UNIVERSITY', bankUniversityId: universityId },
   }] };

@@ -4,7 +4,7 @@ import type { ExecutionPolicy } from '../practice/execution-policy.js';
 import { gradedPracticeContract, publishedPracticeFor, publishedPracticeForUser } from '../practice/visibility.js';
 import { localDay, streak } from '../study/progress-metrics.js';
 
-function judged(policy: ExecutionPolicy): Prisma.ProblemWhereInput {
+export function judged(policy: ExecutionPolicy): Prisma.ProblemWhereInput {
   return { practiceContract: { ...gradedPracticeContract(policy), cases: { some: { hidden: true } } } };
 }
 

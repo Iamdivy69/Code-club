@@ -28,7 +28,10 @@ api.interceptors.request.use((request) => {
 api.interceptors.response.use(undefined, async (error: unknown) => {
   if (!axios.isAxiosError(error) || error.response?.status !== 401 || !error.config) throw error;
   const request = error.config as typeof error.config & { refreshed?: boolean };
-  if (request.refreshed || request.url?.startsWith('/auth/')) throw error;
+  // Only endpoints that must not recurse into the refresh flow are excluded; authenticated
+  // calls such as /auth/me still get one refresh retry.
+  const noRefresh = /^\/auth\/(?:login|refresh|logout|signup|first-login-reset|reset-password|verify-email|resend-verification|forgot-password|options)(?:[?#]|$)/;
+  if (request.refreshed || noRefresh.test(request.url ?? '')) throw error;
   request.refreshed = true;
   try {
     await refreshSession();

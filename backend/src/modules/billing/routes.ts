@@ -55,10 +55,21 @@ export const billingRoutes: FastifyPluginAsync<Options> = async (app, { db, auth
         grantedAt: now, expiresAt: grantExpiry(input.plan, now),
       } });
       const matching = await tx.practiceMembershipGrant.findFirst({
-        where: { id: input.requestKey, userId: input.userId, issuedById: id, plan: input.plan, reason: input.reason },
+        where: { id: input.requestKey, userId: input.userId, issuedById: id, plan: input.plan, reason: input.reason,
+          revokedAt: null },
         select: grantFields,
       });
-      if (!matching) throw new AppError(409, 'GRANT_REQUEST_CHANGED', 'Use a new request for these grant details.');
+      if (!matching) {
+        // A replayed request key must still point at a live grant. Re-issuing after a revoke needs
+        // a new request key, otherwise the caller would see 201 for an inactive membership.
+        const existingGrant = await tx.practiceMembershipGrant.findUnique({
+          where: { id: input.requestKey }, select: { revokedAt: true },
+        });
+        if (existingGrant?.revokedAt) {
+          throw new AppError(409, 'GRANT_REQUEST_REVOKED', 'This request already produced a revoked grant. Use a new request key.');
+        }
+        throw new AppError(409, 'GRANT_REQUEST_CHANGED', 'Use a new request for these grant details.');
+      }
       if (created.count) await recordPracticeAudit(tx, id, 'practice_membership_granted',
         { id: matching.id, type: 'membership grant', label: membershipLabel(matching.plan) });
       return matching;
