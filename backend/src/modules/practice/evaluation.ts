@@ -36,6 +36,7 @@ export function executionVerdict(execution: Execution): PracticeVerdict {
   const { status, memory, exitSignal, memoryLimitExceeded } = execution;
   if (status === 3) return 'ACCEPTED';
   if (status === 6) return 'COMPILATION_ERROR';
+  if (status === 8 && execution.outputLimitExceeded) return 'WRONG_ANSWER';
   // Codebox also maps SIGKILL to status 5. A plain timeout can have high memory use.
   const runtimeFailure = status !== 4 && (status !== 5 || exitSignal === 9);
   if (memoryLimitExceeded || (runtimeFailure && memory !== null && memory >= judgeMemoryLimitKb * 0.95)) {

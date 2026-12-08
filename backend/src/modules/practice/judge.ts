@@ -26,6 +26,7 @@ export type Execution = {
   time: number | null; memory: number | null;
   exitSignal?: number;
   memoryLimitExceeded?: boolean;
+  outputLimitExceeded?: boolean;
 };
 export type Execute = (source: string, language?: PracticeLanguage, stdin?: string, priority?: ExecutionPriority) => Promise<Execution>;
 
@@ -39,10 +40,12 @@ function decoded(data: z.infer<typeof responseSchema>): Execution {
   const rawMessage = data.message ?? '';
   const message = text(rawMessage);
   const explicitMemoryLimit = /^(?:memory limit exceeded|out of memory)(?:\b.*)?$/i;
+  const explicitOutputLimit = /^output limit exceeded$/i;
   return {
     status: data.status.id,
     ...(data.exit_signal != null && { exitSignal: data.exit_signal }),
     ...([data.status.description, rawMessage, message].some((value) => value && explicitMemoryLimit.test(value.trim())) && { memoryLimitExceeded: true }),
+    ...([rawMessage, message].some((value) => value && explicitOutputLimit.test(value.trim())) && { outputLimitExceeded: true }),
     stdout: text(data.stdout),
     stderr: text(data.stderr),
     compileOutput: text(data.compile_output),

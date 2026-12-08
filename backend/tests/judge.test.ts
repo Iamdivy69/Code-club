@@ -164,3 +164,24 @@ it('uses explicit provider memory diagnostics without relying on learner stderr'
   expect(executionVerdict(await execute('source'))).toBe('MEMORY_LIMIT_EXCEEDED');
   expect(executionVerdict(await execute('source'))).toBe('RUNTIME_ERROR');
 });
+
+it('flags an output-limit judge message as WRONG_ANSWER, plain or base64 encoded', async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: { id: 8 }, message: 'Output limit exceeded' }))
+    .mockResolvedValueOnce(Response.json({ status: { id: 8 }, message: Buffer.from('Output limit exceeded').toString('base64') }));
+  vi.stubGlobal('fetch', fetchMock);
+  const execute = judge0('http://127.0.0.1:3000/submissions');
+  const plain = await execute('source');
+  expect(plain).toMatchObject({ status: 8, outputLimitExceeded: true });
+  expect(executionVerdict(plain)).toBe('WRONG_ANSWER');
+  const encoded = await execute('source');
+  expect(encoded).toMatchObject({ status: 8, outputLimitExceeded: true });
+  expect(executionVerdict(encoded)).toBe('WRONG_ANSWER');
+});
+
+it('keeps a status 8 signal without the output-limit message a runtime error', () => {
+  const result = { stdout: '', stderr: 'signal: 25', compileOutput: '', time: null, memory: null };
+  expect(executionVerdict({ ...result, status: 8 })).toBe('RUNTIME_ERROR');
+  expect(executionVerdict({ ...result, status: 8, outputLimitExceeded: true })).toBe('WRONG_ANSWER');
+  expect(executionVerdict({ ...result, status: 11, memoryLimitExceeded: true })).toBe('MEMORY_LIMIT_EXCEEDED');
+});
