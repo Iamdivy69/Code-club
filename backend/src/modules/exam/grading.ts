@@ -114,6 +114,7 @@ async function grade(db: PrismaClient, execute: Execute, policy: ExecutionPolicy
     }
     if (item.verdict === 'COMPILATION_ERROR') break;
   }
+  if (verdict !== 'ACCEPTED') { runtimeMs = null; memoryKb = null; }
   return { verdict, visiblePassed, hiddenPassed, hiddenTotal, passed: visiblePassed + hiddenPassed, total: contract.cases.length,
     runtimeMs, memoryKb, diagnostic, problemVersion: contract.contentVersion };
 }

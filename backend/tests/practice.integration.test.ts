@@ -437,6 +437,22 @@ describe.skipIf(!connection)('practice API with PostgreSQL', () => {
     expect(submit.body).not.toContain('[-11,-3,-3,17,0]');
   });
 
+  it('withholds runtime and memory when a submission fails a hidden test', async () => {
+    const headers = { authorization: 'Bearer ' + student };
+    const submit = (code: string) => app.inject({ method: 'POST', url: '/api/practice/judge/submit', headers,
+      payload: { problemSlug: seed.problem.slug, language: 'javascript', code, requestKey: randomUUID() } });
+    const stored = (id: string) => db.practiceSubmission.findUniqueOrThrow({ where: { id },
+      select: { runtimeMs: true, memoryKb: true } });
+    const failed = await submit('sample-only');
+    expect(failed.statusCode, failed.body).toBe(200);
+    expect(failed.json().submission).toMatchObject({ verdict: 'Wrong Answer', hiddenPassed: 1, runtimeMs: null, memoryKb: null });
+    expect(await stored(failed.json().submission.id)).toEqual({ runtimeMs: null, memoryKb: null });
+    const accepted = await submit('function countAbove(values, threshold) { return values.filter((value) => value > threshold).length; }');
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect(accepted.json().submission).toMatchObject({ verdict: 'Accepted', runtimeMs: 12, memoryKb: 1250 });
+    expect(await stored(accepted.json().submission.id)).toEqual({ runtimeMs: 12, memoryKb: 1250 });
+  });
+
   it('records only the first rating for an owned Accepted submission', async () => {
     const headers = { authorization: 'Bearer ' + student };
     const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: seed.user.id }, select: { passwordHash: true } });

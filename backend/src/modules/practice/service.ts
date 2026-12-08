@@ -201,6 +201,7 @@ export function practiceService(db: PrismaClient, execute: Execute, billingEnabl
         if (hidden) hiddenPassed++;
         else visiblePassed++;
       }
+      if (failure) { runtimeMs = null; memoryKb = null; }
       const contestOnly = contract.contestOnly || (contract.publicationScope === 'DRAFT' && !input.assignmentId);
       const submission = await saveSubmission(db, {
         userId, problemId: id, language: input.language, code: input.code,
