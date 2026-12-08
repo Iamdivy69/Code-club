@@ -393,8 +393,12 @@ function nativeProgram(language: NativeLanguage, code: string, className: string
 
 // CommonJS drivers have require; ES-module drivers (TypeScript ending in `export {}`) use
 // process.getBuiltinModule (Node 20.16+). The guard uses no eval, so both runtimes work.
+// TypeScript drivers must compile with and without Node types (the judge may pass --types node,
+// the Judge0 fallback may not), so `require`/`process` are neither redeclared nor assumed: the
+// reader line is marked @ts-ignore, which covers undeclared globals without Node types and any
+// typing gap with them.
 const readDynamicArgs = 'JSON.parse((typeof require === "function" ? require("node:fs") : process.getBuiltinModule("node:fs")).readFileSync(0, "utf8"))';
-const requireAmbient = (language: DynamicLanguage) => language === 'typescript' ? 'declare const require: any;\ndeclare const process: any;\n' : '';
+const tsIgnore = (language: DynamicLanguage) => language === 'typescript' ? '// @ts-ignore\n' : '';
 const readPythonArgs = '__import__(\'sys\').stdin.read()';
 
 const dynamicHelper = (type: NodeType) => ({
@@ -419,7 +423,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
   if (!python && !nodes.size && output === undefined && !signature?.fixture && !signature?.treeCodec) {
     if (spilled) {
       // Indexed arguments, not a spread: TypeScript rejects spreading an untyped array into fixed parameters.
-      return requireAmbient(language) + code + '\n;{\nconst _practice_args = ' + readDynamicArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
+      return code + '\n;{\n' + tsIgnore(language) + 'const _practice_args = ' + readDynamicArgs + ';\nconsole.log(JSON.stringify(' + fn + '(' +
         args.map((_, i) => '_practice_args[' + i + ']').join(', ') + ')));\n}\n';
     }
     return code + '\n;console.log(JSON.stringify(' + fn + '(' + args.map((value) => JSON.stringify(value)).join(', ') + ')));\n';
@@ -427,7 +431,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
   const lines: string[] = [];
   const references: string[] = [];
   if (python) lines.push('_practice_args = _practice_json.loads(' + (spilled ? readPythonArgs : JSON.stringify(encoded)) + ')');
-  else if (spilled) lines.push('const _practice_args = ' + readDynamicArgs + ';');
+  else if (spilled) lines.push(tsIgnore(language) + 'const _practice_args = ' + readDynamicArgs + ';');
   const names = args.map((_, i) => '_practice_arg_' + i);
   args.forEach((value, i) => {
     const literal = python || spilled ? '_practice_args[' + i + ']' : JSON.stringify(value);
@@ -457,7 +461,7 @@ function dynamicFunction(language: DynamicLanguage, code: string, fn: string, ar
     return (nodes.size ? 'from __future__ import annotations\n' : '') + code + '\nimport json as _practice_json\n' +
       nodePrelude(language, nodes) + '\n' + (boundary === undefined ? '' : boundaryPrelude(language, boundary)) + lines.join('\n') + '\nprint(_practice_json.dumps(' + converted + ', separators=(",", ":")))\n';
   }
-  return requireAmbient(language as DynamicLanguage) + code + '\n;' + nodePrelude(language, nodes) + '\n{\n' + lines.join('\n') +
+  return code + '\n;' + nodePrelude(language, nodes) + '\n{\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(' + converted + '));\n}\n' + (language === 'typescript' && nodes.has('GraphNode') ? 'export {};\n' : '');
 }
 
@@ -618,7 +622,7 @@ function dynamicDesign(language: DynamicLanguage, code: string, design: z.infer<
       '_practice_obj = ' + design.className + '(' + invoke(0) + ')\n_practice_items = ' + (constructorResult ? '[None]' : '[]') + '\n' +
       lines.join('\n') + '\nprint(_practice_json.dumps(' + result + ', separators=(",", ":")))\n';
   }
-  return requireAmbient(language) + code + '\n;' + prelude + '\n{\n' + (input ? 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
+  return code + '\n;' + prelude + '\n{\n' + (input ? tsIgnore(language) + 'const [_practice_ops, _practice_values] = ' + readDynamicArgs + ';\n' : '') + 'const _practice_obj = new ' + design.className + '(' + invoke(0) + ');\n' +
     'const _practice_items' + (language === 'typescript' ? ': unknown[]' : '') + ' = ' +
     (constructorResult ? '[null]' : '[]') + ';\n' + lines.join('\n') +
     '\nconsole.log(JSON.stringify(_practice_items)); }\n' + (language === 'typescript' && types?.has('GraphNode') ? 'export {};\n' : '');

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -101,22 +102,34 @@ it('uses the same spilled operation sequence in Python', () => {
   expect(source).toContain('_practice_obj.set(_practice_values[_practice_i][0])');
 });
 
-// The judge compiles TypeScript without @types/node, so a spilled driver must declare its own ambient
-// globals (the reader falls back to process.getBuiltinModule). transpileModule alone does not type-check.
-function typeErrors(source: string) {
-  const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, strict: true, noEmit: true, types: [] };
+// The driver must compile both ways: Codebox adds --types node, while the Judge0 fallback may compile
+// without Node types. transpileModule alone does not type-check.
+function typeErrors(source: string, types: string[] = []) {
+  const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true, noEmit: true, types };
   const host = ts.createCompilerHost(options);
   const read = host.getSourceFile.bind(host);
   host.getSourceFile = (name, version) => name === 'main.ts' ? ts.createSourceFile(name, source, version) : read(name, version);
   return ts.getPreEmitDiagnostics(ts.createProgram(['main.ts'], options, host)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
 
-it('type-checks spilled TypeScript function and design drivers without Node type definitions', () => {
+it('type-checks spilled TypeScript function and design drivers with and without Node type definitions', () => {
+  expect(existsSync(new URL('../node_modules/@types/node', import.meta.url)), 'backend/node_modules/@types/node is required for the Node-types compile check').toBe(true);
   const fn: Suite = { functionName: 'total', parameterOrder: ['nums'], comparisonMode: 'EXACT' };
   const spilledFn = buildProgram('typescript', fn, JSON.stringify({ nums: values }), 'function total(nums: number[]): number { return nums.length; }');
   expect(spilledFn.stdin).not.toBe('');
   expect(typeErrors(spilledFn.source)).toEqual([]);
+  expect(typeErrors(spilledFn.source, ['node'])).toEqual([]);
   const spilledDesign = buildProgram('typescript', design, JSON.stringify({ operations, arguments: args }),
     'class Echo { constructor(private s: string) {} set(s: string) { this.s = s; } get() { return this.s; } }');
   expect(typeErrors(spilledDesign.source)).toEqual([]);
+  expect(typeErrors(spilledDesign.source, ['node'])).toEqual([]);
+});
+
+it('type-checks a non-spilled TypeScript function driver with and without Node type definitions', () => {
+  const linked: Suite = { functionName: 'count', parameterOrder: ['head'], comparisonMode: 'EXACT',
+    nativeSignature: { args: ['ListNode'], returns: 'int' } };
+  const fn = buildProgram('typescript', linked, JSON.stringify({ head: [1, 2, 3] }), 'function count(head: ListNode | null): number { return 0; }');
+  expect(fn.stdin).toBe('');
+  expect(typeErrors(fn.source)).toEqual([]);
+  expect(typeErrors(fn.source, ['node'])).toEqual([]);
 });
